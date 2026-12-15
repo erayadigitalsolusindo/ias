@@ -42,13 +42,11 @@
 
 <div class="grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
 	<!-- Kiri: panel merek -->
-	<section class="brand relative hidden flex-col justify-between gap-8 overflow-hidden px-12 py-10 text-[#fff]/80 lg:flex">
+	<section class="brand relative hidden flex-col justify-center gap-8 overflow-hidden px-12 py-10 text-[#fff]/80 lg:flex">
 		<div class="dots absolute inset-0" aria-hidden="true"></div>
 		<div class="blob -left-24 -top-24 size-96 bg-[#3b7cb4]/40" aria-hidden="true"></div>
 		<div class="blob -bottom-24 -right-24 size-96 bg-[#6fa5dc]/25" style="animation-delay:-6s" aria-hidden="true"></div>
 		{#each floats as [n, l, tp, size, d, dur] (n)}<i class="icon-{n} float" style="left:{l}%;top:{tp}%;font-size:{size}px;animation-delay:{d}s;animation-duration:{dur}s" aria-hidden="true"></i>{/each}
-
-		<img src="/logo.webp" alt="Intelligent Accounting System" class="logo-stroke rise relative mx-auto w-full max-w-[380px]" />
 
 		<div class="rise relative" style="animation-delay:.2s">
 			<h2 class="mb-3 text-[clamp(1.7rem,2.8vw,2.6rem)] font-extrabold leading-[1.15] text-[#fff]">{t('login.promo.headline')}</h2>
@@ -72,9 +70,9 @@
 		<div class="blob -right-20 -top-20 size-72 bg-primary-400/15" aria-hidden="true"></div>
 		<div class="blob -bottom-24 -left-24 size-80 bg-primary-400/20" style="animation-delay:-7s" aria-hidden="true"></div>
 		<div class="rise relative w-full max-w-[400px]">
-			<img src="/logo.webp" alt="Intelligent Accounting System" class="logo mx-auto mb-4 w-44 lg:hidden" />
 			<h1 class="text-center text-[26px] font-bold text-slate-900">{t('login.heading')}</h1>
-			<p class="mt-1.5 text-center text-sm text-slate-500">{t('login.lead')}</p>
+			<img src="/logo.webp" alt="Intelligent Accounting System" class="logo mx-auto my-4 w-44 lg:w-64" />
+			<p class="text-center text-sm text-slate-500">{t('login.lead')}</p>
 
 			{#await eraya then on}
 				{#if on}

@@ -121,7 +121,7 @@ select:not([multiple]) {
 select:disabled { cursor: not-allowed; opacity: 0.6; }
 
 /* Logo biru tua di latar gelap: garis tepi putih mengikuti bentuknya. */
-.logo-stroke, :root[data-theme='dark'] .logo { filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff); }
+:root[data-theme='dark'] .logo { filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff); }
 
 /* Bilah filter tabel (enhance.ts) */
 .tf { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; font-size: 0.8rem; }
