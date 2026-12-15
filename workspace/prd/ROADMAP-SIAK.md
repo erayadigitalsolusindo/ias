@@ -86,7 +86,7 @@ Titik awal kode: inti akuntansi yang sudah teruji (PRD induk Lampiran A) — **g
 
 **W5 — Periode & jurnal lanjutan** (dasar COA/jurnal sudah di W4) — selesai 2026-12-14
 - [x] Tutup buku, buka kembali (izin + log)
-- [x] Jurnal balik, templat jurnal, posting massal
+- [x] Jurnal balik, templat jurnal, posting massal (Des 2026: ikon lihat/posting per baris, klik baris untuk memilih, pilih semua draf sesuai filter)
 - [x] Posted immutable diperkuat (RLS restriktif + service; tutup/posting saling mengunci lewat `FOR UPDATE`/`FOR SHARE` pada baris periode)
 - [x] Saldo awal (jurnal `opening`), validasi periode tertutup di semua jalur (posting, ubah tanggal, massal, balik); prefix nomor jurnal dapat diatur
 
