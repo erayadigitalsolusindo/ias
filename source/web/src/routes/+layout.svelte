@@ -1,122 +1,186 @@
 <script lang="ts">
 	import '../app.css';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
-	import { i18n, setLocale, t } from '#lib/i18n/index.svelte.ts';
+	import { i18n, locales, localeNames, setLocale, t } from '#lib/i18n/index.svelte.ts';
 	import type { Key } from '#lib/i18n/index.svelte.ts';
 	import { auth, initAuth, logout } from '#lib/auth.svelte.ts';
 	import { co, loadCompanies, resetCompanies, switchCompany } from '#lib/company.svelte.ts';
+	import { initTheme, theme, toggleTheme } from '#lib/theme.svelte.ts';
+	import { getToken } from '#lib/api.ts';
+	import { menu } from '#lib/menu.ts';
+	import EmptyBg from '#lib/EmptyBg.svelte';
+	import SelectSearch from '#lib/SelectSearch.svelte';
+	import DatePicker from '#lib/DatePicker.svelte';
+	import { startEnhance } from '#lib/enhance.ts';
+	import Alerts from '#lib/Alerts.svelte';
+	import { ask, notify } from '#lib/alerts.svelte.ts';
+	import { enterFull } from '#lib/fullscreen.ts';
 	import { can, loadPerms, perms, resetPerms } from '#lib/permissions.svelte.ts';
 
 	let { children } = $props();
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	const publicPaths = ['/login', '/register', '/verify-email', '/forgot-password', '/reset-password'];
 
-	// Menu per modul: item tersembunyi bila pengguna tidak punya izin `view` modulnya.
-	const menu: { label: Key; items: { href: string; label: Key; module?: string; operator?: boolean }[] }[] = [
-		{ label: 'nav.dashboard', items: [{ href: '/', label: 'nav.dashboard' }] },
-		{
-			label: 'nav.accounting',
-			items: [
-				{ href: '/accounts', label: 'nav.accounts', module: 'coa' },
-				{ href: '/import', label: 'nav.import', module: 'coa' },
-				{ href: '/master/items', label: 'nav.items', module: 'company' },
-				{ href: '/master/partners', label: 'nav.customers', module: 'sales' },
-				{ href: '/master/partners?kind=supplier', label: 'nav.suppliers', module: 'purchase' },
-				{ href: '/journals', label: 'nav.journals', module: 'journal' },
-				{ href: '/opening', label: 'nav.opening', module: 'journal' },
-				{ href: '/banking', label: 'nav.bank', module: 'banking' },
-				{ href: '/banking/accounts', label: 'nav.bankAccounts', module: 'banking' },
-					{ href: '/equity', label: 'nav.equity', module: 'journal' },
-					{ href: '/financing', label: 'nav.financing', module: 'journal' },
-					{ href: '/group', label: 'nav.group', module: 'reports' },
-				{ href: '/settings/periods', label: 'nav.periods', module: 'journal' }
-			]
-		},
-		{
-			label: 'nav.sales',
-			items: [
-				{ href: '/sales/quotes', label: 'nav.salesQuotes', module: 'sales' },
-				{ href: '/sales/invoices', label: 'nav.salesInvoices', module: 'sales' },
-				{ href: '/sales/receipts', label: 'nav.salesReceipts', module: 'sales' },
-				{ href: '/tax/out', label: 'nav.taxOut', module: 'sales' },
-				{ href: '/sales/settings', label: 'nav.salesSettings', module: 'sales' }
-			]
-		},
-		{
-			label: 'nav.purchase',
-			items: [
-				{ href: '/purchase/orders', label: 'nav.purchaseOrders', module: 'purchase' },
-				{ href: '/purchase/bills', label: 'nav.purchaseBills', module: 'purchase' },
-				{ href: '/purchase/payments', label: 'nav.purchasePayments', module: 'purchase' },
-				{ href: '/purchase/expenses', label: 'nav.purchaseExpenses', module: 'purchase' },
-				{ href: '/tax/in', label: 'nav.taxIn', module: 'purchase' },
-				{ href: '/tax/withholding', label: 'nav.withholding', module: 'purchase' },
-				{ href: '/payroll', label: 'nav.payroll', module: 'purchase' },
-				{ href: '/purchase/assets', label: 'nav.assets', module: 'purchase' },
-				{ href: '/purchase/prepayments', label: 'nav.prepayments', module: 'purchase' },
-				{ href: '/purchase/assets/fiscal', label: 'nav.assetsFiscal', module: 'purchase' },
-				{ href: '/tax/spt', label: 'nav.spt', module: 'sales' },
-				{ href: '/tax/coretax', label: 'nav.coretax', module: 'sales' },
-				{ href: '/tax/calendar', label: 'nav.calendar', module: 'sales' },
-				{ href: '/purchase/settings', label: 'nav.purchaseSettings', module: 'purchase' }
-			]
-		},
-		{
-			label: 'nav.inventory',
-			items: [
-				{ href: '/inventory/warehouses', label: 'nav.warehouses', module: 'company' },
-				{ href: '/inventory/docs', label: 'nav.stockDocs', module: 'purchase' },
-				{ href: '/inventory/consignment', label: 'nav.consignment', module: 'purchase' },
-				{ href: '/inventory/settings', label: 'nav.inventorySettings', module: 'settings' },
-				{ href: '/reports/stock-card', label: 'inv.stockCard', module: 'reports' },
-				{ href: '/reports/inventory-value', label: 'inv.valueReport', module: 'reports' }
-			]
-		},
-		{
-			label: 'nav.reports',
-			items: [
-				{ href: '/reports/journal', label: 'rpt.journal', module: 'reports' },
-				{ href: '/reports/trial-balance', label: 'rpt.trial', module: 'reports' },
-				{ href: '/reports/income', label: 'rpt.income', module: 'reports' },
-				{ href: '/reports/balance-sheet', label: 'rpt.bs', module: 'reports' },
-				{ href: '/reports/cash-flow', label: 'rpt.cashflow', module: 'reports' },
-				{ href: '/reports/ledger', label: 'rpt.ledger', module: 'reports' },
-				{ href: '/reports/receivables', label: 'rpt.receivables', module: 'reports' },
-				{ href: '/reports/payables', label: 'rpt.payables', module: 'reports' },
-				{ href: '/reports/reconciliation', label: 'nav.recon', module: 'reports' },
-				{ href: '/reports/tax-recap', label: 'nav.taxRecap', module: 'reports' },
-				{ href: '/reports/fx', label: 'fx.balancesTitle', module: 'reports' },
-				{ href: '/reports/budget', label: 'nav.budget', module: 'reports' },
-				{ href: '/reports/equity-changes', label: 'nav.equityChanges', module: 'reports' },
-				{ href: '/reports/custom', label: 'nav.customReports', module: 'reports' }
-			]
-		},
-		{ label: 'nav.operator', items: [{ href: '/operator', label: 'nav.operator', operator: true }] },
-		{
-			label: 'nav.settings',
-			items: [
-				{ href: '/settings/tax', label: 'nav.tax', module: 'settings' },
-				{ href: '/settings/currency', label: 'nav.currency', module: 'settings' },
-				{ href: '/settings/cost-centers', label: 'nav.costCenters', module: 'coa' },
-				{ href: '/settings/numbering', label: 'nav.numbering', module: 'settings' },
-				{ href: '/settings/billing', label: 'nav.billing', module: 'settings' },
-				{ href: '/settings/api', label: 'nav.api', module: 'settings' },
-				{ href: '/settings/members', label: 'nav.members', module: 'members' },
-				{ href: '/settings/activity', label: 'nav.activity', module: 'audit' }
-			]
-		}
+	// ---- Jendela: tiap menu dibuka sebagai jendela (iframe halaman yang sama) + tab di bawah ----
+	type Win = { id: number; href: string; label: Key; icon: string; min: boolean; max: boolean; pin: boolean; x: number; y: number; z: number };
+	type Mode = 'free' | 'one' | 'two' | 'oneTwo' | 'four';
+	const embedded = window.self !== window.top;
+	(window as any).__siakToken = getToken;
+	// Jendela tersemat diingat di peramban ini (hanya alamatnya) dan dibuka lagi saat halaman dimuat ulang.
+	const winItems = [...menu.flatMap((g) => g.items), { href: '/account/profile', icon: 'circle-user', label: 'nav.profile' as Key }, { href: '/account/security', icon: 'shield-check', label: 'nav.security' as Key }];
+	const pinned: string[] = (() => { try { const v = JSON.parse(localStorage.getItem('pinnedWins') ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } })();
+	let wins = $state<Win[]>(winItems.filter((i) => i.href === '/' || pinned.includes(i.href)).filter((i, n, all) => all.findIndex((x) => x.href === i.href) === n)
+		.map((i, id) => ({ id, href: i.href, label: i.label, icon: i.icon, min: false, max: true, pin: pinned.includes(i.href), x: 0.015 * (id % 4), y: 0.035 * (id % 4), z: i.href === '/' ? 1 : 0 })));
+	$effect(() => { if (!embedded) localStorage.setItem('pinnedWins', JSON.stringify(wins.filter((w) => w.pin).map((w) => w.href))); });
+	const tabs = $derived([...wins].sort((a, b) => +b.pin - +a.pin));
+	let activeId = $state(0);
+	let mode = $state<Mode>('free');
+	let layoutOpen = $state(false);
+	let menuOpen = $state(false);
+	let q = $state('');
+	let searchEl = $state<HTMLInputElement>();
+	$effect(() => { if (menuOpen) searchEl?.focus(); else q = ''; });
+	let cat = $state<Key | ''>('');
+	let langEl = $state<HTMLDialogElement>();
+	// Menu yang boleh dilihat; pencarian mencakup judul dan keterangan di semua kelompok.
+	const allowed = $derived(menu.map((g) => ({ ...g, items: g.items.filter((i) => (i.operator ? perms.operator : !i.module || can(i.module))) })).filter((g) => g.items.length));
+	const shown = $derived.by(() => {
+		const s = q.trim().toLowerCase();
+		if (!s) return allowed.filter((g) => !cat || g.label === cat);
+		return allowed.map((g) => ({ ...g, items: g.items.filter((i) => `${t(i.label)} ${t(`d.${i.label}` as Key)}`.toLowerCase().includes(s)) })).filter((g) => g.items.length);
+	});
+	let seq = winItems.length;
+	const modes: { k: Mode; n: number; cells: string[] }[] = [
+		{ k: 'free', n: 1, cells: ['inset-0'] },
+		{ k: 'one', n: 1, cells: ['inset-0'] },
+		{ k: 'two', n: 2, cells: ['left-0 top-0 h-full w-1/2', 'right-0 top-0 h-full w-1/2'] },
+		{ k: 'oneTwo', n: 3, cells: ['left-0 top-0 h-full w-1/2', 'right-0 top-0 h-1/2 w-1/2', 'right-0 bottom-0 h-1/2 w-1/2'] },
+		{ k: 'four', n: 4, cells: ['left-0 top-0 h-1/2 w-1/2', 'right-0 top-0 h-1/2 w-1/2', 'left-0 bottom-0 h-1/2 w-1/2', 'right-0 bottom-0 h-1/2 w-1/2'] }
 	];
+	let top = 1;
+	function focusWin(w: Win) { w.min = false; activeId = w.id; if (w.z !== top) w.z = ++top; }
+	const focusFront = () => { const w = wins.filter((x) => !x.min).sort((a, b) => b.z - a.z)[0]; if (w) focusWin(w); else activeId = -1; };
+	function openWin(href: string, label: Key, icon: string) {
+		menuOpen = false;
+		const w = wins.find((x) => x.href === href);
+		if (w) return focusWin(w);
+		const n = wins.length % 4; // bertingkat, supaya jendela di belakangnya tetap kelihatan
+		wins.push({ id: ++seq, href, label, icon, min: false, max: true, pin: false, x: 0.015 * n, y: 0.035 * n, z: 0 });
+		focusWin(wins[wins.length - 1]);
+	}
+	function closeWin(id: number) {
+		wins = wins.filter((w) => w.id !== id);
+		if (activeId === id) focusFront();
+	}
+	$effect(() => { if (activeId >= 0) tick().then(() => document.querySelector('.tabs [data-on]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' })); });
+	// Klik kanan pada tab: tutup beberapa sekaligus. Tab tersemat tidak ikut tertutup.
+	let tabMenu = $state<{ id: number; x: number; y: number } | null>(null);
+	const tabActions = $derived.by(() => {
+		const at = tabs.findIndex((w) => w.id === tabMenu?.id), me = tabs[at];
+		if (!me) return [];
+		const free = (l: Win[]) => l.filter((w) => !w.pin);
+		return [
+			{ key: 'tab.close' as Key, icon: 'x', list: [me] },
+			{ key: 'tab.others' as Key, icon: 'copy-x', list: free(tabs.filter((w) => w !== me)) },
+			{ key: 'tab.right' as Key, icon: 'arrow-right-to-line', list: free(tabs.slice(at + 1)) },
+			{ key: 'tab.left' as Key, icon: 'arrow-left-to-line', list: free(tabs.slice(0, at)) },
+			{ key: 'tab.all' as Key, icon: 'trash-2', list: free(tabs) }
+		];
+	});
+	function openTabMenu(e: MouseEvent, w: Win) {
+		e.preventDefault();
+		const r = (e.currentTarget as Element).getBoundingClientRect();
+		tabMenu = { id: w.id, x: Math.min(e.clientX || r.left, innerWidth - 270), y: innerHeight - (e.clientY || r.top) + 6 };
+	}
+	function closeTabs(list: Win[]) {
+		const ids = new Set(list.map((w) => w.id));
+		wins = wins.filter((w) => !ids.has(w.id));
+		if (ids.has(activeId)) focusFront();
+		tabMenu = null;
+	}
+	// Geser jendela lewat bilah judul (mode bebas). x/y = pecahan ukuran meja, jadi posisinya ikut saat layar berubah.
+	function drag(e: PointerEvent, w: Win) {
+		if (mode !== 'free' || w.max || e.button !== 0 || (e.target as Element).closest('button')) return;
+		const bar = e.currentTarget as HTMLElement, win = bar.parentElement!.getBoundingClientRect(), desk = bar.parentElement!.parentElement!.getBoundingClientRect();
+		const sx = e.clientX, sy = e.clientY, ox = w.x, oy = w.y;
+		const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+		const move = (m: PointerEvent) => {
+			// Bilah judul selalu tersisa di layar supaya jendela bisa ditarik kembali.
+			w.x = ox + clamp(m.clientX - sx, desk.left - win.right + 140, desk.right - win.left - 140) / desk.width;
+			w.y = oy + clamp(m.clientY - sy, desk.top - win.top, desk.bottom - win.top - bar.offsetHeight) / desk.height;
+		};
+		bar.setPointerCapture(e.pointerId); // tanpa ini iframe menelan gerakan pointer
+		bar.addEventListener('pointermove', move);
+		bar.addEventListener('lostpointercapture', () => bar.removeEventListener('pointermove', move), { once: true });
+	}
+	// Mode tata letak: jendela aktif lebih dulu, lalu urutan buka, sebanyak sel yang tersedia.
+	const slots = $derived.by(() => {
+		const m = modes.find((x) => x.k === mode)!;
+		const vis = wins.filter((w) => !w.min).sort((a, b) => +(b.id === activeId) - +(a.id === activeId)).slice(0, m.n);
+		return new Map(wins.filter((w) => vis.includes(w)).map((w, i) => [w.id, m.cells[i]]));
+	});
 
+	let now = $state(new Date());
+	let full = $state(false);
+	let leaving = false; // keluar lewat konfirmasi, jadi tidak perlu diberi tahu lagi
+	const offerFull = () => notify('info', t('fs.off'), { label: t('fs.enter'), run: enterFull }, 8000);
+	async function exitFull() {
+		if (!(await ask(t('fs.ask'))) || !document.fullscreenElement) return;
+		leaving = true;
+		document.exitFullscreen();
+	}
+	const toggleFull = () => (document.fullscreenElement ? exitFull() : enterFull());
+	// Esc menutup lapisan teratas dulu; bila tidak ada, baru menawarkan keluar dari layar penuh. Jendela (iframe) meneruskannya ke induk.
+	function onEsc(e: KeyboardEvent) {
+		if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('dialog[open], :popover-open')) return;
+		if (embedded) (window.parent as any).__siakEsc?.();
+		else if (tabMenu) tabMenu = null;
+		else if (layoutOpen) layoutOpen = false;
+		else if (menuOpen) menuOpen = false;
+		else if (document.fullscreenElement) exitFull();
+	}
+	if (!embedded) (window as any).__siakEsc = () => document.fullscreenElement && exitFull();
+	const hhmm = $derived(now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':'));
+	const tgl = $derived(now.toLocaleDateString(i18n.locale === 'en' ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric' }));
+	const initials = $derived((auth.account?.name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join(''));
+
+	onMount(() => {
+		initTheme();
+		// Jendela (iframe) dan induk satu origin: bahasa/tema disinkronkan lewat event storage.
+		const sync = (e: StorageEvent) => {
+			if (e.key === 'theme') initTheme();
+			if (e.key === 'locale' && (locales as readonly string[]).includes(e.newValue ?? '')) { i18n.locale = e.newValue as typeof i18n.locale; document.documentElement.lang = i18n.locale; }
+		};
+		window.addEventListener('storage', sync);
+		const clock = setInterval(() => (now = new Date()), 15000);
+		const fs = () => {
+			full = !!document.fullscreenElement;
+			if (!full && !leaving && auth.account) offerFull();
+			leaving = false;
+		};
+		const off = () => notify('danger', t('alert.offline'), undefined, 9000), on = () => notify('success', t('alert.online'));
+		document.addEventListener('keydown', onEsc);
+		if (!embedded) { window.addEventListener('offline', off); window.addEventListener('online', on); }
+		document.addEventListener('fullscreenchange', fs);
+		return () => { window.removeEventListener('storage', sync); clearInterval(clock); document.removeEventListener('fullscreenchange', fs); document.removeEventListener('keydown', onEsc); window.removeEventListener('offline', off); window.removeEventListener('online', on); };
+	});
 	onMount(() => {
 		document.documentElement.lang = i18n.locale;
 		initAuth();
+		return startEnhance();
 	});
 
 	const isPublic = $derived(publicPaths.includes(page.url.pathname));
 	const shell = $derived(!!auth.account && co.ready && co.list.length > 0 && !isPublic && page.url.pathname !== '/accept-invite' && page.url.pathname !== '/company/new');
+	// Masuk lewat SSO kembali tanpa aksi pengguna, jadi peramban menolak layar penuh otomatis: tawarkan sekali per sesi.
+	$effect(() => {
+		if (embedded || !shell || document.fullscreenElement || sessionStorage.getItem('fsHint')) return;
+		sessionStorage.setItem('fsHint', '1');
+		offerFull();
+	});
 	const active = (href: string) => {
 		const [path, query] = href.split('?');
 		if (path === '/') return page.url.pathname === '/';
@@ -148,6 +212,7 @@
 	async function change(e: Event) {
 		await switchCompany((e.target as HTMLSelectElement).value);
 		client.clear();
+		notify('success', `${t('alert.switched')}: ${co.list.find((c) => c.id === co.active)?.name ?? ''}`);
 		goto('/');
 	}
 	async function out() {
@@ -157,74 +222,193 @@
 		resetPerms();
 		goto('/login');
 	}
-	const langs = ['id', 'en'] as const;
+	const flags = { id: 'id', en: 'gb', ja: 'jp', ko: 'kr', zh: 'cn' };
 </script>
 
 {#snippet langSwitch()}
-	{#each langs as l}
-		<button class="rounded px-2 py-1 text-xs {i18n.locale === l ? 'bg-slate-800 text-white' : 'hover:bg-slate-100'}" onclick={() => setLocale(l)}>{t(`lang.${l}`)}</button>
-	{/each}
+	<button class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 text-lg text-primary-900 hover:opacity-80" title={t('lang.title')} onclick={() => langEl?.showModal()}><i class="icon-languages"></i></button>
+{/snippet}
+
+{#snippet tab(w: Win)}
+	{@const on = w.id === activeId && !w.min}
+	<div role="group" data-on={on || undefined} class="flex shrink-0 items-center rounded-lg border {on ? 'border-primary-200 bg-primary-100 font-semibold text-primary-900' : 'border-slate-200 bg-white text-slate-600 hover:bg-primary-50'}" oncontextmenu={(e) => openTabMenu(e, w)}>
+		<button class="flex max-w-48 items-center gap-2 py-1.5 pl-1.5 pr-3 text-sm" onclick={() => focusWin(w)}>
+			<span class="flex h-6 w-6 items-center justify-center rounded-md bg-primary-800 text-sm text-white"><i class="icon-{w.icon}"></i></span><span class="truncate">{t(w.label)}</span>
+		</button>
+		{#if w.pin}<button class="pr-2.5 text-primary-900" title={t('win.unpin')} onclick={() => (w.pin = false)}><i class="icon-pin"></i></button>{:else}<button class="pr-2.5 text-slate-400 hover:text-slate-800" title={t('win.close')} onclick={() => closeWin(w.id)}><i class="icon-x"></i></button>{/if}
+	</div>
+{/snippet}
+
+{#snippet themeBtn()}
+	<button class="flex h-10 w-10 items-center justify-center rounded-full text-lg {theme.dark ? 'bg-indigo-100 text-indigo-600' : 'bg-amber-100 text-amber-600'} hover:opacity-80" title={theme.dark ? 'Light' : 'Dark'} onclick={toggleTheme}><i class="{theme.dark ? 'icon-moon' : 'icon-sun'}"></i></button>
 {/snippet}
 
 <QueryClientProvider {client}>
 	<div class="min-h-screen bg-slate-50 text-slate-800">
-		{#if shell}
-			<div class="flex min-h-screen">
-				<aside class="hidden w-60 shrink-0 flex-col border-r border-slate-200 bg-white md:flex">
-					<a href="/" class="px-5 py-4 text-lg font-semibold text-orange-600">{t('app.name')}</a>
-					<nav class="flex-1 space-y-4 overflow-y-auto px-3 pb-4">
-						{#each menu as g}
-							{@const items = g.items.filter((i) => (i.operator ? perms.operator : !i.module || can(i.module)))}
-							{#if items.length && (g.items.length > 1 || g.items[0].href !== '/')}
-								<p class="px-2 text-xs font-medium uppercase tracking-wide text-slate-400">{t(g.label)}</p>
-							{/if}
-							<ul class="space-y-1">
-								{#each items as i}
-									<li>
-										<a href={i.href} class="block rounded px-3 py-2 text-sm {active(i.href) ? 'bg-orange-50 font-medium text-orange-700' : 'text-slate-700 hover:bg-slate-100'}">{t(i.label)}</a>
-									</li>
+		{#if embedded}
+			<main>{#if auth.ready && (isPublic || (auth.account && co.ready)) && perms.ready}{@render children()}{:else}<p class="p-8">{t('common.loading')}</p>{/if}</main>
+		{:else if shell}
+			<div class="flex h-screen flex-col bg-primary-50">
+				<header class="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-white px-4 py-1.5">
+					<a href="/" class="flex shrink-0 items-center gap-2"><img src="/logo.webp" alt="" class="logo h-10 w-auto" /><span class="inline-block leading-tight"><span class="sr-only">Intelligent</span><span class="flex justify-between text-[17px] font-bold leading-none text-primary-900" aria-hidden="true">{#each [...'INTELLIGENT'] as c}<span>{c}</span>{/each}</span><span class="mt-0.5 block whitespace-nowrap text-[10px] font-medium uppercase tracking-wider text-slate-500">Accounting System</span></span></a>
+					<div class="flex-1"></div>
+					<div class="flex items-center gap-2 text-sm">
+						{@render themeBtn()}
+						<div class="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 p-1 shadow-sm">
+							<button class="flex h-10 w-10 items-center justify-center rounded-full text-lg {menuOpen ? 'bg-primary-800 text-white' : 'bg-primary-100 text-primary-900'} hover:opacity-80" title={t('win.menu')} onclick={() => (menuOpen = !menuOpen)}><i class="icon-{menuOpen ? 'x' : 'layout-grid'}"></i></button>
+							{@render langSwitch()}
+							<button class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-lg text-slate-600 hover:opacity-80" title="Fullscreen" onclick={toggleFull}><i class="{full ? 'icon-minimize' : 'icon-maximize'}"></i></button>
+						</div>
+						<details class="relative">
+							<summary class="flex cursor-pointer list-none items-center gap-2 rounded-full bg-slate-100 py-1 pl-1 pr-3 hover:opacity-90">
+								<span class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-800 text-sm font-bold text-white">{initials}</span>
+								<span class="hidden max-w-48 text-left leading-tight sm:block"><span class="block truncate text-sm font-semibold">{auth.account?.name}</span><span class="block truncate text-xs capitalize text-slate-500">{perms.role}</span></span>
+								<i class="icon-chevron-down text-slate-500"></i>
+							</summary>
+							<div class="absolute right-0 z-50 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
+								<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => openWin('/account/profile', 'nav.profile', 'circle-user')}><i class="icon-circle-user text-base text-primary-900"></i>{t('nav.profile')}</button>
+								<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => openWin('/account/security', 'nav.security', 'shield-check')}><i class="icon-shield-check text-base text-primary-900"></i>{t('nav.security')}</button>
+								<button class="mt-1 flex w-full items-center gap-2.5 border-t border-slate-200 px-3 pb-1.5 pt-2.5 text-left text-red-600 hover:opacity-80" onclick={out}><i class="icon-log-out text-base"></i>{t('nav.logout')}</button>
+							</div>
+						</details>
+					</div>
+				</header>
+
+				<div class="relative min-h-0 flex-1 overflow-hidden">
+					<EmptyBg paused={menuOpen || mode !== 'free' || wins.some((w) => w.id === activeId && w.max && !w.min)} />
+					{#if !perms.ready}<p class="p-8">{t('common.loading')}</p>{:else}
+						<div class="absolute inset-0 isolate [container-type:size]">
+						{#each wins as w (w.id)}
+							{@const tiled = mode !== 'free' && mode !== 'one'}
+							{@const cell = tiled ? (slots.get(w.id) ?? '') : !w.min && (mode === 'free' || w.id === activeId) ? (mode === 'one' || w.max ? 'inset-0' : 'inset-3 md:inset-x-[8%] md:bottom-[12%] md:top-4 xl:inset-x-[15%]') : ''}
+							<section role="group" aria-label={t(w.label)} class="absolute {cell ? 'flex' : 'hidden'} flex-col overflow-hidden border border-slate-200 bg-white {mode === 'free' && !w.max ? 'rounded-xl shadow-2xl' : ''} {cell}" style="z-index:{w.z};{mode === 'free' && !w.max ? `translate:${w.x * 100}cqw ${w.y * 100}cqh` : ''}" onpointerdown={() => focusWin(w)}>
+								<!-- svelte-ignore a11y_no_static_element_interactions -->
+								<div class="flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 {mode === 'free' && !w.max ? 'cursor-move touch-none select-none' : ''}" onpointerdown={(e) => drag(e, w)} ondblclick={(e) => { if (mode === 'free' && !(e.target as Element).closest('button')) w.max = !w.max; }}>
+									<span class="flex h-6 w-6 items-center justify-center rounded-md bg-primary-800 text-sm text-white"><i class="icon-{w.icon}"></i></span>
+									<span class="flex-1 truncate text-sm font-semibold {w.id === activeId ? '' : 'opacity-50'}">{t(w.label)}</span>
+									<button class="rounded px-1 {w.pin ? 'bg-primary-100 text-primary-800' : 'text-slate-500 hover:text-slate-900'}" title={t(w.pin ? 'win.unpin' : 'win.pin')} aria-pressed={w.pin} onclick={() => (w.pin = !w.pin)}><i class="icon-pin"></i></button>
+									<button class="px-1 text-slate-500 hover:text-slate-900" title={t('win.min')} onclick={() => { w.min = true; focusFront(); }}><i class="icon-minus"></i></button>
+									{#if mode === 'free'}<button class="px-1 text-slate-500 hover:text-slate-900" title={t('win.max')} onclick={() => (w.max = !w.max)}><i class="{w.max ? 'icon-minimize-2' : 'icon-maximize-2'}"></i></button>{/if}
+									<button class="px-1 text-slate-500 hover:text-slate-900" title={t('win.close')} onclick={() => closeWin(w.id)}><i class="icon-x"></i></button>
+								</div>
+								<iframe title={t(w.label)} src={w.href} class="min-h-0 w-full flex-1 border-0 bg-slate-50"></iframe>
+								<!-- Klik di dalam iframe tidak sampai ke induk; lapisan ini menangkap klik pertama untuk membawa jendela ke depan. -->
+								{#if mode === 'free' && w.id !== activeId}<div class="absolute inset-x-0 bottom-0 top-10"></div>{/if}
+							</section>
+						{/each}
+						</div>
+					{/if}
+					{#if menuOpen}
+						<div class="absolute inset-0 z-20 flex flex-col bg-slate-50">
+							<div class="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 md:px-6">
+								<div class="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-2 pr-1.5">
+									<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-800 text-lg text-white"><i class="icon-building-2"></i></span>
+									<label class="min-w-0"><span class="block text-[11px] font-medium text-slate-500">{t('win.company')}</span>
+										<select class="w-full max-w-56 cursor-pointer truncate bg-transparent text-sm font-semibold text-slate-800" value={co.active} onchange={change}>
+											{#each co.list as c}<option class="bg-white" value={c.id}>{c.name}</option>{/each}
+										</select>
+									</label>
+									<a href="/company/new" class="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-primary-900 hover:bg-primary-50"><i class="icon-plus"></i>{t('win.addCompany')}</a>
+								</div>
+								<div class="relative min-w-56 flex-1">
+									<i class="icon-search pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+									<input bind:this={searchEl} bind:value={q} placeholder={t('win.search')} aria-label={t('win.search')} class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm outline-none focus:border-primary-500" />
+								</div>
+								<button class="flex h-10 w-10 items-center justify-center rounded-lg text-lg text-slate-500 hover:bg-slate-100" title={t('win.close')} onclick={() => (menuOpen = false)}><i class="icon-x"></i></button>
+							</div>
+							<div class="flex min-h-0 flex-1 flex-col md:flex-row">
+								<nav class="flex shrink-0 gap-1 overflow-auto border-b border-slate-200 bg-white p-3 md:w-60 md:flex-col md:border-b-0 md:border-r" aria-label={t('win.menu')}>
+									{#each [{ label: '' as const, icon: 'layout-grid', n: allowed.reduce((n, g) => n + g.items.length, 0) }, ...allowed.map((g) => ({ label: g.label, icon: g.icon, n: g.items.length }))] as g}
+										{@const on = !q.trim() && cat === g.label}
+										<button class="flex shrink-0 items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium {on ? 'bg-primary-100 text-primary-900' : 'text-slate-600 hover:bg-primary-50'}" aria-pressed={on} onclick={() => { cat = g.label; q = ''; }}>
+											<i class="icon-{g.icon} text-lg"></i><span class="flex-1 whitespace-nowrap">{t(g.label || 'win.all')}</span><span class="text-xs tabular-nums text-slate-400">{g.n}</span>
+										</button>
+									{/each}
+								</nav>
+								<div class="min-h-0 flex-1 overflow-y-auto p-4 md:p-6">
+									{#each shown as g (g.label)}
+										<section class="mb-8">
+											<h2 class="text-base font-bold text-primary-900">{t(g.label)}</h2>
+											<p class="mb-3 text-sm text-slate-500">{t(`d.${g.label}` as Key)}</p>
+											<div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+												{#each g.items as i (i.href)}
+													<button class="group flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-left transition hover:border-primary-400 hover:shadow-md" onclick={() => openWin(i.href, i.label, i.icon)}>
+														<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-xl text-primary-900 transition group-hover:bg-primary-800 group-hover:text-white"><i class="icon-{i.icon}"></i></span>
+														<span class="min-w-0 flex-1"><span class="block text-sm font-semibold text-slate-800">{t(i.label)}</span><span class="mt-0.5 block text-xs normal-case leading-snug text-slate-500">{t(`d.${i.label}` as Key)}</span></span>
+														{#if wins.some((w) => w.href === i.href)}<span class="shrink-0 rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-medium text-primary-900">{t('win.opened')}</span>{/if}
+													</button>
+												{/each}
+											</div>
+										</section>
+									{:else}<p class="py-16 text-center text-sm text-slate-500">{t('win.none')}</p>{/each}
+								</div>
+							</div>
+						</div>
+					{/if}
+				</div>
+
+				<footer class="relative z-30 flex items-center gap-2 border-t border-slate-200 bg-slate-50 px-4 py-2">
+					<!-- Tab tersemat punya wadah sendiri, jadi diam saat tab lain digulir. -->
+					{#if tabs.some((w) => w.pin)}<div class="flex max-w-[50%] shrink-0 items-center gap-1.5 overflow-x-auto border-r border-slate-200 pr-2">{#each tabs.filter((w) => w.pin) as w (w.id)}{@render tab(w)}{/each}</div>{/if}
+					<div class="tabs flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]" onwheel={(e) => (e.currentTarget.scrollLeft += e.deltaY)}>{#each tabs.filter((w) => !w.pin) as w (w.id)}{@render tab(w)}{/each}</div>
+					<div class="relative">
+						<button class="flex h-9 w-9 items-center justify-center rounded-lg border text-lg text-primary-900 hover:bg-primary-50 {layoutOpen ? 'border-primary-200 bg-primary-100' : 'border-slate-200 bg-white'}" title={t('win.layout')} aria-expanded={layoutOpen} onclick={() => (layoutOpen = !layoutOpen)}><i class="icon-panels-top-left"></i></button>
+						{#if layoutOpen}
+							<ul class="absolute bottom-full right-0 mb-3 w-60 rounded-xl border border-slate-200 bg-white p-2 shadow-2xl">
+								{#each modes as m}
+									<li><button class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium text-slate-700 hover:bg-primary-50 {mode === m.k ? 'bg-primary-100 text-primary-900' : ''}" onclick={() => { mode = m.k; layoutOpen = false; }}>
+										<span class="relative inline-block h-7 w-10 shrink-0 rounded border border-primary-200 bg-primary-50">
+											{#each m.cells as c}<i class="absolute {m.k === 'free' ? 'inset-x-2 inset-y-1 rounded-[2px] border border-primary-300 bg-primary-100' : `rounded border-[1.5px] border-transparent bg-primary-300 bg-clip-padding ${c}`}"></i>{/each}
+										</span>{t(`win.${m.k}`)}{#if mode === m.k}<i class="icon-check ml-auto text-base"></i>{/if}</button></li>
 								{/each}
 							</ul>
-						{/each}
-					</nav>
-				</aside>
-				<div class="flex min-w-0 flex-1 flex-col">
-					<header class="flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3">
-						<div class="flex items-center gap-2">
-							<select class="rounded border px-2 py-1 text-sm" value={co.active} onchange={change}>
-								{#each co.list as c}<option value={c.id}>{c.name}</option>{/each}
-							</select>
-							<a href="/company/new" class="text-sm text-slate-500 hover:underline" title={t('company.new.title')}>+</a>
-						</div>
-						<div class="flex items-center gap-2 text-sm">
-							{@render langSwitch()}
-							<details class="relative">
-								<summary class="cursor-pointer rounded px-2 py-1 hover:bg-slate-100">{auth.account?.name}</summary>
-								<div class="absolute right-0 z-10 mt-1 w-52 rounded border bg-white py-1 shadow">
-									<a href="/account/profile" class="block px-3 py-2 hover:bg-slate-100">{t('nav.profile')}</a>
-									<a href="/account/security" class="block px-3 py-2 hover:bg-slate-100">{t('nav.security')}</a>
-									<button class="block w-full px-3 py-2 text-left hover:bg-slate-100" onclick={out}>{t('nav.logout')}</button>
-								</div>
-							</details>
-						</div>
-					</header>
-					<main class="flex-1">{#if perms.ready}{@render children()}{:else}<p class="p-8">{t('common.loading')}</p>{/if}</main>
-				</div>
+						{/if}
+					</div>
+					<div class="px-2 text-right text-xs leading-tight text-slate-600"><div class="text-sm font-semibold text-slate-800">{hhmm}</div><div>{tgl}</div></div>
+				</footer>
 			</div>
 		{:else}
+			{#if page.url.pathname === '/login'}<div class="fixed right-4 top-4 z-20 flex items-center gap-2">{@render themeBtn()}{@render langSwitch()}</div>{:else}
 			<header class="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
-				<a href="/" class="font-semibold text-orange-600">{t('app.name')}</a>
+				<a href="/"><img src="/logo.webp" alt={t('app.name')} class="logo h-9 w-auto" /></a>
 				<div class="flex items-center gap-3 text-sm">
 					{#if auth.account}
 						<a href="/account/profile" class="hover:underline">{t('nav.profile')}</a>
 						<button class="hover:underline" onclick={out}>{t('nav.logout')}</button>
 					{/if}
-					{@render langSwitch()}
+					{@render themeBtn()}{@render langSwitch()}
 				</div>
 			</header>
+			{/if}
 			<main>
 				{#if auth.ready && (isPublic || (auth.account && co.ready))}{@render children()}{:else}<p class="p-8">{t('common.loading')}</p>{/if}
 			</main>
 		{/if}
+		{#if tabMenu}
+			{@const w = wins.find((x) => x.id === tabMenu!.id)}
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<div class="fixed inset-0 z-40" onpointerdown={() => (tabMenu = null)} oncontextmenu={(e) => { e.preventDefault(); tabMenu = null; }}></div>
+			<div role="menu" class="fixed z-50 w-64 rounded-xl border border-slate-200 bg-white p-1.5 text-sm text-slate-700 shadow-2xl" style="left:{tabMenu.x}px;bottom:{tabMenu.y}px">
+				{#if w}<button role="menuitem" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => { w.pin = !w.pin; tabMenu = null; }}><i class="icon-{w.pin ? 'pin-off' : 'pin'} text-base"></i>{t(w.pin ? 'win.unpin' : 'win.pin')}</button>
+					<div class="my-1 border-t border-slate-200"></div>{/if}
+				{#each tabActions as a (a.key)}
+					<button role="menuitem" disabled={!a.list.length} class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left enabled:hover:bg-primary-50 disabled:opacity-40 {a.key === 'tab.all' ? 'text-red-600' : ''}" onclick={() => closeTabs(a.list)}><i class="icon-{a.icon} text-base"></i>{t(a.key)}</button>
+				{/each}
+			</div>
+		{/if}
+		<SelectSearch /><DatePicker /><Alerts />
+		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+		<dialog bind:this={langEl} aria-labelledby="lang-title" class="m-auto w-[min(92vw,26rem)] rounded-2xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-950/40" onclick={(e) => { if (e.target === langEl) langEl?.close(); }}>
+			<div class="p-5">
+				<div class="mb-4 flex items-center justify-between"><h2 id="lang-title" class="text-base font-bold">{t('lang.title')}</h2><button class="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100" title={t('win.close')} onclick={() => langEl?.close()}><i class="icon-x"></i></button></div>
+				<div class="grid gap-2">
+					{#each locales as l}
+						<button class="flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium {i18n.locale === l ? 'border-primary-400 bg-primary-100 text-primary-900' : 'border-slate-200 hover:bg-primary-50'}" aria-pressed={i18n.locale === l} onclick={() => { setLocale(l); langEl?.close(); }}>
+							<img src="/flags/{flags[l]}.svg" alt="" class="h-6 w-8 rounded object-cover ring-1 ring-slate-200" /><span class="flex-1">{localeNames[l]}</span>{#if i18n.locale === l}<i class="icon-check text-base"></i>{/if}
+						</button>
+					{/each}
+				</div>
+			</div>
+		</dialog>
 	</div>
 </QueryClientProvider>

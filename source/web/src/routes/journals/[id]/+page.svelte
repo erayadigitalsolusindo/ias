@@ -3,13 +3,15 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
+	import { ask } from '#lib/alerts.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
 	import { can } from '#lib/permissions.svelte.ts';
 	import { fmtCents, toCents } from '#lib/money.ts';
+	import { coaTree } from '#lib/coaTree.ts';
 
-	type Acct = { id: string; code: string; name: string; is_group: boolean; active: boolean };
+	type Acct = { id: string; code: string; name: string; parent_id: string | null; is_group: boolean; active: boolean };
 	type Row = { account_id: string; debit: string; credit: string; memo: string; cost_center_id: string };
 	type CC = { id: string; code: string; name: string; active: boolean };
 	type Tpl = { id: string; name: string; memo: string; lines: { account_id: string; side: 'debit' | 'credit'; amount: string; memo: string }[] };
@@ -31,7 +33,7 @@
 		rows = tp.lines.map((l) => ({ account_id: l.account_id, debit: l.side === 'debit' && +l.amount ? l.amount : '', credit: l.side === 'credit' && +l.amount ? l.amount : '', memo: l.memo, cost_center_id: '' }));
 	}
 	async function delTpl() {
-		if (!tplId || !confirm(t('jr.tpl.delete'))) return;
+		if (!tplId || !(await ask(t('jr.tpl.delete'), 'danger'))) return;
 		try { await api(`/api/journal-templates/${tplId}`, undefined, 'DELETE'); tplId = ''; qc.invalidateQueries({ queryKey: ['jtemplates'] }); } catch (x) { error = errKey(x); }
 	}
 	async function saveTpl() {
@@ -51,7 +53,8 @@
 		error = '';
 		try { const r = await api<{ id: string }>(`/api/journals/${id}/reverse`, { date: revDate }); qc.invalidateQueries({ queryKey: ['journals'] }); qc.invalidateQueries({ queryKey: ['journal'] }); goto(`/journals/${r.id}`); } catch (x) { error = errKey(x); }
 	});
-	const postable = $derived((accts.data?.accounts ?? []).filter((a) => a.active && !a.is_group));
+	// Semua akun aktif berurutan pohon; akun induk (header) tampil merah dan tidak bisa dipilih.
+	const coa = $derived(coaTree((accts.data?.accounts ?? []).filter((a) => a.active)));
 	const loc = $derived(i18n.locale === 'en' ? 'en-US' : 'id-ID');
 
 	const empty = (): Row => ({ account_id: '', debit: '', credit: '', memo: '', cost_center_id: '' });
@@ -88,7 +91,7 @@
 	async function run(fn: () => Promise<void>) { busy = true; try { await fn(); } finally { busy = false; } }
 	const saveDraft = () => run(async () => { const j = await save(); if (j) goto(`/journals/${j}`); });
 	const post = () => run(async () => {
-		if (!confirm(t('jr.confirmPost'))) return;
+		if (!(await ask(t('jr.confirmPost')))) return;
 		const j = jq.data?.kind === 'closing' ? id : await save(); // draf penutup dibuat server, tidak diedit
 		if (!j) return;
 		try {
@@ -99,7 +102,7 @@
 		} catch (x) { error = errKey(x); if (isNew) goto(`/journals/${j}`); } // draf sudah tersimpan
 	});
 	const del = () => run(async () => {
-		if (!confirm(t('jr.confirmDelete'))) return;
+		if (!(await ask(t('jr.confirmDelete'), 'danger'))) return;
 		try { await api(`/api/journals/${id}`, undefined, 'DELETE'); qc.invalidateQueries({ queryKey: ['journals'] }); goto('/journals'); } catch (x) { error = errKey(x); }
 	});
 </script>
@@ -145,7 +148,7 @@
 						<td class="py-1.5 pr-2">
 							<select bind:value={r.account_id} class="w-full rounded border px-2 py-1">
 								<option value="">{t('jr.pick')}</option>
-								{#each postable as a}<option value={a.id}>{a.code} {a.name}</option>{/each}
+								{#each coa as { a, depth }}<option value={a.id} disabled={a.is_group} class={a.is_group ? 'hdr' : ''} data-depth={depth}>{a.code} {a.name}</option>{/each}
 							</select></td>
 						<td class="pr-2"><input bind:value={r.memo} maxlength="500" class="w-full rounded border px-2 py-1" /></td>
 						{#if ccList.length}<td class="pr-2"><select bind:value={r.cost_center_id} class="w-full rounded border px-1 py-1"><option value="">-</option>{#each ccList as c}<option value={c.id}>{c.code}</option>{/each}</select></td>{/if}

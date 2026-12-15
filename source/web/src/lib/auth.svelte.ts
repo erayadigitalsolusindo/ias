@@ -1,4 +1,4 @@
-import { api, clearToken, refreshToken, setToken } from '#lib/api.ts';
+import { api, clearToken, getToken, refreshToken, setToken } from '#lib/api.ts';
 
 export type Account = { id: string; email: string; name: string; has_password: boolean; eraya_linked: boolean; mfa_enabled: boolean };
 
@@ -9,7 +9,7 @@ export async function loadMe() {
 }
 
 export async function initAuth() {
-	if (await refreshToken()) await loadMe();
+	if (getToken() || (await refreshToken())) await loadMe();
 	auth.ready = true;
 }
 

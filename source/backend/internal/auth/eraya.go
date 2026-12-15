@@ -81,7 +81,12 @@ func (e *Eraya) start(w http.ResponseWriter, r *http.Request, h *Handler) {
 	sealed, _ := seal(e.cfg.SecretKey, raw)
 	http.SetCookie(w, &http.Cookie{Name: stateCookie, Value: b64(sealed), Path: "/auth/eraya", MaxAge: 600,
 		HttpOnly: true, SameSite: http.SameSiteLaxMode, Secure: isHTTPS(e.cfg.WebBaseURL)})
-	http.Redirect(w, r, e.oauth(p).AuthCodeURL(f.State, oauth2.S256ChallengeOption(f.Verifier), oidc.Nonce(f.Nonce)), http.StatusFound)
+	opts := []oauth2.AuthCodeOption{oauth2.S256ChallengeOption(f.Verifier), oidc.Nonce(f.Nonce)}
+	// Masuk dengan Google tetap lewat SSO Eraya: halaman loginnya langsung menawarkan tombol Google.
+	if r.URL.Query().Get("metode") == "google" {
+		opts = append(opts, oauth2.SetAuthURLParam("metode", "google"))
+	}
+	http.Redirect(w, r, e.oauth(p).AuthCodeURL(f.State, opts...), http.StatusFound)
 }
 
 func (e *Eraya) callback(w http.ResponseWriter, r *http.Request, h *Handler) {

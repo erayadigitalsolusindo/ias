@@ -1,5 +1,6 @@
 // Klien API. Access token hanya di memori; refresh token = cookie httpOnly yang dikelola server.
-let access = '';
+// Jendela (iframe) memakai token induk agar tidak berebut refresh-cookie.
+let access: string = (() => { try { return window.parent !== window ? (window.parent as any).__siakToken?.() ?? '' : ''; } catch { return ''; } })();
 let refreshing: Promise<boolean> | null = null;
 
 export class ApiError extends Error {
@@ -11,7 +12,7 @@ export class ApiError extends Error {
 	}
 }
 
-export const hasToken = () => !!access;
+export const getToken = () => access;
 export const clearToken = () => (access = '');
 
 export function refreshToken(): Promise<boolean> {

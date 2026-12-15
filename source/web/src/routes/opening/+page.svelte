@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
+	import { ask } from '#lib/alerts.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
@@ -51,7 +52,7 @@
 			const lines = rows.filter((r) => r.account_id || r.debit || r.credit);
 			const { id } = await api<{ id: string }>('/api/opening', { date: first?.start_date, memo: `Saldo awal ${year}`, lines }, 'PUT');
 			if (post) {
-				if (!confirm(t('jr.confirmPost'))) { qc.invalidateQueries({ queryKey: ['opening'] }); return; }
+				if (!(await ask(t('jr.confirmPost')))) { qc.invalidateQueries({ queryKey: ['opening'] }); return; }
 				await api(`/api/journals/${id}/post`, {});
 			} else info = t('common.saved');
 			qc.invalidateQueries({ queryKey: ['opening'] });

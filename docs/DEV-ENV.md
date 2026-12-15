@@ -20,6 +20,13 @@ powershell -File scripts/ci.ps1         # semua cek
 ```
 Test RLS butuh `TEST_DATABASE_URL` & `TEST_DATABASE_OWNER_URL` (ada di `.env.example`); tanpa itu di-SKIP. Di PowerShell, muat `.env` ke environment sebelum `go test`.
 
+## Data contoh
+Mengisi satu perusahaan contoh lengkap (semua modul, setahun 2026) dan satu cabang lewat API. Hanya ke localhost; berhenti bila sudah ada; perusahaan lain tidak disentuh.
+```powershell
+$env:SEED_EMAIL='<email akun dev>'; $env:SEED_PASSWORD='<sandi>'; bun scripts/seed-demo.mjs
+```
+Bila batas paket uji coba tercapai, skrip menaikkan langganan akun itu ke paket Konsultan lewat pembayaran sandbox.
+
 ## Kurs (W19)
 - `FX_PROVIDER=freecurrencyapi` (dev/uji) atau `currencyapi` (produksi berbayar), `FX_API_KEY` wajib untuk pengambilan otomatis, `FX_BASE_URL` opsional.
 - Tanpa kunci provider: jadwal mati; isi kurs manual di `/settings/currency` atau per dokumen.

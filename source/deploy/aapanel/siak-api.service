@@ -1,0 +1,26 @@
+# /etc/systemd/system/siak-api.service  (jalur aaPanel: folder /www/wwwroot/ias, user www)
+[Unit]
+Description=SIAK Accounting API (Go)
+After=network-online.target docker.service
+Wants=network-online.target docker.service
+
+[Service]
+Type=simple
+User=www
+Group=www
+# API membaca .env dari direktori kerja.
+WorkingDirectory=/www/wwwroot/ias/api
+ExecStart=/www/wwwroot/ias/api/siak-api
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

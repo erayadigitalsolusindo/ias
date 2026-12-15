@@ -7,3 +7,8 @@ source/backend/*.exe
 docs/AKUN-DEV.md
 backups/
 source/deploy/staging/.env.staging
+
+# Kredensial server (jangan pernah di-push)
+DEV.md
+**/DEV.md
+docs/AKUN-PRODUKSI.md

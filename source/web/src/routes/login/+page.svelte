@@ -2,13 +2,28 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { z } from 'zod';
-	import { t, te } from '#lib/i18n/index.svelte.ts';
+	import { locales, t, te } from '#lib/i18n/index.svelte.ts';
+	import { menu } from '#lib/menu.ts';
+	import { notify } from '#lib/alerts.svelte.ts';
+	import { enterFull } from '#lib/fullscreen.ts';
 	import { auth, errKey, login } from '#lib/auth.svelte.ts';
 	import { api } from '#lib/api.ts';
 
 	let email = $state(''), password = $state(''), code = $state('');
 	let mfa = $state(false), error = $state(page.url.searchParams.get('error') ? `err.${page.url.searchParams.get('error')}` : ''), busy = $state(false);
+	let show = $state(false);
 	const eraya = api<{ eraya: boolean }>('/api/auth/config').then((c) => c.eraya, () => false);
+	const points = ['login.promo.p1', 'login.promo.p2', 'login.promo.p3', 'login.promo.p4'] as const;
+	// [ikon, kiri%, atas%, ukuran px, jeda s, durasi s]
+	const floats = [['calculator', 8, 12, 42, 0, 9], ['receipt', 84, 9, 36, -2, 7], ['banknote', 88, 46, 40, -4, 10], ['landmark', 5, 52, 44, -1, 8], ['chart-column', 74, 88, 36, -3, 9], ['wallet', 16, 90, 34, -5, 7], ['scale', 91, 28, 34, -2.5, 11], ['percent', 42, 93, 34, -6, 8]] as const;
+	// Angka diambil dari menu dan kamus yang ada, jadi selalu sesuai isi aplikasi.
+	const items = menu.flatMap((g) => g.items);
+	const stats = [
+		[menu.find((g) => g.label === 'nav.reports')!.items.length, 'login.promo.reports'],
+		[items.filter((i) => i.href.startsWith('/tax/') || i.href === '/payroll').length, 'login.promo.tax'],
+		[locales.length, 'login.promo.langs']
+	] as const;
+	const trend = 'M0 58C40 54 60 60 95 46S150 50 185 36S240 44 275 26S335 30 400 8';
 
 	$effect(() => { if (auth.account) goto('/'); });
 
@@ -16,24 +31,125 @@
 		e.preventDefault();
 		if (!z.email().safeParse(email).success || !password) return (error = 'err.invalid_input');
 		busy = true; error = '';
-		try { mfa = (await login(email, password, code)).mfa; } catch (x) { error = errKey(x); } finally { busy = false; }
+		try {
+			mfa = (await login(email, password, code)).mfa;
+			if (!mfa) { enterFull(); notify('success', `${t('alert.welcome')}, ${auth.account?.name ?? ''}`); }
+		} catch (x) { error = errKey(x); } finally { busy = false; }
 	}
 </script>
 
-<div class="mx-auto max-w-sm p-8">
-	<h1 class="text-xl font-semibold">{t('login.title')}</h1>
-	{#await eraya then on}
-		{#if on}
-			<a href="/auth/eraya/start" data-sveltekit-reload class="mt-6 block w-full rounded bg-slate-800 px-3 py-2 text-center text-white">{t('login.eraya')}</a>
-			<p class="my-3 text-center text-sm text-slate-500">{t('login.or')}</p>
-		{/if}
-	{/await}
-	<form class="mt-3 space-y-3" onsubmit={submit}>
-		<input bind:value={email} type="email" autocomplete="username" placeholder={t('login.email')} class="w-full rounded border px-3 py-2" />
-		<input bind:value={password} type="password" autocomplete="current-password" placeholder={t('login.password')} class="w-full rounded border px-3 py-2" />
-		{#if mfa}<input bind:value={code} autocomplete="one-time-code" placeholder={t('login.code')} class="w-full rounded border px-3 py-2" />{/if}
-		{#if error}<p class="text-sm text-red-600">{te(error)}</p>{/if}
-		<button disabled={busy} class="w-full rounded border px-3 py-2 disabled:opacity-50">{t('login.submit')}</button>
-	</form>
-	<p class="mt-4 flex justify-between text-sm"><a class="underline" href="/forgot-password">{t('login.forgot')}</a><a class="underline" href="/register">{t('login.register')}</a></p>
+<svelte:head><title>{t('login.heading')}</title></svelte:head>
+
+<div class="grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
+	<!-- Kiri: panel merek -->
+	<section class="brand relative hidden flex-col justify-between gap-8 overflow-hidden px-12 py-10 text-[#fff]/80 lg:flex">
+		<div class="dots absolute inset-0" aria-hidden="true"></div>
+		<div class="blob -left-24 -top-24 size-96 bg-[#3b7cb4]/40" aria-hidden="true"></div>
+		<div class="blob -bottom-24 -right-24 size-96 bg-[#6fa5dc]/25" style="animation-delay:-6s" aria-hidden="true"></div>
+		{#each floats as [n, l, tp, size, d, dur] (n)}<i class="icon-{n} float" style="left:{l}%;top:{tp}%;font-size:{size}px;animation-delay:{d}s;animation-duration:{dur}s" aria-hidden="true"></i>{/each}
+
+		<img src="/logo.webp" alt="Intelligent Accounting System" class="logo-stroke rise relative mx-auto w-full max-w-[380px]" />
+
+		<div class="rise relative" style="animation-delay:.2s">
+			<h2 class="mb-3 text-[clamp(1.7rem,2.8vw,2.6rem)] font-extrabold leading-[1.15] text-[#fff]">{t('login.promo.headline')}</h2>
+			<p class="mb-7 text-[15px] leading-relaxed">{t('login.promo.body')}</p>
+			<div class="rounded-lg border border-[#fff]/10 bg-[#fff]/[0.06] px-5 py-4">
+				<div class="flex items-center gap-2 text-[13px] font-semibold text-[#fff]"><span class="dot"></span>{t('login.promo.card')}</div>
+				<svg class="my-2.5 block h-[66px] w-full" viewBox="0 0 400 66" preserveAspectRatio="none" fill="none" stroke="#9cc8f5" stroke-width="2" aria-hidden="true"><path d={trend} stroke-opacity="0.3" /><path class="run" d={trend} pathLength="100" /></svg>
+				<div class="grid grid-cols-3 gap-3">
+					{#each stats as [n, key] (key)}<div><b class="block text-2xl tabular-nums text-[#fff]">{n}</b><span class="text-xs">{t(key)}</span></div>{/each}
+				</div>
+			</div>
+		</div>
+
+		<ul class="rise relative grid gap-x-6 gap-y-2.5 text-[13px] text-[#fff] xl:grid-cols-2" style="animation-delay:.4s">
+			{#each points as key (key)}<li class="flex items-start gap-2"><i class="icon-circle-check mt-0.5 shrink-0 text-[15px] text-[#9cc8f5]"></i>{t(key)}</li>{/each}
+		</ul>
+	</section>
+
+	<!-- Kanan: form -->
+	<div class="side relative flex flex-col items-center justify-center overflow-hidden px-6 pb-6 pt-20">
+		<div class="blob -right-20 -top-20 size-72 bg-primary-400/15" aria-hidden="true"></div>
+		<div class="blob -bottom-24 -left-24 size-80 bg-primary-400/20" style="animation-delay:-7s" aria-hidden="true"></div>
+		<div class="rise relative w-full max-w-[400px]">
+			<img src="/logo.webp" alt="Intelligent Accounting System" class="logo mx-auto mb-4 w-44 lg:hidden" />
+			<h1 class="text-center text-[26px] font-bold text-slate-900">{t('login.heading')}</h1>
+			<p class="mt-1.5 text-center text-sm text-slate-500">{t('login.lead')}</p>
+
+			{#await eraya then on}
+				{#if on}
+					<div class="mt-6 grid gap-3 sm:grid-cols-2">
+						<a href="/auth/eraya/start" data-sveltekit-reload class="btn btn-outline h-10 w-full justify-center gap-2 !px-2 !text-[12.5px]">
+							<svg viewBox="0 0 440 510" class="h-4 w-auto" aria-hidden="true"><path fill="currentColor" d="M223 0 306 52 88 180v99l302-177 49 28v52L45 406 0 380V130Z" /><path fill="#FF6900" d="m132 456 307-177v101L217 508Z" /></svg>{t('login.eraya')}
+						</a>
+						<a href="/auth/eraya/start?metode=google" data-sveltekit-reload class="btn btn-outline h-10 w-full justify-center gap-2 !px-2 !text-[12.5px]">
+							<svg viewBox="0 0 48 48" class="h-4 w-4" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.5 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.4 17.7 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-2.8-.4-4H24v9h12.7c-.3 2.4-1.7 4.4-3.7 5.8l7.6 5.9c4.4-4.1 5.9-9.7 5.9-16.7z" /><path fill="#FBBC05" d="M10.5 28.6A14.5 14.5 0 0 1 9.7 24c0-1.6.3-3.2.8-4.6l-7.9-6.2A24 24 0 0 0 0 24c0 3.9.9 7.6 2.6 11.2l7.9-6.6z" /><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-3.9-13.5-9.9l-7.9 6.6C6.5 42.6 14.6 48 24 48z" /></svg>{t('login.google')}
+						</a>
+					</div>
+					<div class="flex items-center gap-3 my-6">
+						<span class="flex-1 h-px bg-border-subtle"></span>
+						<span class="text-[11px] font-medium text-tertiary">{t('login.or')}</span>
+						<span class="flex-1 h-px bg-border-subtle"></span>
+					</div>
+				{/if}
+			{/await}
+
+			<form class="space-y-4 mt-6" onsubmit={submit} novalidate>
+				{#if error}<p class="text-[12.5px] rounded-lg px-3 py-2 text-[var(--color-danger-600)] bg-[color-mix(in_oklab,var(--color-danger-500)_10%,transparent)]">{te(error)}</p>{/if}
+
+				<div>
+					<label for="email" class="text-[11.5px] font-semibold uppercase tracking-wide text-tertiary">{t('login.email')}</label>
+					<div class="relative mt-1.5">
+						<i class="icon-mail absolute top-1/2 -translate-y-1/2 start-3 text-[14px] text-tertiary"></i>
+						<input id="email" type="email" bind:value={email} autocomplete="username" class="w-full ps-9 pe-3 py-2.5 rounded-lg text-[12.5px] outline-none bg-sunken-bordered" />
+					</div>
+				</div>
+
+				<div>
+					<div class="flex items-center justify-between">
+						<label for="password" class="text-[11.5px] font-semibold uppercase tracking-wide text-tertiary">{t('login.password')}</label>
+						<a href="/forgot-password" class="text-[11.5px] font-semibold text-primary-900">{t('login.forgot')}</a>
+					</div>
+					<div class="relative mt-1.5">
+						<i class="icon-lock absolute top-1/2 -translate-y-1/2 start-3 text-[14px] text-tertiary"></i>
+						<input id="password" type={show ? 'text' : 'password'} bind:value={password} placeholder="••••••••" autocomplete="current-password" class="w-full ps-9 pe-9 py-2.5 rounded-lg text-[12.5px] outline-none bg-sunken-bordered" />
+						<button type="button" class="absolute top-1/2 -translate-y-1/2 end-3 text-tertiary" aria-label="toggle password" onclick={() => (show = !show)}>
+							<i class={show ? 'icon-eye-off text-[14px]' : 'icon-eye text-[14px]'}></i>
+						</button>
+					</div>
+				</div>
+
+				{#if mfa}
+					<div>
+						<label for="code" class="text-[11.5px] font-semibold uppercase tracking-wide text-tertiary">{t('login.code')}</label>
+						<input id="code" bind:value={code} autocomplete="one-time-code" class="mt-1.5 w-full px-3 py-2.5 rounded-lg text-[12.5px] outline-none bg-sunken-bordered" />
+					</div>
+				{/if}
+
+				<button type="submit" disabled={busy} class="btn btn-primary w-full justify-center !text-[13px] disabled:opacity-60">
+					{t('login.submit')}<i class={busy ? 'icon-loader-circle animate-spin text-[13px]' : 'icon-arrow-right text-[13px]'}></i>
+				</button>
+			</form>
+
+			<p class="text-center text-[12.5px] mt-6"><a href="/register" class="font-semibold text-primary-900">{t('login.register')}</a></p>
+		</div>
+	</div>
 </div>
+
+<style>
+	/* Panel ini selalu gelap di kedua tema, jadi warnanya tetap. */
+	.brand { background: radial-gradient(80% 60% at 100% 0%, rgb(111 165 220 / 0.3), transparent 65%), radial-gradient(60% 50% at 0% 100%, rgb(59 124 180 / 0.45), transparent 70%), #12293f; }
+	.dots { background: radial-gradient(rgb(255 255 255 / 0.14) 1.2px, transparent 1.6px) 0 0 / 22px 22px; mask-image: radial-gradient(90% 80% at 50% 50%, #000 30%, transparent 100%); }
+	.side { background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--color-primary-400) 22%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px, linear-gradient(160deg, var(--color-primary-50), var(--color-white) 55%); }
+	.blob { position: absolute; pointer-events: none; border-radius: 999px; filter: blur(64px); animation: drift 14s ease-in-out infinite alternate; }
+	.float { position: absolute; pointer-events: none; color: rgb(255 255 255 / 0.1); animation: float ease-in-out infinite alternate; }
+	.dot { width: 8px; height: 8px; border-radius: 99px; background: #9cc8f5; animation: pulse 1.8s infinite; }
+	.run { stroke-dasharray: 14 86; stroke-linecap: round; animation: run 5s linear infinite; }
+	.rise { animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+	@keyframes drift { to { transform: translate(50px, 40px) scale(1.15); } }
+	@keyframes float { from { transform: rotate(-6deg); } to { transform: translate(10px, -22px) rotate(8deg); } }
+	@keyframes pulse { 50% { opacity: 0.35; } }
+	@keyframes run { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+	@keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+	@media (prefers-reduced-motion: reduce) { .blob, .float, .dot, .run, .rise { animation: none; } }
+</style>

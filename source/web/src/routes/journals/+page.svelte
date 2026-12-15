@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createInfiniteQuery, createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
+	import { ask } from '#lib/alerts.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
@@ -22,7 +23,7 @@
 	let picked = $state<string[]>([]), results = $state<Res[]>([]), error = $state(''), busy = $state(false);
 	const toggle = (id: string) => (picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id].slice(0, 100));
 	async function postSelected() {
-		if (!confirm(t('jr.confirmPost'))) return;
+		if (!(await ask(t('jr.confirmPost')))) return;
 		busy = true; error = '';
 		try {
 			results = (await api<{ results: Res[] }>('/api/journals/post-bulk', { ids: picked })).results;

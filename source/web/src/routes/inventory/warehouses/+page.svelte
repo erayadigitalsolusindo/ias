@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
+	import { ask } from '#lib/alerts.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
@@ -27,7 +28,7 @@
 		e.preventDefault();
 		if (await run(() => api(edit ? `/api/warehouses/${edit}` : '/api/warehouses', { code, name, manager, active }, edit ? 'PUT' : 'POST'))) reset();
 	}
-	const del = (id: string) => confirm(t('mst.confirmDelete')) && run(() => api(`/api/warehouses/${id}`, undefined, 'DELETE'));
+	const del = async (id: string) => (await ask(t('mst.confirmDelete'), 'danger')) && run(() => api(`/api/warehouses/${id}`, undefined, 'DELETE'));
 </script>
 
 <div class="mx-auto max-w-4xl p-8">

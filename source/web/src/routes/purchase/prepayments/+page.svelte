@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
+	import { ask } from '#lib/alerts.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
@@ -44,7 +45,7 @@
 		} catch (x) { error = errKey(x); }
 	}
 	async function remove(p: Pre) {
-		if (!confirm(t('pp.confirmDelete'))) return;
+		if (!(await ask(t('pp.confirmDelete'), 'danger'))) return;
 		error = info = '';
 		try { await api(`/api/prepayments/${p.id}`, undefined, 'DELETE'); await refresh(); } catch (x) { error = errKey(x); }
 	}

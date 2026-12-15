@@ -88,9 +88,8 @@ func (s *Service) CreateStockDoc(ctx context.Context, cl auth.Claims, kind strin
 	}
 	type pl struct {
 		StockLineIn
-		q    int64
-		exp  *time.Time
-		cost bool
+		q   int64
+		exp *time.Time
 	}
 	lines := make([]pl, 0, len(in.Lines))
 	seen := map[string]bool{}

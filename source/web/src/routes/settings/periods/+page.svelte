@@ -2,6 +2,7 @@
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { goto } from '$app/navigation';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
+	import { ask } from '#lib/alerts.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
@@ -19,7 +20,7 @@
 			const reason = prompt(t('per.reason'));
 			if (!reason?.trim()) return;
 			body = { reason };
-		} else if (!confirm(t('per.confirmClose'))) return;
+		} else if (!(await ask(t('per.confirmClose')))) return;
 		try {
 			await api(`/api/periods/${p.id}/${p.status === 'open' ? 'close' : 'reopen'}`, body ?? {});
 			qc.invalidateQueries({ queryKey: ['periods'] });

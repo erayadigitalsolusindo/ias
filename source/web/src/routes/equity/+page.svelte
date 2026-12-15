@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
+	import { ask } from '#lib/alerts.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
@@ -45,7 +46,7 @@
 		await qc.invalidateQueries({ queryKey: ['shareholders'] });
 	}
 	async function delSh(s: Sh) {
-		if (!confirm(t('eq.confirmDelete'))) return;
+		if (!(await ask(t('eq.confirmDelete'), 'danger'))) return;
 		error = '';
 		try {
 			await api(`/api/shareholders/${s.id}`, undefined, 'DELETE');

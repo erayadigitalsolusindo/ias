@@ -2,6 +2,7 @@
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { page } from '$app/state';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
+	import { ask } from '#lib/alerts.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
@@ -37,7 +38,7 @@
 		const body = { kind, code, name, npwp, email, phone, address, active, affiliate_company_id: affiliate || null };
 		if (await run(() => api(edit ? `/api/partners/${edit}` : '/api/partners', body, edit ? 'PUT' : 'POST'))) reset();
 	}
-	const del = (p: P) => confirm(t('mst.confirmDelete')) && run(() => api(`/api/partners/${p.id}`, undefined, 'DELETE'));
+	const del = async (p: P) => (await ask(t('mst.confirmDelete'), 'danger')) && run(() => api(`/api/partners/${p.id}`, undefined, 'DELETE'));
 	$effect(() => { kind; reset(); });
 </script>
 
