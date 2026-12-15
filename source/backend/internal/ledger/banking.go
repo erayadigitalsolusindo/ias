@@ -206,7 +206,7 @@ func (s *Service) bankJournal(ctx context.Context, cl auth.Claims, action string
 		if _, err := tx.Exec(ctx, `UPDATE company_onboarding SET done_at = now() WHERE company_id = $1 AND step = 'bank' AND done_at IS NULL`, cl.Company); err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "banking."+action, "journal", number, map[string]any{"amount": amount.String()})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "banking."+action, "journal", number, map[string]any{"id": id, "kind": action, "amount": amount.String()})
 	})
 	return
 }

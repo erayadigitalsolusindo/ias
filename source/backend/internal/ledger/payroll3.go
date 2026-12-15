@@ -122,7 +122,7 @@ func (s *Service) DeletePPH26(ctx context.Context, cl auth.Claims, id uuid.UUID)
 		if _, err := tx.Exec(ctx, `DELETE FROM payroll_pph26 WHERE id=$1`, id); err != nil {
 			return err
 		}
-		if err := deletePayrollJournal(ctx, tx, jid); err != nil {
+		if err := deletePayrollJournal(ctx, tx, cl, jid); err != nil {
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "payroll.pph26_delete", "payroll_pph26", id.String(), nil)

@@ -142,7 +142,7 @@ func (s *Service) CreatePartner(ctx context.Context, cl auth.Claims, in PartnerI
 		if id, e = insertPartnerTx(ctx, tx, cl.Company, in); e != nil {
 			return e
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "partner.create", "partner", in.Code, map[string]any{"kind": in.Kind})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "partner.create", "partner", in.Code, map[string]any{"id": id, "kind": in.Kind})
 	})
 	return
 }
@@ -168,7 +168,7 @@ func (s *Service) UpdatePartner(ctx context.Context, cl auth.Claims, id uuid.UUI
 		if tag.RowsAffected() == 0 {
 			return ErrNotFound
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "partner.update", "partner", in.Code, map[string]any{"active": active})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "partner.update", "partner", in.Code, map[string]any{"id": id, "active": active})
 	})
 }
 
@@ -196,7 +196,7 @@ func (s *Service) DeletePartner(ctx context.Context, cl auth.Claims, id uuid.UUI
 		if _, err := tx.Exec(ctx, `DELETE FROM partners WHERE id=$1`, id); err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "partner.delete", "partner", code, map[string]any{})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "partner.delete", "partner", code, map[string]any{"id": id})
 	})
 }
 

@@ -395,7 +395,7 @@ func (s *Service) CreateStockDoc(ctx context.Context, cl auth.Claims, kind strin
 				return err
 			}
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "stock_"+kind+".create", "stock_doc", number, map[string]any{"lines": len(lines), "value": total.String()})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "stock_"+kind+".create", "stock_doc", number, map[string]any{"id": id, "kind": kind, "lines": len(lines), "value": total.String()})
 	})
 	return
 }

@@ -31,7 +31,7 @@ var (
 
 var (
 	Scopes = []string{"journal:write", "journal:read", "master:read", "sales:read", "sales:write", "purchase:read", "banking:read", "reports:read"}
-	Events = []string{"journal.created", "journal.posted", "invoice.created", "payment.received", "period.closed", "ping"}
+	Events = append(activity.WebhookEvents(), "ping")
 )
 
 const maxKeys, maxEndpoints = 20, 10

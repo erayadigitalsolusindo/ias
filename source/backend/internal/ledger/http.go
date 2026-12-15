@@ -186,7 +186,7 @@ func ErrStatus(err error) (int, string) {
 		code, msg = http.StatusConflict, "no_company"
 	case isDomain(err):
 		code, msg = http.StatusUnprocessableEntity, err.Error()
-	case company.IsUniqueViolation(err):
+	case errors.Is(err, ErrConflict), company.IsUniqueViolation(err):
 		code, msg = http.StatusConflict, "conflict"
 	default:
 		slog.Error("ledger", "err", err)

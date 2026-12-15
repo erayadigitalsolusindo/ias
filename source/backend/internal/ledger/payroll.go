@@ -369,7 +369,7 @@ func (s *Service) SavePayrollRun(ctx context.Context, cl auth.Claims, period str
 		if _, err := tx.Exec(ctx, `DELETE FROM payroll_runs WHERE period=$1`, period); err != nil {
 			return err
 		}
-		if err := deletePayrollJournal(ctx, tx, oldJournal); err != nil {
+		if err := deletePayrollJournal(ctx, tx, cl, oldJournal); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO payroll_runs (id, company_id, period, method, created_by) VALUES ($1,$2,$3,$4,$5)`,

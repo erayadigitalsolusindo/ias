@@ -1,12 +1,15 @@
 <script lang="ts">
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-	import { t, te } from '#lib/i18n/index.svelte.ts';
+	import { i18n, t, te } from '#lib/i18n/index.svelte.ts';
 	import type { Key as I18nKey } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
 	import { can } from '#lib/permissions.svelte.ts';
-	import { LANGS, ENDPOINTS, EVENTS, requestSample, verifySample, type Lang } from '#lib/devdocs.ts';
+	import ApiReference from './ApiReference.svelte';
+	import { ENDPOINTS } from '#lib/apidocs.ts';
+	import { EVENT_GROUPS, HOOK_NOTES, type Text } from '#lib/apidocs.text.ts';
+	import { HOOK_SAMPLE, LANGS, requestSample, verifySample, type Lang } from '#lib/devdocs.ts';
 
 	type ApiKey = { id: string; name: string; key_id: string; scopes: string[]; allowed_ips: string[]; rate_per_min: number; created_at: string; last_used_at: string | null; revoked_at: string | null; secret?: string };
 	type Hook = { id: string; url: string; events: string[]; active: boolean; created_at: string; secret?: string };
@@ -25,7 +28,7 @@
 	let error = $state(''), copied = $state(''), shown = $state<{ what: string; id: string; secret: string } | null>(null);
 	let editKey = $state(''), name = $state(''), scopes = $state<string[]>(['journal:write']), ips = $state(''), rate = $state(120), showKeyForm = $state(false);
 	let editHook = $state(''), url = $state(''), events = $state<string[]>(['journal.posted']), showHookForm = $state(false);
-	let refFind = $state(''), refOpen = $state(''), logFind = $state(''), logStatus = $state('');
+	let logFind = $state(''), logStatus = $state('');
 
 	const mayEdit = $derived(can('settings.api', 'approve'));
 	const activeKeys = $derived((keys.data ?? []).filter((k) => !k.revoked_at));
@@ -57,11 +60,11 @@
 		showHookForm = false;
 	}); };
 
-	const refRows = $derived(ENDPOINTS.filter((e) => `${e.method} ${e.path} ${e.scope} ${t(e.desc as I18nKey)}`.toLowerCase().includes(refFind.toLowerCase())));
 	const logRows = $derived((deliveries.data ?? []).filter((d) => (!logStatus || d.status === logStatus) && `${d.event} ${hooks.data?.find((h) => h.id === d.endpoint_id)?.url ?? ''} ${d.last_error ?? ''}`.toLowerCase().includes(logFind.toLowerCase())));
+	const tx = (x: Text) => x[i18n.locale === 'id' ? 0 : 1];
+	const pickGroup = (keys: string[]) => (events = keys.every((k) => events.includes(k)) ? events.filter((k) => !keys.includes(k)) : [...new Set([...events, ...keys])]);
 	const hookUrl = (id: string) => hooks.data?.find((h) => h.id === id)?.url ?? '—';
 	const badge = (s: string) => (s === 'failed' ? 'bg-rose-100 text-rose-700' : s === 'delivered' || s === 'sent' || s === 'ok' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700');
-	const mcol = (m: string) => (m === 'GET' ? 'bg-sky-500/15 text-sky-600' : 'bg-emerald-500/15 text-emerald-600');
 	const TABS: [typeof tab, string, string][] = [['start', 'api.tabStart', 'icon-rocket'], ['keys', 'api.keys', 'icon-key-round'], ['hooks', 'api.webhooks', 'icon-webhook'], ['ref', 'api.tabRef', 'icon-book-open'], ['logs', 'api.deliveries', 'icon-terminal']];
 </script>
 
@@ -81,7 +84,7 @@
 
 {#snippet langTabs(cur: Lang, set: (l: Lang) => void)}
 	<div class="mb-2 flex flex-wrap gap-1">
-		{#each LANGS as l}<button data-noicon class="rounded-full border px-3 py-1 text-xs normal-case {cur === l ? 'border-primary-600 bg-primary-600 text-white' : 'hover:bg-slate-100'}" onclick={() => set(l)}>{l}</button>{/each}
+		{#each LANGS as l}<button data-noicon style="text-transform:none" class="rounded-full border px-3 py-1 text-xs {cur === l ? 'border-primary-600 bg-primary-600 text-white' : 'hover:bg-slate-100'}" onclick={() => set(l)}>{l}</button>{/each}
 	</div>
 {/snippet}
 
@@ -180,9 +183,12 @@
 				<form class="space-y-3 rounded-xl border bg-white p-4" onsubmit={saveHook}>
 					<label class="block text-sm">{t('api.url')}<input type="url" bind:value={url} required placeholder="https://" class="w-full rounded-lg border px-3 py-2 font-mono text-xs" /></label>
 					<div class="text-sm"><span class="text-slate-500">{t('api.events')}</span>
+						{#each EVENT_GROUPS as g}
+						<label class="mt-3 flex items-center gap-2 font-medium"><input type="checkbox" checked={g.events.every((e) => events.includes(e.key))} indeterminate={g.events.some((e) => events.includes(e.key)) && !g.events.every((e) => events.includes(e.key))} onchange={() => pickGroup(g.events.map((e) => e.key))} />{tx(g.title)}</label>
 						<div class="mt-1 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-							{#each EVENTS as e}<label class="flex items-start gap-2 rounded-lg border p-2 {events.includes(e.key) ? 'border-primary-500 bg-primary-50' : ''}"><input type="checkbox" class="mt-0.5" checked={events.includes(e.key)} onchange={() => (events = toggle(events, e.key))} /><span><code class="font-mono text-xs">{e.key}</code><span class="block text-xs text-slate-500">{te(e.desc)}</span></span></label>{/each}
-						</div></div>
+							{#each g.events as e (e.key)}<label class="flex items-start gap-2 rounded-lg border p-2 {events.includes(e.key) ? 'border-primary-500 bg-primary-50' : ''}"><input type="checkbox" class="mt-0.5" checked={events.includes(e.key)} onchange={() => (events = toggle(events, e.key))} /><span><code class="font-mono text-xs">{e.key}</code><span class="block text-xs normal-case text-slate-500">{tx(e.text)}</span></span></label>{/each}
+						</div>
+						{/each}</div>
 					<div class="flex gap-2"><button class="rounded-lg bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700">{editHook ? t('common.save') : t('api.addWebhook')}</button><button type="button" class="rounded-lg border px-3 py-2 text-sm" onclick={() => (showHookForm = false)}>{t('common.cancel')}</button></div>
 				</form>
 			{/if}
@@ -193,7 +199,7 @@
 						{#each hooks.data ?? [] as h (h.id)}
 							<tr class="border-t align-top">
 								<td class="px-3 py-2 font-mono text-xs break-all">{h.url}</td>
-								<td class="px-3 py-2"><div class="flex flex-wrap gap-1">{#each h.events as e}<span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px]">{e}</span>{/each}</div></td>
+								<td class="px-3 py-2"><div class="flex flex-wrap gap-1">{#each h.events.slice(0, 6) as e}<span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px]">{e}</span>{/each}{#if h.events.length > 6}<span class="px-1 text-[10px] text-slate-500" title={h.events.slice(6).join(', ')}>+{h.events.length - 6}</span>{/if}</div></td>
 								<td class="px-3 py-2"><span class="rounded-full px-2 py-0.5 text-xs {h.active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">{h.active ? t('api.active') : t('api.inactive')}</span></td>
 								<td class="whitespace-nowrap px-3 py-2 text-right">
 									{#if mayEdit}
@@ -210,35 +216,19 @@
 			</div>
 			<div class="grid gap-3 lg:grid-cols-2">
 				<div class="rounded-xl border bg-white p-4"><h3 class="text-sm font-semibold">{t('api.events')}</h3>
-					<ul class="mt-2 divide-y text-sm">{#each EVENTS as e}<li class="flex items-center justify-between gap-3 py-1.5"><code class="font-mono text-xs">{e.key}</code><span class="text-xs text-slate-500">{te(e.desc)}</span></li>{/each}</ul></div>
+					{#each EVENT_GROUPS as g}<h4 class="mt-3 text-xs font-semibold text-slate-600">{tx(g.title)}</h4>
+					<ul class="divide-y text-sm">{#each g.events as e (e.key)}<li class="flex items-start justify-between gap-3 py-1.5"><code class="font-mono text-xs">{e.key}</code><span class="text-right text-xs text-slate-500">{tx(e.text)}</span></li>{/each}</ul>{/each}</div>
+				<div class="space-y-3 self-start">
+				<div class="rounded-xl border bg-white p-4"><h3 class="mb-2 text-sm font-semibold">{t('api.hookPayload')}</h3>
+					{@render code(HOOK_SAMPLE, 'hook')}
+					<ul class="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-500">{#each HOOK_NOTES as n}<li>{tx(n)}</li>{/each}</ul></div>
 				<div class="rounded-xl border bg-white p-4"><h3 class="text-sm font-semibold">{t('api.verifyTitle')}</h3><p class="mb-2 mt-1 text-xs text-slate-500">{t('api.docsHook')}</p>
 					{@render langTabs(vlang, (l) => (vlang = l))}{@render code(verifySample(vlang), 'ver')}</div>
+				</div>
 			</div>
 		</section>
 	{:else if tab === 'ref'}
-		<section class="space-y-3">
-			<div class="relative"><i class="icon-search absolute left-3 top-3 text-slate-400"></i><input type="search" bind:value={refFind} placeholder={t('api.refSearch')} class="w-full rounded-xl border bg-white py-2.5 pl-9 pr-3 text-sm" data-nofl /></div>
-			<p class="text-xs text-slate-500">{t('api.docsJournal')}</p>
-			<div class="divide-y overflow-hidden rounded-xl border bg-white">
-				{#each refRows as e (e.method + e.path)}
-					{@const id = e.method + e.path}
-					<div>
-						<button data-noicon class="flex w-full flex-wrap items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50" onclick={() => (refOpen = refOpen === id ? '' : id)}>
-							<span class="w-14 rounded px-2 py-0.5 text-center font-mono text-xs font-semibold {mcol(e.method)}">{e.method}</span>
-							<code class="font-mono text-sm">{e.path}</code>
-							<span class="ml-auto rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px]">{e.scope}</span>
-							<span class="w-full text-xs text-slate-500 sm:w-auto sm:flex-1 sm:text-right">{te(e.desc)}</span>
-						</button>
-						{#if refOpen === id}
-							<div class="space-y-2 border-t bg-slate-50 p-4">
-								{@render langTabs(lang, (l) => (lang = l))}
-								{@render code(requestSample(lang, base, sampleKey, e.method, e.path.replace('{id}', '<uuid>').replace('{source}', 'pos').replace('{ref}', 'INV-001'), e.body ?? ''), id)}
-							</div>
-						{/if}
-					</div>
-				{:else}<p class="p-6 text-center text-sm text-slate-400">{t('api.noMatch')}</p>{/each}
-			</div>
-		</section>
+		<ApiReference {base} {sampleKey} {lang} setLang={(l) => (lang = l)} {code} {langTabs} />
 	{:else}
 		<section class="space-y-3">
 			<div class="flex flex-wrap items-center gap-2">

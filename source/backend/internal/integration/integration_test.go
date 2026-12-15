@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -141,6 +143,62 @@ func TestPublicAPIFlow(t *testing.T) {
 	}
 	if w = call("GET", "/api/v1/journals/erp/INV-1", "10.9.9.9:5", nil, key.Secret, 0); w.Code != 200 {
 		t.Fatalf("status: %d %s", w.Code, w.Body)
+	}
+
+	// draf dari API boleh dihapus; ref-nya bebas lagi sehingga kiriman berikutnya membuat draf baru
+	must(t, led.DeleteJournal(ctx, cl, j1.ID))
+	if c := code(call("GET", "/api/v1/journals/erp/INV-1", "10.9.9.9:5", nil, key.Secret, 0)); c != 404 {
+		t.Fatalf("status setelah draf dihapus: %d", c)
+	}
+	w = call("POST", "/api/v1/journals", "10.9.9.9:5", in, key.Secret, 0)
+	_ = json.Unmarshal(w.Body.Bytes(), &j2)
+	if w.Code != 201 || j2.ID == j1.ID {
+		t.Fatalf("kirim ulang setelah dihapus: %d %+v", w.Code, j2)
+	}
+	_, err = led.PostJournal(ctx, cl, j2.ID)
+	must(t, err)
+	if err := led.DeleteJournal(ctx, cl, j2.ID); err != ledger.ErrJournalPosted {
+		t.Fatalf("jurnal API terposting tidak boleh dihapus: %v", err)
+	}
+
+	// setiap perubahan jurnal punya peristiwanya; jurnal asal API selalu membawa source/ref, juga saat dihapus
+	must(t, db.WithCompany(ctx, pool, cl.Company, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO webhook_endpoints (id, company_id, url, secret_sealed, events) VALUES (gen_random_uuid(),$1,'https://x.test','\x00',$2)`, cl.Company, Events)
+		return err
+	}))
+	rid, err := led.ReverseJournal(ctx, cl, j2.ID, in.Date)
+	must(t, err)
+	must(t, led.DeleteJournal(ctx, cl, rid))
+	in.Ref = "INV-5"
+	var j5 ledger.ExtJournal
+	_ = json.Unmarshal(call("POST", "/api/v1/journals", "10.9.9.9:5", in, key.Secret, 0).Body.Bytes(), &j5)
+	draft, err := led.GetJournal(ctx, cl, j5.ID)
+	must(t, err)
+	lines := []ledger.Line{{AccountID: draft.Lines[0].AccountID, Debit: 5}, {AccountID: draft.Lines[1].AccountID, Credit: 5}}
+	must(t, led.UpdateJournal(ctx, cl, j5.ID, ledger.JournalInput{Date: in.Date, Memo: "ubah", Lines: lines}))
+	must(t, led.DeleteJournal(ctx, cl, j5.ID))
+	_, err = led.CreatePartner(ctx, cl, ledger.PartnerInput{Kind: "customer", Code: "W1", Name: "Webhook"})
+	must(t, err)
+	var evs []string
+	must(t, db.WithCompany(ctx, pool, cl.Company, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT event || ' ' || (payload->'detail'->>'id') || ' ' || COALESCE(payload->'detail'->>'ref','-') FROM webhook_deliveries`)
+		if err != nil {
+			return err
+		}
+		if evs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM webhook_endpoints`) // sisa antrean ikut terhapus
+		return err
+	}))
+	for _, want := range []string{"journal.reversed " + j2.ID.String() + " INV-1", "journal.created " + rid.String() + " -", "journal.deleted " + rid.String() + " -",
+		"journal.created " + j5.ID.String() + " INV-5", "journal.updated " + j5.ID.String() + " INV-5", "journal.deleted " + j5.ID.String() + " INV-5"} {
+		if !slices.Contains(evs, want) {
+			t.Fatalf("peristiwa %q tidak ada di %q", want, evs)
+		}
+	}
+	if len(evs) != 7 || !slices.ContainsFunc(evs, func(s string) bool { return strings.HasPrefix(s, "partner.created ") }) {
+		t.Fatalf("peristiwa: %q", evs)
 	}
 
 	// webhook: endpoint http lokal disisipkan langsung (API menolak non-https); klien uji tanpa blokir loopback

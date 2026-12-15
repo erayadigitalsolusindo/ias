@@ -134,7 +134,7 @@ func (s *Service) PayConsignor(ctx context.Context, cl auth.Claims, in Settlemen
 			VALUES ($1,$2,$3,$4,$5,$6,$7::bigint/100.0,$8,$9,$10)`, id, cl.Company, number, in.PartnerID, d, in.CashAccountID, int64(in.Amount), in.Memo, jid, cl.Account); err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "consign_payment.create", "consign_settlement", number, map[string]any{"amount": in.Amount.String()})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "consign_payment.create", "consign_settlement", number, map[string]any{"id": id, "amount": in.Amount.String()})
 	})
 	return
 }

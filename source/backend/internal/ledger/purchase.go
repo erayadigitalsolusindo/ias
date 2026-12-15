@@ -238,7 +238,7 @@ func (s *Service) SaveOrder(ctx context.Context, cl auth.Claims, id *uuid.UUID, 
 		if err := savePurchaseLines(ctx, tx, cl.Company, &nid, nil, lines); err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "purchase_order."+action, "purchase_order", number, map[string]any{"lines": len(lines)})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "purchase_order."+action, "purchase_order", number, map[string]any{"id": nid, "lines": len(lines)})
 	})
 	return nid, err
 }
@@ -583,7 +583,7 @@ func (s *Service) createBill(ctx context.Context, cl auth.Claims, kind string, i
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "purchase_"+kind+".create", "purchase_bill", number,
-			map[string]any{"total": total.String(), "tax": tax.String(), "currency": dfx.Currency, "fx_rate": dfx.Rate})
+			map[string]any{"id": id, "total": total.String(), "tax": tax.String(), "currency": dfx.Currency, "fx_rate": dfx.Rate})
 	})
 	return
 }
@@ -621,8 +621,10 @@ func (s *Service) OrderToBill(ctx context.Context, cl auth.Claims, orderID uuid.
 		return uuid.Nil, err
 	}
 	err = s.co.Do(ctx, cl, "purchase", "edit", func(tx pgx.Tx) error {
-		_, e := tx.Exec(ctx, `UPDATE purchase_orders SET status='completed' WHERE id=$1`, orderID)
-		return e
+		if _, e := tx.Exec(ctx, `UPDATE purchase_orders SET status='completed' WHERE id=$1`, orderID); e != nil {
+			return e
+		}
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "purchase_order.status", "purchase_order", orderID.String(), map[string]any{"status": "completed", "bill": id})
 	})
 	return id, err
 }
@@ -943,7 +945,7 @@ func (s *Service) CreatePayment(ctx context.Context, cl auth.Claims, in PaymentI
 				return err
 			}
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "purchase_payment.create", "purchase_payment", number, map[string]any{"amount": in.Amount.String(), "allocated": allocated.String(), "pph": pph.String()})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "purchase_payment.create", "purchase_payment", number, map[string]any{"id": id, "amount": in.Amount.String(), "allocated": allocated.String(), "pph": pph.String()})
 	})
 	return
 }
@@ -1101,7 +1103,7 @@ func (s *Service) CreateExpense(ctx context.Context, cl auth.Claims, in ExpenseI
 			id, cl.Company, number, in.SupplierID, d, in.ExpenseAccountID, in.CashAccountID, int64(in.Amount), in.Memo, jid, cl.Account); err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "purchase_expense.create", "purchase_expense", number, map[string]any{"amount": in.Amount.String()})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "purchase_expense.create", "purchase_expense", number, map[string]any{"id": id, "amount": in.Amount.String()})
 	})
 	return
 }

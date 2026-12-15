@@ -253,8 +253,8 @@ func assetJournalCheck(ctx context.Context, tx pgx.Tx, jid *uuid.UUID) error {
 	}
 }
 
-func assetJournalDelete(ctx context.Context, tx pgx.Tx, jid *uuid.UUID) error {
-	if err := deletePayrollJournal(ctx, tx, jid); errors.Is(err, ErrPayrollJournalPosted) {
+func assetJournalDelete(ctx context.Context, tx pgx.Tx, cl auth.Claims, jid *uuid.UUID) error {
+	if err := deletePayrollJournal(ctx, tx, cl, jid); errors.Is(err, ErrPayrollJournalPosted) {
 		return ErrAssetJournalPosted
 	} else {
 		return err
@@ -403,7 +403,7 @@ func (s *Service) DeleteAsset(ctx context.Context, cl auth.Claims, id uuid.UUID)
 		if _, err := tx.Exec(ctx, `DELETE FROM fixed_assets WHERE id=$1`, id); err != nil {
 			return err
 		}
-		if err := assetJournalDelete(ctx, tx, cur.AcqJournal); err != nil {
+		if err := assetJournalDelete(ctx, tx, cl, cur.AcqJournal); err != nil {
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "asset.delete", "fixed_asset", id.String(), nil)
@@ -591,7 +591,7 @@ func (s *Service) UndoDisposal(ctx context.Context, cl auth.Claims, id uuid.UUID
 			disposal_account_id=NULL, disposal_journal_id=NULL WHERE id=$1`, id); err != nil {
 			return err
 		}
-		if err := assetJournalDelete(ctx, tx, jid); err != nil {
+		if err := assetJournalDelete(ctx, tx, cl, jid); err != nil {
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "asset.undispose", "fixed_asset", id.String(), nil)
@@ -697,6 +697,8 @@ func (s *Service) RunDepreciation(ctx context.Context, cl auth.Claims, through s
 					}
 				} else if err := saveLines(ctx, tx, cl.Company, *jid, lines); err != nil {
 					return err
+				} else if err := activity.Log(ctx, tx, cl.Company, cl.Account, "journal.update", "journal", jid.String(), map[string]any{"lines": len(lines)}); err != nil {
+					return err
 				}
 			}
 			periods = append(periods, p)
@@ -745,7 +747,7 @@ func (s *Service) DeleteDepreciationRun(ctx context.Context, cl auth.Claims, per
 		if _, err := tx.Exec(ctx, `DELETE FROM asset_depr_runs WHERE id=$1`, id); err != nil {
 			return err
 		}
-		if err := assetJournalDelete(ctx, tx, jid); err != nil {
+		if err := assetJournalDelete(ctx, tx, cl, jid); err != nil {
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "asset.depreciate_delete", "asset_depr_run", period, nil)

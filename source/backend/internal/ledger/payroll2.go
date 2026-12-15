@@ -91,7 +91,7 @@ func payrollDraft(ctx context.Context, tx pgx.Tx, cl auth.Claims, d time.Time, m
 	if err := saveLines(ctx, tx, cl.Company, id, lines); err != nil {
 		return uuid.Nil, err
 	}
-	return id, nil
+	return id, activity.Log(ctx, tx, cl.Company, cl.Account, "journal.create", "journal", id.String(), map[string]any{"lines": len(lines)})
 }
 
 // payrollJournalOf mengambil jurnal gaji lama suatu masa (bila ada) sebelum run dihapus.
@@ -124,7 +124,7 @@ func checkDraftJournal(ctx context.Context, tx pgx.Tx, jid *uuid.UUID) error {
 }
 
 // deletePayrollJournal menghapus jurnal draf beserta barisnya.
-func deletePayrollJournal(ctx context.Context, tx pgx.Tx, jid *uuid.UUID) error {
+func deletePayrollJournal(ctx context.Context, tx pgx.Tx, cl auth.Claims, jid *uuid.UUID) error {
 	if jid == nil {
 		return nil
 	}
@@ -134,8 +134,10 @@ func deletePayrollJournal(ctx context.Context, tx pgx.Tx, jid *uuid.UUID) error 
 	if _, err := tx.Exec(ctx, `DELETE FROM journal_lines WHERE journal_id=$1`, *jid); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `DELETE FROM journals WHERE id=$1`, *jid)
-	return err
+	if _, err := tx.Exec(ctx, `DELETE FROM journals WHERE id=$1`, *jid); err != nil {
+		return err
+	}
+	return activity.Log(ctx, tx, cl.Company, cl.Account, "journal.delete", "journal", jid.String(), map[string]any{})
 }
 
 // periodEndDate: hari terakhir masa YYYY-MM.
@@ -279,7 +281,7 @@ func (s *Service) DeleteHonorarium(ctx context.Context, cl auth.Claims, id uuid.
 		if ct.RowsAffected() == 0 {
 			return ErrNotFound
 		}
-		if err := deletePayrollJournal(ctx, tx, jid); err != nil {
+		if err := deletePayrollJournal(ctx, tx, cl, jid); err != nil {
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "payroll.honorarium_delete", "payroll_honorarium", id.String(), nil)

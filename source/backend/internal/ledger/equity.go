@@ -197,7 +197,7 @@ func (s *Service) EquityEntry(ctx context.Context, cl auth.Claims, in EquityEntr
 			cl.Company, in.ShareholderID, in.Kind, d, in.Amount.String(), jid); err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "equity."+in.Kind, "journal", number, map[string]any{"amount": in.Amount.String(), "shareholder": in.ShareholderID})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "equity."+in.Kind, "journal", number, map[string]any{"id": jid, "kind": in.Kind, "amount": in.Amount.String(), "shareholder": in.ShareholderID})
 	})
 	return
 }

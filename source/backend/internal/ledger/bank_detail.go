@@ -116,7 +116,7 @@ func (s *Service) SaveBankDetail(ctx context.Context, cl auth.Claims, id uuid.UU
 			cl.Company, id, in.BankName, in.AccountNumber, in.AccountName, raw); err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "bank.detail", "account", code, map[string]any{"bank": in.BankName})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "bank.detail", "account", code, map[string]any{"id": id, "bank": in.BankName})
 	})
 }
 

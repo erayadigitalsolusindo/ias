@@ -2,38 +2,11 @@
 export const LANGS = ['cURL', 'Node.js', 'Python', 'PHP', 'Go'] as const;
 export type Lang = (typeof LANGS)[number];
 
-export type Endpoint = { method: 'GET' | 'POST'; path: string; scope: string; desc: string; body?: string };
-export const ENDPOINTS: Endpoint[] = [
-	{ method: 'GET', path: '/api/v1/accounts', scope: 'master:read', desc: 'api.ep.accounts' },
-	{ method: 'GET', path: '/api/v1/items', scope: 'master:read', desc: 'api.ep.items' },
-	{ method: 'GET', path: '/api/v1/partners', scope: 'sales:read', desc: 'api.ep.partners' },
-	{ method: 'POST', path: '/api/v1/partners', scope: 'sales:write', desc: 'api.ep.partnerNew', body: '{"kind":"customer","name":"PT Contoh","email":"ap@contoh.id"}' },
-	{ method: 'GET', path: '/api/v1/invoices', scope: 'sales:read', desc: 'api.ep.invoices' },
-	{ method: 'GET', path: '/api/v1/invoices/{id}', scope: 'sales:read', desc: 'api.ep.invoice' },
-	{ method: 'POST', path: '/api/v1/invoices', scope: 'sales:write', desc: 'api.ep.invoiceNew', body: '{"customer_id":"<uuid>","date":"2026-01-31","with_tax":true,"lines":[{"description":"Jasa konsultasi","qty":1,"price":"1500000"}]}' },
-	{ method: 'GET', path: '/api/v1/receipts', scope: 'sales:read', desc: 'api.ep.receipts' },
-	{ method: 'POST', path: '/api/v1/receipts', scope: 'sales:write', desc: 'api.ep.receiptNew', body: '{"kind":"payment","date":"2026-02-03","customer_id":"<uuid>","cash_account_id":"<uuid>","amount":"1665000","allocations":[{"invoice_id":"<uuid>","amount":"1665000"}]}' },
-	{ method: 'POST', path: '/api/v1/journals', scope: 'journal:write', desc: 'api.ep.journalNew', body: '{"source":"pos","ref":"INV-001","date":"2026-01-31","memo":"Penjualan harian","lines":[{"account_code":"1-1100","debit":"100000"},{"account_code":"4-1000","credit":"100000"}]}' },
-	{ method: 'GET', path: '/api/v1/journals/{source}/{ref}', scope: 'journal:read', desc: 'api.ep.journal' },
-	{ method: 'GET', path: '/api/v1/journals', scope: 'journal:read', desc: 'api.ep.journals' },
-	{ method: 'GET', path: '/api/v1/quotes', scope: 'sales:read', desc: 'api.ep.quotes' },
-	{ method: 'GET', path: '/api/v1/purchase/orders', scope: 'purchase:read', desc: 'api.ep.poOrders' },
-	{ method: 'GET', path: '/api/v1/purchase/bills', scope: 'purchase:read', desc: 'api.ep.bills' },
-	{ method: 'GET', path: '/api/v1/banking/accounts', scope: 'banking:read', desc: 'api.ep.cashAccounts' },
-	{ method: 'GET', path: '/api/v1/reports/trial-balance?from=2026-01-01&to=2026-01-31', scope: 'reports:read', desc: 'api.ep.trialBalance' },
-	{ method: 'GET', path: '/api/v1/reports/income?from=2026-01-01&to=2026-01-31', scope: 'reports:read', desc: 'api.ep.income' },
-	{ method: 'GET', path: '/api/v1/reports/balance-sheet?as_of=2026-01-31', scope: 'reports:read', desc: 'api.ep.balanceSheet' },
-	{ method: 'GET', path: '/api/v1/reports/cash-flow?from=2026-01-01&to=2026-01-31', scope: 'reports:read', desc: 'api.ep.cashFlow' }
-];
-
-export const EVENTS = [
-	{ key: 'journal.created', desc: 'api.ev.journalCreated' },
-	{ key: 'journal.posted', desc: 'api.ev.journalPosted' },
-	{ key: 'invoice.created', desc: 'api.ev.invoiceCreated' },
-	{ key: 'payment.received', desc: 'api.ev.paymentReceived' },
-	{ key: 'period.closed', desc: 'api.ev.periodClosed' },
-	{ key: 'ping', desc: 'api.ev.ping' }
-];
+// Contoh badan webhook: draf jurnal kiriman API yang dihapus.
+export const HOOK_SAMPLE = JSON.stringify({
+	event: 'journal.deleted', company_id: '<uuid>', entity: 'journal', entity_id: '<uuid>',
+	detail: { id: '<uuid>', source: 'erp', ref: 'INV-1' }, at: '2026-01-31T08:15:00Z'
+}, null, 2);
 
 const q = (s: string) => s.replace(/'/g, `'\\''`);
 
@@ -125,6 +98,55 @@ func main() {
 	req.Header.Set("X-Siak-Timestamp", ts)
 	req.Header.Set("X-Siak-Signature", hex.EncodeToString(m.Sum(nil)))${body ? '\n\treq.Header.Set("Content-Type", "application/json")' : ''}
 	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	b, _ := io.ReadAll(res.Body)
+	fmt.Println(res.StatusCode, string(b))
+}`;
+	}
+}
+
+// Contoh untuk endpoint selain /api/v1: token login (bearer) atau tanpa login.
+export function plainSample(lang: Lang, base: string, bearer: boolean, method: string, uri: string, body = ''): string {
+	const sq = (s: string) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+	switch (lang) {
+		case 'cURL':
+			return `curl -sS -X ${method} "${base}${uri}"${bearer ? ` \\\n  -H "Authorization: Bearer $ACCESS_TOKEN"` : ''}${body ? ` \\\n  -H "Content-Type: application/json" \\\n  -d '${q(body)}'` : ''}`;
+		case 'Node.js':
+			return `const res = await fetch('${base}${uri}', {
+  method: '${method}',
+  headers: { ${[bearer && 'Authorization: `Bearer ${process.env.ACCESS_TOKEN}`', body && "'Content-Type': 'application/json'"].filter(Boolean).join(', ')} },${body ? `\n  body: JSON.stringify(${body}),` : ''}
+});
+console.log(res.status, await res.text());`;
+		case 'Python':
+			return `import os, requests
+
+r = requests.request("${method}", "${base}${uri}",
+    headers={${[bearer && '"Authorization": f"Bearer {os.environ[\'ACCESS_TOKEN\']}"', body && '"Content-Type": "application/json"'].filter(Boolean).join(', ')}},${body ? `\n    data='${sq(body)}'.encode(),` : ''}
+)
+print(r.status_code, r.text)`;
+		case 'PHP':
+			return `<?php
+$ch = curl_init('${base}${uri}');
+curl_setopt_array($ch, [
+  CURLOPT_CUSTOMREQUEST => '${method}', CURLOPT_RETURNTRANSFER => true,
+  CURLOPT_HTTPHEADER => [${[bearer && "'Authorization: Bearer ' . getenv('ACCESS_TOKEN')", body && "'Content-Type: application/json'"].filter(Boolean).join(', ')}],${body ? `\n  CURLOPT_POSTFIELDS => '${sq(body)}',` : ''}
+]);
+echo curl_exec($ch);`;
+		case 'Go':
+			return `package main
+
+import (
+	"fmt"
+	"io"
+	"net/http"
+${bearer ? '\t"os"\n' : ''}	"strings"
+)
+
+func main() {
+	req, _ := http.NewRequest("${method}", "${base}${uri}", strings.NewReader(\`${body}\`))
+${bearer ? '\treq.Header.Set("Authorization", "Bearer "+os.Getenv("ACCESS_TOKEN"))\n' : ''}${body ? '\treq.Header.Set("Content-Type", "application/json")\n' : ''}	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		panic(err)
 	}

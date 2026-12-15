@@ -171,7 +171,7 @@ func createAccountTx(ctx context.Context, tx pgx.Tx, cl auth.Claims, id uuid.UUI
 	if err := markCOA(ctx, tx, cl.Company); err != nil {
 		return err
 	}
-	return activity.Log(ctx, tx, cl.Company, cl.Account, "account.create", "account", in.Code, map[string]any{"name": in.Name})
+	return activity.Log(ctx, tx, cl.Company, cl.Account, "account.create", "account", in.Code, map[string]any{"id": id, "name": in.Name})
 }
 
 func (s *Service) CreateAccount(ctx context.Context, cl auth.Claims, in AccountInput) (id uuid.UUID, err error) {
@@ -221,7 +221,7 @@ func (s *Service) UpdateAccount(ctx context.Context, cl auth.Claims, id uuid.UUI
 			id, in.Code, in.Name, in.ParentID, in.IsGroup, in.IsCashBank, active, in.Currency); err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "account.update", "account", in.Code, map[string]any{"active": active})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "account.update", "account", in.Code, map[string]any{"id": id, "active": active})
 	})
 }
 
@@ -246,7 +246,7 @@ func (s *Service) DeleteAccount(ctx context.Context, cl auth.Claims, id uuid.UUI
 		if _, err := tx.Exec(ctx, `DELETE FROM gl_accounts WHERE id = $1`, id); err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "account.delete", "account", code, map[string]any{})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "account.delete", "account", code, map[string]any{"id": id})
 	})
 }
 

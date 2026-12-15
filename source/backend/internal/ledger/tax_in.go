@@ -308,7 +308,7 @@ func (s *Service) CreateTaxReturn(ctx context.Context, cl auth.Claims, creditNot
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "tax_return.create", "tax_return_note", number,
-			map[string]any{"credit_note": creditNoteID.String(), "ppn": tax.String()})
+			map[string]any{"id": id, "credit_note": creditNoteID.String(), "ppn": tax.String()})
 	})
 	return
 }

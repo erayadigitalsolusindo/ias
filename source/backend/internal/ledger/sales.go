@@ -293,7 +293,7 @@ func (s *Service) SaveQuote(ctx context.Context, cl auth.Claims, id *uuid.UUID, 
 		if err := saveSalesLines(ctx, tx, cl.Company, &nid, nil, lines); err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "sales_quote."+action, "sales_quote", number, map[string]any{"lines": len(lines)})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "sales_quote."+action, "sales_quote", number, map[string]any{"id": nid, "lines": len(lines)})
 	})
 	return nid, err
 }
@@ -684,7 +684,7 @@ func (s *Service) createInvoice(ctx context.Context, cl auth.Claims, kind string
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "sales_"+kind+".create", "sales_invoice", number,
-			map[string]any{"total": total.String(), "tax": tax.String(), "currency": dfx.Currency, "fx_rate": dfx.Rate})
+			map[string]any{"id": id, "total": total.String(), "tax": tax.String(), "currency": dfx.Currency, "fx_rate": dfx.Rate})
 	})
 	return
 }
@@ -722,8 +722,10 @@ func (s *Service) QuoteToInvoice(ctx context.Context, cl auth.Claims, quoteID uu
 		return uuid.Nil, err
 	}
 	err = s.co.Do(ctx, cl, "sales", "edit", func(tx pgx.Tx) error {
-		_, e := tx.Exec(ctx, `UPDATE sales_quotes SET status='invoiced' WHERE id=$1`, quoteID)
-		return e
+		if _, e := tx.Exec(ctx, `UPDATE sales_quotes SET status='invoiced' WHERE id=$1`, quoteID); e != nil {
+			return e
+		}
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "sales_quote.status", "sales_quote", quoteID.String(), map[string]any{"status": "invoiced", "invoice": id})
 	})
 	return id, err
 }
@@ -995,7 +997,7 @@ func (s *Service) CreateReceipt(ctx context.Context, cl auth.Claims, in ReceiptI
 				return err
 			}
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "sales_receipt.create", "sales_receipt", number, map[string]any{"amount": in.Amount.String(), "allocated": allocated.String()})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "sales_receipt.create", "sales_receipt", number, map[string]any{"id": id, "amount": in.Amount.String(), "allocated": allocated.String()})
 	})
 	return
 }

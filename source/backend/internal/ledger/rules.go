@@ -237,7 +237,7 @@ var domainErrs = []error{ErrUnbalanced, ErrMinLines, ErrPeriodClosed, ErrNoPerio
 	ErrCOANotEmpty, ErrPeriodOrder, ErrPeriodDrafts, ErrAlreadyReversed, ErrNotPosted, ErrOpeningPeriod,
 	ErrClosingNothing, ErrClosingStale, ErrEquityAccount, ErrImportTooLarge, ErrImportTooManyRows, ErrImportEmpty, ErrImportHeader, ErrImportInvalidRows, ErrInUse, ErrTaxDisabled, ErrSalesSettings, ErrNoTaxCode, ErrOverAllocated, ErrQuoteLocked, ErrMailUnavailable, ErrPurchaseSettings, ErrOrderLocked,
 	ErrStockInsufficient, ErrWarehouseRequired, ErrStockReturn, ErrStockItem, ErrBOMEmpty, ErrBatchRequired, ErrBatchInsufficient, ErrInventorySettings,
-	ErrRateMissing, ErrFXCurrency, ErrFXCurrencyMismatch, ErrFXSettings,
+	ErrRateMissing, ErrFXCurrency, ErrFXCurrencyMismatch, ErrFXSettings, ErrNothingToRevalue,
 	ErrTaxDocExists, ErrTaxDocLocked, ErrTaxDocNoPPN, ErrBuyerID, ErrNSFPUnusable, ErrNSFPDuplicate,
 	ErrReplaceLocked, ErrTaxInExists, ErrTaxInPeriod, ErrTaxInNoPPN, ErrB3Reason, ErrReturnExists, ErrReturnNoPPN,
 	ErrNoWithholding, ErrSlipExists, ErrDepositExists, ErrWithholdingInDupl, ErrSlipLink,

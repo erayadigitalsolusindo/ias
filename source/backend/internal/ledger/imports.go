@@ -681,7 +681,11 @@ func commitOpening(ctx context.Context, tx pgx.Tx, cl auth.Claims, p *importPlan
 
 func commitPartners(ctx context.Context, tx pgx.Tx, cl auth.Claims, rows []partnerImportRow) (int, error) {
 	for _, r := range rows {
-		if _, err := insertPartnerTx(ctx, tx, cl.Company, r.in); err != nil {
+		id, err := insertPartnerTx(ctx, tx, cl.Company, r.in)
+		if err != nil {
+			return 0, err
+		}
+		if err := activity.Log(ctx, tx, cl.Company, cl.Account, "partner.create", "partner", r.in.Code, map[string]any{"id": id, "kind": r.in.Kind}); err != nil {
 			return 0, err
 		}
 	}

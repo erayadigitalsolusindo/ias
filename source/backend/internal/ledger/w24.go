@@ -493,7 +493,7 @@ func (s *Service) CreateWithholdingIn(ctx context.Context, cl auth.Claims, in Wi
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "withholding_in.create", "tax_withholding_in", in.Number,
-			map[string]any{"period": period, "pph": in.PPHAmount.String()})
+			map[string]any{"id": id, "period": period, "pph": in.PPHAmount.String()})
 	})
 	return
 }

@@ -27,6 +27,14 @@ $env:SEED_EMAIL='<email akun dev>'; $env:SEED_PASSWORD='<sandi>'; bun scripts/se
 ```
 Bila batas paket uji coba tercapai, skrip menaikkan langganan akun itu ke paket Konsultan lewat pembayaran sandbox.
 
+## Referensi API
+Halaman `/settings/api` → Referensi API memuat semua endpoint. Setelah menambah/mengubah rute, parameter, atau tipe badan/respons:
+```powershell
+cd source/backend; go run ./cmd/apidocs   # tulis ulang source/web/src/lib/apidocs.gen.json
+cd source/web; bun test src               # menyebut endpoint/isian yang belum dijelaskan di apidocs.text.ts
+```
+Daftar isian wajib (`REQUIRED`, `OPTIONAL_QUERY`) ditulis tangan di `apidocs.ts`. `go test ./...` gagal bila berkas hasil usang atau ada rute yang tidak tercantum.
+
 ## Kurs (W19)
 - `FX_PROVIDER=freecurrencyapi` (dev/uji) atau `currencyapi` (produksi berbayar), `FX_API_KEY` wajib untuk pengambilan otomatis, `FX_BASE_URL` opsional.
 - Tanpa kunci provider: jadwal mati; isi kurs manual di `/settings/currency` atau per dokumen.

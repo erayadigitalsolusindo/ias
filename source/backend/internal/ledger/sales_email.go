@@ -36,7 +36,7 @@ func (s *Service) EmailInvoice(ctx context.Context, cl auth.Claims, id uuid.UUID
 		if e != nil {
 			custEmail = *e
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "sales_invoice.email", "sales_invoice", inv.Number, map[string]any{})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "sales_invoice.email", "sales_invoice", inv.Number, map[string]any{"id": id})
 	})
 	if err != nil {
 		return err

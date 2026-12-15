@@ -246,7 +246,7 @@ func (s *Service) SaveItem(ctx context.Context, cl auth.Claims, id *uuid.UUID, i
 		if err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, mod+"."+action, mod, in.Code, map[string]any{"kind": in.Kind})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, mod+"."+action, mod, in.Code, map[string]any{"id": nid, "kind": in.Kind})
 	})
 	return nid, err
 }
@@ -276,7 +276,7 @@ func (s *Service) save(ctx context.Context, cl auth.Claims, id *uuid.UUID, obj, 
 		if id != nil && tag.RowsAffected() == 0 {
 			return ErrNotFound
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, obj+"."+action, obj, ref, map[string]any{})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, obj+"."+action, obj, ref, map[string]any{"id": nid})
 	})
 	return nid, err
 }

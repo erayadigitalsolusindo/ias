@@ -133,6 +133,9 @@ func (s *Service) ReverseJournal(ctx context.Context, cl auth.Claims, id uuid.UU
 		if err = saveLines(ctx, tx, cl.Company, nid, reverseLines(lines)); err != nil {
 			return err
 		}
+		if err = activity.Log(ctx, tx, cl.Company, cl.Account, "journal.create", "journal", nid.String(), map[string]any{"lines": len(lines), "reverses": id}); err != nil {
+			return err
+		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "journal.reverse", "journal", *number, map[string]any{"id": id, "draft": nid})
 	})
 	if company.IsUniqueViolation(err) { // balapan dua permintaan: indeks unik reverses_id
@@ -319,8 +322,10 @@ func saveOpeningTx(ctx context.Context, tx pgx.Tx, cl auth.Claims, in JournalInp
 		return uuid.Nil, ErrOpeningPeriod
 	}
 	var status string
+	action := "journal.opening"
 	switch err := tx.QueryRow(ctx, `SELECT id, status FROM journals WHERE kind = 'opening' AND fiscal_year = $1`, year).Scan(&id, &status); {
 	case err == nil:
+		action = "journal.opening_update"
 		if _, _, err := lockDraft(ctx, tx, id); err != nil {
 			return uuid.Nil, err
 		}
@@ -339,7 +344,7 @@ func saveOpeningTx(ctx context.Context, tx pgx.Tx, cl auth.Claims, in JournalInp
 	if err := saveLines(ctx, tx, cl.Company, id, in.Lines); err != nil {
 		return uuid.Nil, err
 	}
-	if err := activity.Log(ctx, tx, cl.Company, cl.Account, "journal.opening", "journal", id.String(), map[string]any{"fiscal_year": year, "lines": len(in.Lines)}); err != nil {
+	if err := activity.Log(ctx, tx, cl.Company, cl.Account, action, "journal", id.String(), map[string]any{"fiscal_year": year, "lines": len(in.Lines)}); err != nil {
 		return uuid.Nil, err
 	}
 	return id, nil
