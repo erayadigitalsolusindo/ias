@@ -110,7 +110,7 @@ func TestW10ClosingEquity(t *testing.T) {
 	is(err, ErrClosingNothing, "no balances")
 	_, err = svc.Receipt(ctx, a, BankEntryInput{Date: d1, Amount: money(1_000_000), CashAccountID: ac["1101"].ID, AccountID: ac["4101"].ID})
 	must(err)
-	_, err = svc.Payment(ctx, a, BankEntryInput{Date: d1, Amount: money(300_000), CashAccountID: ac["1101"].ID, AccountID: ac["6101"].ID})
+	_, err = svc.Payment(ctx, a, BankEntryInput{Date: d1, Amount: money(300_000), CashAccountID: ac["1101"].ID, AccountID: ac["5201"].ID})
 	must(err)
 	cid, err := svc.CloseYear(ctx, a, year, nil)
 	must(err)
@@ -171,7 +171,7 @@ func TestW10ClosingEquity(t *testing.T) {
 	if len(led.Rows) != 1 || r.PaidIn != money(5_000_000) || r.Draws != money(1_000_000) || r.Dividends != money(200_000) || r.OwnerLoan != money(1_500_000) {
 		t.Fatalf("equity ledger: %+v", led.Rows)
 	}
-	if c := code(a); c["3105"].ID == uuid.Nil || c["2106"].ID == uuid.Nil {
+	if c := code(a); c["3105"].ID == uuid.Nil || c["2303"].ID == uuid.Nil {
 		t.Fatal("default equity accounts missing")
 	}
 	// jurnal setoran dibalik -> keluar dari sub-ledger

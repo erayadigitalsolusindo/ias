@@ -90,7 +90,7 @@ func TestW36(t *testing.T) {
 	}
 
 	// --- laporan kustom
-	pnl := []string{"revenue", "cogs", "expense", "other_revenue", "other_expense"}
+	pnl := []string{"revenue", "expense"}
 	cfg := ReportConfig{From: Y + "-01-01", To: Y + "-12-31", Classes: pnl, GroupBy: "cost_center"}
 	r, err := e.svc.RunReport(e.ctx, a, cfg)
 	e.must(err)
@@ -107,7 +107,7 @@ func TestW36(t *testing.T) {
 		t.Fatalf("per bulan + filter: %+v %v", r, err)
 	}
 	cfg.GroupBy, cfg.CostCenterID, cfg.Classes = "class", nil, []string{"expense"}
-	if r, err = e.svc.RunReport(e.ctx, a, cfg); err != nil || len(r.Rows) != 1 || r.Rows[0].Key != "expense" || r.Rows[0].Debit != 500_00 {
+	if r, err = e.svc.RunReport(e.ctx, a, cfg); err != nil || len(r.Rows) != 1 || r.Rows[0].Key != "expense" || r.Rows[0].Debit != 550_00 {
 		t.Fatalf("per kelas: %+v %v", r, err)
 	}
 	for _, bad := range []ReportConfig{{From: Y + "-01-01", To: Y + "-12-31", GroupBy: "zzz"}, {From: "x", To: Y + "-12-31", GroupBy: "account"},
@@ -138,7 +138,7 @@ func TestW36(t *testing.T) {
 	_, err = e.svc.PostJournal(e.ctx, a, rv)
 	e.must(err)
 	cfg = ReportConfig{From: Y + "-01-01", To: Y + "-12-31", Classes: []string{"expense"}, GroupBy: "cost_center"}
-	if r, err = e.svc.RunReport(e.ctx, a, cfg); err != nil || len(r.Rows) != 2 || r.Rows[0].Key != "A" || r.Rows[0].Net != 0 {
+	if r, err = e.svc.RunReport(e.ctx, a, cfg); err != nil || len(r.Rows) != 3 || r.Rows[1].Key != "A" || r.Rows[1].Net != 0 {
 		t.Fatalf("balik: %+v %v", r, err)
 	}
 

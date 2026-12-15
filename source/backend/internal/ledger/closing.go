@@ -22,8 +22,6 @@ var (
 	ErrClosingStale   = errors.New("CLOSING_STALE")   // saldo nominal berubah sejak draf dibuat
 )
 
-const defaultRetainedCode = "3103"
-
 const nominalClasses = `('revenue','cogs','expense','other_revenue','other_expense')`
 
 // nominalBalances = Σ(kredit - debit) sen per akun nominal non-grup, jurnal posted dalam rentang,
@@ -125,7 +123,8 @@ func (s *Service) CloseYear(ctx context.Context, cl auth.Claims, year int, retai
 		var rid uuid.UUID
 		if retained != nil {
 			rid = *retained
-		} else if err = tx.QueryRow(ctx, `SELECT id FROM gl_accounts WHERE code = $1`, defaultRetainedCode).Scan(&rid); err != nil {
+		} else if err = tx.QueryRow(ctx, `SELECT id FROM gl_accounts WHERE sys_key = 'retained_earnings' OR (sys_key IS NULL AND code = '3103')
+			ORDER BY sys_key IS NULL LIMIT 1`).Scan(&rid); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrAccountInvalid
 			}

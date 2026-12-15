@@ -96,25 +96,42 @@ type EquityEntryInput struct {
 
 // equityAccts: akun lawan tiap jenis dan sisi akun ekuitas/kewajiban (true = debit). Kas/bank di sisi sebaliknya.
 var equityAccts = map[string]struct {
-	Code, Name, Class, Parent string
-	Debit                     bool
-	Memo                      string
+	Acct  sysAcct
+	Debit bool
+	Memo  string
 }{
-	"capital":    {"3101", "Modal Disetor", "equity", "3000", false, "Setoran modal"},
-	"draw":       {"3102", "Prive", "equity", "3000", true, "Prive pemilik"},
-	"dividend":   {"3105", "Dividen", "equity", "3000", true, "Dividen"},
-	"loan_in":    {"2106", "Utang kepada Pemilik", "liability", "2000", false, "Pinjaman dari pemilik"},
-	"loan_repay": {"2106", "Utang kepada Pemilik", "liability", "2000", true, "Pelunasan pinjaman pemilik"},
+	"capital":    {sysAccts["capital"], false, "Setoran modal"},
+	"draw":       {sysAccts["draw"], true, "Prive pemilik"},
+	"dividend":   {sysAccts["dividend"], true, "Dividen"},
+	"loan_in":    {sysAccts["owner_loan"], false, "Pinjaman dari pemilik"},
+	"loan_repay": {sysAccts["owner_loan"], true, "Pelunasan pinjaman pemilik"},
 }
 
-// ensureAccount returns the account with the given code, creating it (under parent, if present) when missing.
-func ensureAccount(ctx context.Context, tx pgx.Tx, cl auth.Claims, code, name, class, parentCode string) (uuid.UUID, error) {
+// sysAcct: akun yang dibuat/dicari sistem lewat sys_key (bukan nomor), supaya renomor COA tidak merusak logika.
+type sysAcct struct {
+	Key, Code, Name, Class, PL, Parent string
+	Contra                             bool
+}
+
+var sysAccts = map[string]sysAcct{
+	"capital":        {"capital", "3101", "Modal Disetor", "equity", "", "3000", false},
+	"draw":           {"draw", "3102", "Prive", "equity", "", "3000", true},
+	"dividend":       {"dividend", "3105", "Dividen", "equity", "", "3000", true},
+	"owner_loan":     {"owner_loan", "2303", "Utang kepada Pemilik", "liability", "", "2300", false},
+	"financing_loan": {"financing_loan", "2304", "Utang Pembiayaan", "liability", "", "2300", false},
+	"bank_interest":  {"bank_interest", "5301", "Beban Bunga & Administrasi Bank", "expense", "other_expense", "5300", false},
+}
+
+// ensureAccount returns the account carrying a.Key (or, for COAs made before sys_key, the account with a.Code),
+// creating it (under parent, if present) when missing.
+func ensureAccount(ctx context.Context, tx pgx.Tx, cl auth.Claims, a sysAcct) (uuid.UUID, error) {
 	var id uuid.UUID
 	var cls string
 	var active, group bool
-	switch err := tx.QueryRow(ctx, `SELECT id, class, active, is_group FROM gl_accounts WHERE code = $1`, code).Scan(&id, &cls, &active, &group); {
+	switch err := tx.QueryRow(ctx, `SELECT id, class, active, is_group FROM gl_accounts WHERE sys_key = $1 OR (sys_key IS NULL AND code = $2)
+		ORDER BY sys_key IS NULL LIMIT 1`, a.Key, a.Code).Scan(&id, &cls, &active, &group); {
 	case err == nil:
-		if cls != class || !active || group {
+		if cls != a.Class || !active || group {
 			return uuid.Nil, ErrEquityAccount
 		}
 		return id, nil
@@ -125,11 +142,11 @@ func ensureAccount(ctx context.Context, tx pgx.Tx, cl auth.Claims, code, name, c
 	var pid uuid.UUID
 	var pgroup bool
 	var pclass string
-	if err := tx.QueryRow(ctx, `SELECT id, is_group, class FROM gl_accounts WHERE code = $1`, parentCode).Scan(&pid, &pgroup, &pclass); err == nil && pgroup && pclass == class {
+	if err := tx.QueryRow(ctx, `SELECT id, is_group, class FROM gl_accounts WHERE code = $1`, a.Parent).Scan(&pid, &pgroup, &pclass); err == nil && pgroup && pclass == a.Class {
 		parent = &pid
 	}
 	id = uuid.New()
-	return id, createAccountTx(ctx, tx, cl, id, AccountInput{Code: code, Name: name, Class: class, ParentID: parent})
+	return id, createAccountTx(ctx, tx, cl, id, AccountInput{Code: a.Code, Name: a.Name, Class: a.Class, ParentID: parent, PlSection: a.PL, IsContra: a.Contra, sysKey: a.Key})
 }
 
 func (s *Service) EquityEntry(ctx context.Context, cl auth.Claims, in EquityEntryInput) (number string, err error) {
@@ -158,7 +175,7 @@ func (s *Service) EquityEntry(ctx context.Context, cl auth.Claims, in EquityEntr
 		if err := cashAccountOK(ctx, tx, in.CashAccountID); err != nil {
 			return err
 		}
-		eq, err := ensureAccount(ctx, tx, cl, spec.Code, spec.Name, spec.Class, spec.Parent)
+		eq, err := ensureAccount(ctx, tx, cl, spec.Acct)
 		if err != nil {
 			return err
 		}

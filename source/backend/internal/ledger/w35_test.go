@@ -78,8 +78,22 @@ func (e *testEnv) year(cl auth.Claims) string {
 	return ps[0].Start[:4]
 }
 
+// legacyAcct: kelas lama (other_revenue/other_expense/cogs) = kelas baru + pl_section.
+func legacyAcct(code, name, class string, cash bool) AccountInput {
+	in := AccountInput{Code: code, Name: name, Class: class, IsCashBank: cash}
+	switch class {
+	case "other_revenue":
+		in.Class, in.PlSection = "revenue", class
+	case "other_expense":
+		in.Class, in.PlSection = "expense", class
+	case "cogs":
+		in.Class, in.PlSection = "expense", class
+	}
+	return in
+}
+
 func (e *testEnv) acct(cl auth.Claims, code, name, class string, cash bool) uuid.UUID {
-	id, err := e.svc.CreateAccount(e.ctx, cl, AccountInput{Code: code, Name: name, Class: class, IsCashBank: cash})
+	id, err := e.svc.CreateAccount(e.ctx, cl, legacyAcct(code, name, class, cash))
 	e.must(err)
 	return id
 }

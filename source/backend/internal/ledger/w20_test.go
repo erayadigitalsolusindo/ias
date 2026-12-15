@@ -78,9 +78,9 @@ func TestW20Reconciliation(t *testing.T) {
 	day := func(d string) string { return ps[0].Start[:8] + d }
 	end := ps[0].Start[:5] + "12-31"
 
-	ar, rev, taxOut, adv := code["1201"], code["4101"], code["2102"], code["2104"]
+	ar, rev, taxOut, adv := code["1201"], code["4101"], code["2201"], code["2302"]
 	must(svc.SaveSalesSettings(ctx, a, SalesSettings{AR: &ar, Revenue: &rev, Tax: &taxOut, Advance: &adv, TermDays: 30}))
-	ap, exp, taxIn, advIn, kas := code["2101"], code["6104"], code["1302"], code["1301"], code["1101"]
+	ap, exp, taxIn, advIn, kas := code["2101"], code["5204"], code["1503"], code["1502"], code["1101"]
 	must(svc.SavePurchaseSettings(ctx, a, PurchaseSettings{AP: &ap, Expense: &exp, Tax: &taxIn, Advance: &advIn, Cash: &kas, TermDays: 30}))
 
 	cust, err := svc.CreatePartner(ctx, a, PartnerInput{Kind: "customer", Code: "C1", Name: "Pelanggan"})
@@ -171,7 +171,7 @@ func TestW20Reconciliation(t *testing.T) {
 	eq(tc.Input.Diff, 0, "selisih PPN masukan tetap nol")
 
 	// --- PPh 23 dipotong saat bayar jasa: tagihan 111,00, potong 2,00 (DPP 100,00 × 2%)
-	pphAcct := code["2103"]
+	pphAcct := code["2202"]
 	must(svc.SavePurchaseSettings(ctx, a, PurchaseSettings{AP: &ap, Expense: &exp, Tax: &taxIn, Advance: &advIn, Cash: &kas, PPH: &pphAcct, TermDays: 30}))
 	bill2, err := svc.CreateBill(ctx, a, BillInput{SupplierID: sup, Date: day("14"), WithTax: true, Lines: []SalesLineIn{{Description: "Jasa konsultasi", Qty: 1, Price: 100_00}}})
 	must(err)

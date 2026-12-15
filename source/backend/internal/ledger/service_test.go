@@ -186,13 +186,15 @@ func TestLedgerFlow(t *testing.T) {
 	is(svc.DeleteAccount(ctx, a, kas.ID), ErrAccountInUse, "delete used account")
 	is(svc.UpdateAccount(ctx, a, kas.ID, AccountInput{Code: "1111", Name: kas.Name, ParentID: kas.ParentID, IsCashBank: true}), ErrAccountInUse, "recode used account")
 	off := false
-	must(svc.UpdateAccount(ctx, a, kas.ID, AccountInput{Code: kas.Code, Name: kas.Name, ParentID: kas.ParentID, IsCashBank: true, Active: &off}))
+	// Kas must-have tak boleh dinonaktifkan; pakai akun pendapatan biasa.
+	is(svc.UpdateAccount(ctx, a, kas.ID, AccountInput{Code: kas.Code, Name: kas.Name, ParentID: kas.ParentID, IsCashBank: true, Active: &off}), ErrAccountLocked, "nonaktifkan must-have")
+	must(svc.UpdateAccount(ctx, a, pend.ID, AccountInput{Code: pend.Code, Name: pend.Name, ParentID: pend.ParentID, Active: &off}))
 	j2, _ := svc.CreateJournal(ctx, a, JournalInput{Date: today, Lines: []Line{line(kas.ID, 5, 0), line(pend.ID, 0, 5)}})
 	_, err = svc.PostJournal(ctx, a, j2)
 	is(err, ErrAccountInvalid, "post to inactive account")
 	// periode: tanggal di luar periode yang ada, lalu periode tertutup (ditutup lewat owner; UI tutup buku = W5)
 	on := true
-	must(svc.UpdateAccount(ctx, a, kas.ID, AccountInput{Code: kas.Code, Name: kas.Name, ParentID: kas.ParentID, IsCashBank: true, Active: &on}))
+	must(svc.UpdateAccount(ctx, a, pend.ID, AccountInput{Code: pend.Code, Name: pend.Name, ParentID: pend.ParentID, Active: &on}))
 	must(svc.UpdateJournal(ctx, a, j2, JournalInput{Date: "2005-01-15", Lines: []Line{line(kas.ID, 5, 0), line(pend.ID, 0, 5)}}))
 	_, err = svc.PostJournal(ctx, a, j2)
 	is(err, ErrNoPeriod, "no period")

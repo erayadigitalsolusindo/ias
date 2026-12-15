@@ -91,7 +91,7 @@ func TestW15Purchase(t *testing.T) {
 	}
 
 	// --- pengaturan
-	ap, exp, ppn, adv, kas := code["2101"], code["6104"], code["1302"], code["1301"], code["1101"]
+	ap, exp, ppn, adv, kas := code["2101"], code["5204"], code["1503"], code["1502"], code["1101"]
 	in := BillInput{SupplierID: sup, SupplierRef: "INV-S1/001", Date: day("05"), WithTax: true, Lines: []SalesLineIn{
 		{Description: "Barang A", Qty: 2, Price: 100_00, DiscountPct: 10}, {Description: "Barang B", Qty: 1, Price: 50_50}}}
 	_, err = svc.CreateBill(ctx, a, in)
@@ -263,7 +263,7 @@ func TestW15Purchase(t *testing.T) {
 	for _, x := range accB {
 		cb[x.Code] = x.ID
 	}
-	apB, expB := cb["2101"], cb["6104"]
+	apB, expB := cb["2101"], cb["5204"]
 	must(svc.SavePurchaseSettings(ctx, b, PurchaseSettings{AP: &apB, Expense: &expB, TermDays: 30}))
 	_, err = svc.CreateBill(ctx, b, BillInput{SupplierID: supB, Date: day("05"), WithTax: true, Lines: []SalesLineIn{{Description: "x", Qty: 1, Price: 1_00}}})
 	is(err, ErrTaxDisabled, "ppn tanpa NPWP")

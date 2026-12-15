@@ -83,7 +83,7 @@ func TestW17Advanced(t *testing.T) {
 		e.day = func(d string) string { return ps[0].Start[:8] + d }
 		e.sup, _ = svc.CreatePartner(ctx, e.cl, PartnerInput{Kind: "supplier", Code: "S1", Name: "Pemasok"})
 		e.cust, _ = svc.CreatePartner(ctx, e.cl, PartnerInput{Kind: "customer", Code: "C1", Name: "Pelanggan"})
-		ap, exp, ar, rev := e.code["2101"], e.code["5102"], e.code["1201"], e.code["4103"]
+		ap, exp, ar, rev := e.code["2101"], e.code["5102"], e.code["1201"], e.code["4102"]
 		must(svc.SavePurchaseSettings(ctx, e.cl, PurchaseSettings{AP: &ap, Expense: &exp, TermDays: 30}))
 		must(svc.SaveSalesSettings(ctx, e.cl, SalesSettings{AR: &ar, Revenue: &rev, TermDays: 30}))
 		e.wh, err = svc.SaveWarehouse(ctx, e.cl, nil, WarehouseInput{Code: "G1", Name: "Gudang"})
@@ -101,7 +101,7 @@ func TestW17Advanced(t *testing.T) {
 			return
 		}
 		e.item = func(code string, mod func(*ItemInput)) uuid.UUID {
-			inv, cg := e.code["1303"], e.code["5101"]
+			inv, cg := e.code["1301"], e.code["5101"]
 			in := ItemInput{Code: code, Name: code, Kind: "goods", TrackStock: true, InvAcct: &inv, CogsAcct: &cg}
 			if mod != nil {
 				mod(&in)
@@ -222,7 +222,7 @@ func TestW17Advanced(t *testing.T) {
 	if q != 6+4 {
 		t.Fatalf("qty BX %v", q)
 	}
-	_, err = svc.SaveItem(ctx, b.cl, &bx, ItemInput{Code: "BX", Name: "BX", Kind: "goods", TrackStock: true, InvAcct: ptr(b.code["1303"]), CogsAcct: ptr(b.code["5101"]), Tracking: "none"})
+	_, err = svc.SaveItem(ctx, b.cl, &bx, ItemInput{Code: "BX", Name: "BX", Kind: "goods", TrackStock: true, InvAcct: ptr(b.code["1301"]), CogsAcct: ptr(b.code["5101"]), Tracking: "none"})
 	is(err, ErrInUse, "ubah pelacakan batch setelah bergerak")
 	recon(b)
 
@@ -278,10 +278,10 @@ func TestW17Advanced(t *testing.T) {
 	k := mk("consign")
 	owner, _ := svc.CreatePartner(ctx, k.cl, PartnerInput{Kind: "supplier", Code: "OWN", Name: "Pemilik"})
 	kx := k.item("KX", nil)
-	payable, cash := k.code["2106"], k.code["1101"]
+	payable, cash := k.code["2303"], k.code["1101"]
 	_, err = svc.CreateStockDoc(ctx, k.cl, "consign_in", StockDocInput{Date: k.day("05"), WarehouseID: k.wh, PartnerID: &owner, Lines: []StockLineIn{{ItemID: kx, Qty: 10, UnitCost: 80_00}}})
 	must(err)
-	eq(k.bal(k.code["1303"]), 0, "titipan tidak menambah persediaan buku besar")
+	eq(k.bal(k.code["1301"]), 0, "titipan tidak menambah persediaan buku besar")
 	if q, _ := k.bq(kx); q != 0 {
 		t.Fatalf("stok sendiri harus 0: %v", q)
 	}
@@ -296,7 +296,7 @@ func TestW17Advanced(t *testing.T) {
 	must(err)
 	eq(k.bal(payable), -320_00, "hutang konsinyasi")
 	eq(k.bal(k.code["5101"]), 0, "tanpa HPP")
-	eq(k.bal(k.code["4103"]), -80_00, "pendapatan = komisi")
+	eq(k.bal(k.code["4102"]), -80_00, "pendapatan = komisi")
 	cn, err := svc.CreateCreditNote(ctx, k.cl, InvoiceInput{CustomerID: k.cust, Date: k.day("11"), WarehouseID: &k.wh, RefInvoiceID: &inv1, Lines: []SalesLineIn{{ItemID: &kx, Description: "x", Qty: 1, Price: 100_00, ConsignorID: &owner}}})
 	must(err)
 	_ = cn
@@ -336,9 +336,9 @@ func TestW17Advanced(t *testing.T) {
 	}
 	is(rcpt("debt", k.code["3101"]), ErrAccountInvalid, "hutang harus akun kewajiban")
 	is(rcpt("equity", payable), ErrAccountInvalid, "modal harus akun ekuitas")
-	must(rcpt("debt", k.code["2106"]))
+	must(rcpt("debt", k.code["2303"]))
 	must(rcpt("equity", k.code["3101"]))
-	eq(k.bal(k.code["1303"]), 400_00, "persediaan dari pemilik")
+	eq(k.bal(k.code["1301"]), 400_00, "persediaan dari pemilik")
 	eq(k.bal(k.code["3101"]), -200_00, "modal disetor")
 	eq(k.bal(payable), -140_00-200_00, "hutang kepada pemilik")
 	recon(k)

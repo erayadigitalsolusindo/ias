@@ -94,7 +94,7 @@ func TestW34Assets(t *testing.T) {
 	must(err)
 	Y := ps[0].Start[:4]
 	acct := func(code, name, class string, cash bool) uuid.UUID {
-		id, err := svc.CreateAccount(ctx, a, AccountInput{Code: code, Name: name, Class: class, IsCashBank: cash})
+		id, err := svc.CreateAccount(ctx, a, legacyAcct(code, name, class, cash))
 		must(err)
 		return id
 	}
@@ -265,4 +265,40 @@ func mustAtoi(s string) int {
 		n = n*10 + int(c-'0')
 	}
 	return n
+}
+
+// Saldo menurun ganda (200%/umur) dan jumlah angka tahun: habis tepat ke nilai sisa, tak pernah negatif.
+func TestDeprDDBandSYD(t *testing.T) {
+	sum := func(l []Money) (s Money) {
+		for _, v := range l {
+			s += v
+		}
+		return
+	}
+	// DDB 5 tahun (60 bln), biaya 1.200.000, sisa 0: bulan pertama = 1.200.000 × 2/60 = 40.000.
+	d := deprSchedule(1_200_000_00, 0, 60, "double_declining", 0)
+	if len(d) != 60 || d[0] != 40_000_00 || sum(d) != 1_200_000_00 || d[1] >= d[0] {
+		t.Fatalf("ddb: %v", d)
+	}
+	for i, v := range d {
+		if v < 0 {
+			t.Fatalf("ddb negatif di %d", i)
+		}
+	}
+	// Dengan nilai sisa: tak melewati nilai sisa.
+	d = deprSchedule(1_000_000_00, 100_000_00, 36, "double_declining", 0)
+	if sum(d) != 900_000_00 {
+		t.Fatalf("ddb sisa: total %v", sum(d))
+	}
+	// SYD 4 tahun, biaya 1.000.000, sisa 0: tahun 1 = 4/10 = 400.000 → 33.333,33/bln; total tepat.
+	y := deprSchedule(1_000_000_00, 0, 48, "sum_of_years", 0)
+	if len(y) != 48 || y[0] != 33_333_33 || sum(y) != 1_000_000_00 || y[12] >= y[0] || y[12] != 25_000_00 {
+		t.Fatalf("syd: %v", y)
+	}
+	if _, err := (AssetInput{Name: "A", AcquiredOn: "2026-01-01", Cost: 100_00, LifeMonths: 30, Method: "sum_of_years"}).normalize(); err == nil {
+		t.Fatal("syd umur bukan kelipatan 12 harus ditolak")
+	}
+	if n, err := (AssetInput{Name: "A", AcquiredOn: "2026-01-01", Cost: 100_00, LifeMonths: 36, Method: "double_declining", RateBP: 777}).normalize(); err != nil || n.RateBP != 0 {
+		t.Fatalf("ddb normalize: %+v %v", n, err)
+	}
 }

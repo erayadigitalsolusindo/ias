@@ -93,9 +93,10 @@ type Account struct {
 }
 
 type AccountInput struct {
-	Code  string `json:"code"`
-	Name  string `json:"name"`
-	Class string `json:"class"`
+	Code      string `json:"code"`
+	Name      string `json:"name"`
+	Class     string `json:"class"`
+	PlSection string `json:"pl_section"` // kosong: revenue/opex menurut kelas
 }
 
 func (s *Service) Accounts(ctx context.Context, cl auth.Claims) (out []Account, err error) {
@@ -120,7 +121,8 @@ func (s *Service) CreateAccount(ctx context.Context, cl auth.Claims, in AccountI
 	for _, c := range ledger.Classes {
 		valid = valid || c == in.Class
 	}
-	if in.Code == "" || len(in.Code) > 20 || in.Name == "" || len(in.Name) > 150 || !valid {
+	pl, plOK := ledger.PLSection(in.Class, in.PlSection)
+	if in.Code == "" || len(in.Code) > 20 || in.Name == "" || len(in.Name) > 150 || !valid || !plOK {
 		return uuid.Nil, ErrInvalid
 	}
 	org, _, err := s.scope(ctx, cl)
@@ -128,7 +130,7 @@ func (s *Service) CreateAccount(ctx context.Context, cl auth.Claims, in AccountI
 		return uuid.Nil, err
 	}
 	id = uuid.New()
-	_, err = s.pool.Exec(ctx, `INSERT INTO group_accounts (id, organization_id, code, name, class) VALUES ($1,$2,$3,$4,$5)`, id, org, in.Code, in.Name, in.Class)
+	_, err = s.pool.Exec(ctx, `INSERT INTO group_accounts (id, organization_id, code, name, class, pl_section) VALUES ($1,$2,$3,$4,$5,NULLIF($6,''))`, id, org, in.Code, in.Name, in.Class, pl)
 	return
 }
 

@@ -88,7 +88,7 @@ func TestW13Sales(t *testing.T) {
 		{Description: "Jasa A", Qty: 2, Price: 100_00, DiscountPct: 10}, {Description: "Jasa B", Qty: 1, Price: 50_50}}}
 	_, err = svc.CreateInvoice(ctx, a, in)
 	is(err, ErrSalesSettings, "tanpa pengaturan")
-	ar, rev, tax, adv := code["1201"], code["4101"], code["2102"], code["2104"]
+	ar, rev, tax, adv := code["1201"], code["4101"], code["2201"], code["2302"]
 	is(svc.SaveSalesSettings(ctx, a, SalesSettings{AR: &rev, Revenue: &rev, TermDays: 30}), ErrAccountInvalid, "piutang bukan aset")
 	is(svc.SaveSalesSettings(ctx, a, SalesSettings{AR: &ar, Revenue: &rev, TermDays: 999}), ErrInvalid, "termin")
 	must(svc.SaveSalesSettings(ctx, a, SalesSettings{AR: &ar, Revenue: &rev, Tax: &tax, Advance: &adv, TermDays: 30}))
@@ -186,7 +186,7 @@ func TestW13Sales(t *testing.T) {
 	// --- penerimaan tanpa faktur
 	_, err = svc.CreateReceipt(ctx, a, ReceiptInput{Kind: "no_invoice", Date: day("14"), CashAccountID: kas, Amount: 25_00})
 	is(err, ErrInvalid, "tanpa akun lawan")
-	inc := code["7102"]
+	inc := code["4202"]
 	_, err = svc.CreateReceipt(ctx, a, ReceiptInput{Kind: "no_invoice", Date: day("14"), CashAccountID: kas, CounterAccountID: &inc, Amount: 25_00})
 	must(err)
 	var cashBal Money
@@ -288,7 +288,7 @@ func TestW13Sales(t *testing.T) {
 	}
 	taxB := uuid.Nil
 	for _, x := range accB {
-		if x.Code == "2102" {
+		if x.Code == "2201" {
 			taxB = x.ID
 		}
 	}

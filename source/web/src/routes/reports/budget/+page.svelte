@@ -13,7 +13,7 @@
 	type BRow = { account_id: string; code: string; name: string; class: string; months: string[] };
 	type VRow = { account_id: string; code: string; name: string; class: string; budget: string; actual: string; variance: string; annual_budget: string };
 	type Var = { year: number; through: number; rows: VRow[]; budget_profit: string; actual_profit: string };
-	const pnl = ['revenue', 'cogs', 'expense', 'other_revenue', 'other_expense'];
+	const pnl = ['revenue', 'expense'];
 
 	const qc = useQueryClient();
 	let error = $state(''), info = $state('');

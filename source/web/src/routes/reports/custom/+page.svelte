@@ -15,13 +15,13 @@
 	type Result = { config: Config; rows: Row[]; total_debit: string; total_credit: string; total_net: string };
 	type Saved = { id: string; name: string; config: Config };
 	type CC = { id: string; code: string; name: string };
-	const classes = ['asset', 'liability', 'equity', 'revenue', 'cogs', 'expense', 'other_revenue', 'other_expense'];
+	const classes = ['asset', 'liability', 'equity', 'revenue', 'expense'];
 	const cols = ['debit', 'credit', 'net'];
 
 	const qc = useQueryClient();
 	let error = $state(''), info = $state('');
 	let from = $state(fiscalStartISO(co.list.find((c) => c.id === co.active)?.fiscal_year_start_month ?? 1)), to = $state(todayISO());
-	let picked = $state<string[]>(['revenue', 'cogs', 'expense', 'other_revenue', 'other_expense']);
+	let picked = $state<string[]>(['revenue', 'expense']);
 	let groupBy = $state('cost_center'), cc = $state(''), shown = $state<string[]>([...cols]), name = $state('');
 	let result = $state<Result | null>(null);
 	const ccs = createQuery(() => ({ queryKey: ['cost-centers', co.active], queryFn: () => api<CC[]>('/api/cost-centers') }));

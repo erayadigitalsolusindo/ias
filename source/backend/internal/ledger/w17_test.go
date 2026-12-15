@@ -113,7 +113,7 @@ func TestW17Inventory(t *testing.T) {
 	must(err)
 	owner, err := svc.CreatePartner(ctx, a, PartnerInput{Kind: "supplier", Code: "OWN", Name: "Pemilik Barang"})
 	must(err)
-	inv, cogs, rev, ap, ar, diff, exp := code["1303"], code["5101"], code["4103"], code["2101"], code["1201"], code["5105"], code["5102"]
+	inv, cogs, rev, ap, ar, diff, exp := code["1301"], code["5101"], code["4102"], code["2101"], code["1201"], code["5105"], code["5102"]
 	must(svc.SavePurchaseSettings(ctx, a, PurchaseSettings{AP: &ap, Expense: &exp, TermDays: 30}))
 	must(svc.SaveSalesSettings(ctx, a, SalesSettings{AR: &ar, Revenue: &rev, TermDays: 30}))
 
@@ -323,7 +323,7 @@ func TestW17Inventory(t *testing.T) {
 	supB, _ := svc.CreatePartner(ctx, b, PartnerInput{Kind: "supplier", Code: "S1", Name: "PB"})
 	apB, expB := codeB["2101"], codeB["5102"]
 	must(svc.SavePurchaseSettings(ctx, b, PurchaseSettings{AP: &apB, Expense: &expB, TermDays: 30}))
-	invB, cogsB := codeB["1303"], codeB["5101"]
+	invB, cogsB := codeB["1301"], codeB["5101"]
 	xb, err := svc.SaveItem(ctx, b, nil, ItemInput{Code: "XB", Name: "XB", Kind: "goods", TrackStock: true, InvAcct: &invB, CogsAcct: &cogsB})
 	must(err)
 	_, err = svc.CreateBill(ctx, b, BillInput{SupplierID: supB, Date: day("05"), WarehouseID: &whB, Lines: []SalesLineIn{{ItemID: &xb, Description: "x", Qty: 1, Price: 1_00}}})
@@ -445,7 +445,7 @@ func TestW17Inventory(t *testing.T) {
 	must(svc.ApplyTemplate(ctx, cc, "dagang"))
 	codeC := acct(cc)
 	supC, _ := svc.CreatePartner(ctx, cc, PartnerInput{Kind: "supplier", Code: "S1", Name: "PC"})
-	apC, expC, ppnC, invC, cogsC := codeC["2101"], codeC["5102"], codeC["1302"], codeC["1303"], codeC["5101"]
+	apC, expC, ppnC, invC, cogsC := codeC["2101"], codeC["5102"], codeC["1503"], codeC["1301"], codeC["5101"]
 	must(svc.SavePurchaseSettings(ctx, cc, PurchaseSettings{AP: &apC, Expense: &expC, Tax: &ppnC, TermDays: 30}))
 	whC, _ := svc.SaveWarehouse(ctx, cc, nil, WarehouseInput{Code: "G1", Name: "G"})
 	xc, err := svc.SaveItem(ctx, cc, nil, ItemInput{Code: "XC", Name: "XC", Kind: "goods", TrackStock: true, InvAcct: &invC, CogsAcct: &cogsC})

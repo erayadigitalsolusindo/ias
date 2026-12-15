@@ -60,9 +60,9 @@ func TestW26Coretax(t *testing.T) {
 	ps, err := svc.Periods(ctx, a)
 	must(err)
 	day := func(d string) string { return ps[0].Start[:8] + d }
-	ar, rev, taxOut, adv := code["1201"], code["4101"], code["2102"], code["2104"]
+	ar, rev, taxOut, adv := code["1201"], code["4101"], code["2201"], code["2302"]
 	must(svc.SaveSalesSettings(ctx, a, SalesSettings{AR: &ar, Revenue: &rev, Tax: &taxOut, Advance: &adv, TermDays: 30}))
-	ap, exp, taxIn, advIn, kas, pph := code["2101"], code["6104"], code["1302"], code["1301"], code["1101"], code["2103"]
+	ap, exp, taxIn, advIn, kas, pph := code["2101"], code["5204"], code["1503"], code["1502"], code["1101"], code["2202"]
 	must(svc.SavePurchaseSettings(ctx, a, PurchaseSettings{AP: &ap, Expense: &exp, Tax: &taxIn, Advance: &advIn, Cash: &kas, PPH: &pph, TermDays: 30}))
 	period := day("05")[:7]
 

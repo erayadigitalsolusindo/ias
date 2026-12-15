@@ -69,9 +69,9 @@ func TestW23TaxInOut(t *testing.T) {
 	ps, err := svc.Periods(ctx, a)
 	must(err)
 	day := func(d string) string { return ps[0].Start[:8] + d }
-	ar, rev, taxOut, adv := code["1201"], code["4101"], code["2102"], code["2104"]
+	ar, rev, taxOut, adv := code["1201"], code["4101"], code["2201"], code["2302"]
 	must(svc.SaveSalesSettings(ctx, a, SalesSettings{AR: &ar, Revenue: &rev, Tax: &taxOut, Advance: &adv, TermDays: 30}))
-	ap, exp, taxIn, advIn, kas := code["2101"], code["6104"], code["1302"], code["1301"], code["1101"]
+	ap, exp, taxIn, advIn, kas := code["2101"], code["5204"], code["1503"], code["1502"], code["1101"]
 	must(svc.SavePurchaseSettings(ctx, a, PurchaseSettings{AP: &ap, Expense: &exp, Tax: &taxIn, Advance: &advIn, Cash: &kas, TermDays: 30}))
 
 	buyerNPWP := "9876543210987654"

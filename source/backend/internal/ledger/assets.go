@@ -136,6 +136,14 @@ func deprSchedule(cost, salvage Money, life int, method string, rateBP int) []Mo
 			amt = book - salvage
 		case method == "declining_balance":
 			amt = muldiv(120000, int64(book), int64(rateBP))
+		case method == "double_declining": // 200%/umur per bulan; beralih ke garis lurus saat lebih besar
+			amt = muldiv(int64(life), int64(book), 2)
+			if sl := (book - salvage) / Money(life-k); sl > amt {
+				amt = sl
+			}
+		case method == "sum_of_years": // umur kelipatan 12 bulan (divalidasi); beban tahunan dibagi 12
+			n := life / 12
+			amt = muldiv(int64(n*(n+1)/2*12), int64(cost-salvage), int64(n-k/12))
 		default:
 			amt = (cost - salvage) / Money(life)
 		}
@@ -171,11 +179,12 @@ func (in AssetInput) normalize() (assetN, error) {
 		n.acq.Year() < 2000 || n.acq.Year() > 2100 || n.svc.Before(n.acq) || n.svc.Year() > 2100,
 		in.Cost <= 0 || in.Cost > maxMoney || in.Salvage < 0 || in.Salvage >= in.Cost,
 		in.LifeMonths < 1 || in.LifeMonths > 600,
-		in.Method != "straight_line" && in.Method != "declining_balance",
+		in.Method != "straight_line" && in.Method != "declining_balance" && in.Method != "double_declining" && in.Method != "sum_of_years",
+		in.Method == "sum_of_years" && in.LifeMonths%12 != 0,
 		in.Method == "declining_balance" && (in.RateBP < 1 || in.RateBP > 10000):
 		return n, ErrInvalid
 	}
-	if in.Method == "straight_line" {
+	if in.Method != "declining_balance" {
 		n.RateBP = 0
 	}
 	return n, nil

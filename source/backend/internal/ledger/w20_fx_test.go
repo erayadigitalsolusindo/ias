@@ -75,9 +75,9 @@ func TestW20FX(t *testing.T) {
 	must(err)
 	day := func(d string) string { return ps[0].Start[:8] + d }
 
-	ar, rev, tax, adv := code["1201"], code["4101"], code["2102"], code["2104"]
+	ar, rev, tax, adv := code["1201"], code["4101"], code["2201"], code["2302"]
 	must(svc.SaveSalesSettings(ctx, a, SalesSettings{AR: &ar, Revenue: &rev, Tax: &tax, Advance: &adv, TermDays: 30}))
-	gain, loss := code["7101"], code["8101"]
+	gain, loss := code["4201"], code["5301"]
 	// Pengaturan kurs & data kurs diisi langsung: modul fx punya uji sendiri.
 	must(db.WithCompany(ctx, pool, a.Company, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `INSERT INTO fx_settings (company_id, gain_account_id, loss_account_id) VALUES ($1,$2,$3)`, a.Company, gain, loss); err != nil {

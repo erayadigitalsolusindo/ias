@@ -225,10 +225,10 @@ func TestW7Reports(t *testing.T) {
 		if x.IsGroup {
 			continue
 		}
-		if x.Class == "expense" && beban.ID == uuid.Nil {
+		if x.Class == "expense" && x.PlSection != nil && *x.PlSection == "opex" && beban.ID == uuid.Nil {
 			beban = x
 		}
-		if x.Class == "cogs" && hpp.ID == uuid.Nil {
+		if x.PlSection != nil && *x.PlSection == "cogs" && hpp.ID == uuid.Nil {
 			hpp = x
 		}
 	}

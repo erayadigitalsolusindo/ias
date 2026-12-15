@@ -63,9 +63,9 @@ func TestW19FX(t *testing.T) {
 	for _, x := range accts {
 		code[x.Code] = x.ID
 	}
-	ar, rev, adv := code["1201"], code["4101"], code["2104"]
-	gain, loss := code["7102"], code["8102"]
-	ap, exp, cash, padv := code["2101"], code["6104"], code["1101"], code["1301"]
+	ar, rev, adv := code["1201"], code["4101"], code["2302"]
+	gain, loss := code["4202"], code["5302"]
+	ap, exp, cash, padv := code["2101"], code["5204"], code["1101"], code["1502"]
 	must(svc.SaveSalesSettings(ctx, a, SalesSettings{AR: &ar, Revenue: &rev, Advance: &adv, TermDays: 30}))
 	must(svc.SavePurchaseSettings(ctx, a, PurchaseSettings{AP: &ap, Expense: &exp, Cash: &cash, Advance: &padv, TermDays: 30}))
 	must(fsvc.SaveSettings(ctx, a, fx.Settings{Gain: &gain, Loss: &loss, Auto: true}))

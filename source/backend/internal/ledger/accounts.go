@@ -36,6 +36,12 @@ type Account struct {
 	Active        bool       `json:"active"`
 	NormalBalance string     `json:"normal_balance"`
 	InUse         bool       `json:"in_use"` // punya baris jurnal
+	PlSection     *string    `json:"pl_section"`
+	IsContra      bool       `json:"is_contra"`
+	MustHave      bool       `json:"must_have"`
+	Locked        bool       `json:"locked"`
+	Subledger     string     `json:"subledger"`
+	DeprMethod    *string    `json:"depr_method"`
 }
 
 type AccountInput struct {
@@ -47,6 +53,11 @@ type AccountInput struct {
 	IsCashBank bool       `json:"is_cash_bank"`
 	Currency   string     `json:"currency"` // kosong = IDR; hanya berarti untuk akun kas/bank
 	Active     *bool      `json:"active"`
+	PlSection  string     `json:"pl_section"` // kosong: ikut induk, lalu default revenue/opex
+	IsContra   bool       `json:"is_contra"`
+	Subledger  string     `json:"subledger"`   // none|contact|item|fixed_asset|bank|prepaid; kosong = none
+	DeprMethod string     `json:"depr_method"` // hanya untuk fixed_asset
+	sysKey     string
 }
 
 func (in *AccountInput) normalize() error {
@@ -76,13 +87,14 @@ func enableCurrencyTx(ctx context.Context, tx pgx.Tx, company uuid.UUID, code st
 func (s *Service) Accounts(ctx context.Context, cl auth.Claims) (out []Account, err error) {
 	err = s.co.Do(ctx, cl, "coa", "view", func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT a.id, a.code, a.name, a.class, a.parent_id, a.is_group, a.is_cash_bank, a.currency, a.active,
-			EXISTS (SELECT 1 FROM journal_lines l WHERE l.account_id = a.id) FROM gl_accounts a ORDER BY a.code`)
+			EXISTS (SELECT 1 FROM journal_lines l WHERE l.account_id = a.id), a.pl_section, a.is_contra, a.must_have, a.locked, a.subledger, a.depr_method FROM gl_accounts a ORDER BY a.code`)
 		if err != nil {
 			return err
 		}
 		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (a Account, err error) {
-			err = r.Scan(&a.ID, &a.Code, &a.Name, &a.Class, &a.ParentID, &a.IsGroup, &a.IsCashBank, &a.Currency, &a.Active, &a.InUse)
-			a.NormalBalance = NormalBalance(a.Class)
+			err = r.Scan(&a.ID, &a.Code, &a.Name, &a.Class, &a.ParentID, &a.IsGroup, &a.IsCashBank, &a.Currency, &a.Active, &a.InUse,
+				&a.PlSection, &a.IsContra, &a.MustHave, &a.Locked, &a.Subledger, &a.DeprMethod)
+			a.NormalBalance = NormalBalance(a.Class, a.IsContra)
 			return
 		})
 		return err
@@ -94,28 +106,33 @@ func (s *Service) Accounts(ctx context.Context, cl auth.Claims) (out []Account, 
 }
 
 // checkParent: the parent must be a group of the same class, and not the account itself or one of its descendants.
-func checkParent(ctx context.Context, tx pgx.Tx, self uuid.UUID, parent *uuid.UUID, class string) error {
+// Returns the parent's laba-rugi section ("" when none).
+func checkParent(ctx context.Context, tx pgx.Tx, self uuid.UUID, parent *uuid.UUID, class string) (string, error) {
 	if parent == nil {
-		return nil
+		return "", nil
 	}
 	var pClass string
+	var pSection *string
 	var pGroup bool
-	if err := tx.QueryRow(ctx, `SELECT class, is_group FROM gl_accounts WHERE id = $1`, *parent).Scan(&pClass, &pGroup); err != nil {
-		return ErrInvalid
+	if err := tx.QueryRow(ctx, `SELECT class, is_group, pl_section FROM gl_accounts WHERE id = $1`, *parent).Scan(&pClass, &pGroup, &pSection); err != nil {
+		return "", ErrInvalid
 	}
 	if !pGroup || pClass != class {
-		return ErrInvalid
+		return "", ErrInvalid
 	}
 	var cyc bool
 	err := tx.QueryRow(ctx, `WITH RECURSIVE d AS (SELECT id FROM gl_accounts WHERE id = $1 UNION SELECT a.id FROM gl_accounts a JOIN d ON a.parent_id = d.id)
 		SELECT EXISTS (SELECT 1 FROM d WHERE id = $2)`, self, *parent).Scan(&cyc)
 	if err != nil {
-		return err
+		return "", err
 	}
 	if cyc {
-		return ErrInvalid
+		return "", ErrInvalid
 	}
-	return nil
+	if pSection == nil {
+		return "", nil
+	}
+	return *pSection, nil
 }
 
 func markCOA(ctx context.Context, tx pgx.Tx, company uuid.UUID) error {
@@ -129,14 +146,26 @@ func createAccountTx(ctx context.Context, tx pgx.Tx, cl auth.Claims, id uuid.UUI
 	if err := in.normalize(); err != nil || !validClass(in.Class) || in.IsCashBank && in.Class != "asset" {
 		return ErrInvalid
 	}
-	if err := checkParent(ctx, tx, id, in.ParentID, in.Class); err != nil {
+	pSection, err := checkParent(ctx, tx, id, in.ParentID, in.Class)
+	if err != nil {
 		return err
+	}
+	if in.PlSection == "" {
+		in.PlSection = pSection
+	}
+	pl, ok := PLSection(in.Class, in.PlSection)
+	if in.Subledger == "" {
+		in.Subledger = "none"
+	}
+	if !ok || !checkSubledger(in.Class, in.Subledger, in.DeprMethod, in.IsGroup, in.IsCashBank) {
+		return ErrInvalid
 	}
 	if err := enableCurrencyTx(ctx, tx, cl.Company, in.Currency); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO gl_accounts (id, company_id, code, name, class, parent_id, is_group, is_cash_bank, currency) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-		id, cl.Company, in.Code, in.Name, in.Class, in.ParentID, in.IsGroup, in.IsCashBank, in.Currency); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO gl_accounts (id, company_id, code, name, class, parent_id, is_group, is_cash_bank, currency, pl_section, is_contra, sys_key, subledger, depr_method)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10,''),$11,NULLIF($12,''),$13,NULLIF($14,''))`,
+		id, cl.Company, in.Code, in.Name, in.Class, in.ParentID, in.IsGroup, in.IsCashBank, in.Currency, pl, in.IsContra, in.sysKey, in.Subledger, in.DeprMethod); err != nil {
 		return err
 	}
 	if err := markCOA(ctx, tx, cl.Company); err != nil {
@@ -163,9 +192,9 @@ func (s *Service) UpdateAccount(ctx context.Context, cl auth.Claims, id uuid.UUI
 	}
 	return s.co.Do(ctx, cl, "coa", "edit", func(tx pgx.Tx) error {
 		var code, class, currency string
-		var wasGroup, inUse, hasKids bool
-		err := tx.QueryRow(ctx, `SELECT code, class, is_group, currency, EXISTS (SELECT 1 FROM journal_lines WHERE account_id = $1),
-			EXISTS (SELECT 1 FROM gl_accounts WHERE parent_id = $1) FROM gl_accounts WHERE id = $1 FOR UPDATE`, id).Scan(&code, &class, &wasGroup, &currency, &inUse, &hasKids)
+		var wasGroup, wasCash, inUse, hasKids, mustHave, locked bool
+		err := tx.QueryRow(ctx, `SELECT code, class, is_group, is_cash_bank, currency, must_have, locked, EXISTS (SELECT 1 FROM journal_lines WHERE account_id = $1),
+			EXISTS (SELECT 1 FROM gl_accounts WHERE parent_id = $1) FROM gl_accounts WHERE id = $1 FOR UPDATE`, id).Scan(&code, &class, &wasGroup, &wasCash, &currency, &mustHave, &locked, &inUse, &hasKids)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		} else if err != nil {
@@ -174,10 +203,14 @@ func (s *Service) UpdateAccount(ctx context.Context, cl auth.Claims, id uuid.UUI
 		if in.IsCashBank && class != "asset" || inUse && (in.Code != code || in.IsGroup || in.Currency != currency) || hasKids && !in.IsGroup {
 			return ErrAccountInUse
 		}
+		// Terkunci (warisan COA grup): tak boleh diubah sama sekali. Must-have: nama boleh, tapi tetap aktif dan strukturnya tetap.
+		if locked || mustHave && (in.Code != code || in.IsGroup != wasGroup || in.IsCashBank != wasCash || in.Active != nil && !*in.Active) {
+			return ErrAccountLocked
+		}
 		if err := enableCurrencyTx(ctx, tx, cl.Company, in.Currency); err != nil {
 			return err
 		}
-		if err := checkParent(ctx, tx, id, in.ParentID, class); err != nil {
+		if _, err := checkParent(ctx, tx, id, in.ParentID, class); err != nil {
 			return err
 		}
 		active := true
@@ -196,9 +229,9 @@ func (s *Service) UpdateAccount(ctx context.Context, cl auth.Claims, id uuid.UUI
 func (s *Service) DeleteAccount(ctx context.Context, cl auth.Claims, id uuid.UUID) error {
 	return s.co.Do(ctx, cl, "coa", "delete", func(tx pgx.Tx) error {
 		var code string
-		var busy bool
-		err := tx.QueryRow(ctx, `SELECT code, EXISTS (SELECT 1 FROM journal_lines WHERE account_id = $1) OR EXISTS (SELECT 1 FROM gl_accounts WHERE parent_id = $1)
-			FROM gl_accounts WHERE id = $1 FOR UPDATE`, id).Scan(&code, &busy)
+		var busy, protected bool
+		err := tx.QueryRow(ctx, `SELECT code, EXISTS (SELECT 1 FROM journal_lines WHERE account_id = $1) OR EXISTS (SELECT 1 FROM gl_accounts WHERE parent_id = $1),
+			must_have OR locked FROM gl_accounts WHERE id = $1 FOR UPDATE`, id).Scan(&code, &busy, &protected)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		} else if err != nil {
@@ -206,6 +239,9 @@ func (s *Service) DeleteAccount(ctx context.Context, cl auth.Claims, id uuid.UUI
 		}
 		if busy {
 			return ErrAccountInUse
+		}
+		if protected {
+			return ErrAccountLocked
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM gl_accounts WHERE id = $1`, id); err != nil {
 			return err
@@ -228,7 +264,12 @@ func (s *Service) ApplyTemplate(ctx context.Context, cl auth.Claims, key string)
 		if n > 0 {
 			return ErrCOANotEmpty
 		}
-		ids := map[string]uuid.UUID{}
+		// Anggota grup mewarisi COA bawaan dalam keadaan terkunci (tak bisa diubah/dihapus).
+		var locked bool
+		if err := tx.QueryRow(ctx, `SELECT company_type = 'group' FROM companies WHERE id = $1`, cl.Company).Scan(&locked); err != nil {
+			return err
+		}
+		ids, pls := map[string]uuid.UUID{}, map[string]string{}
 		for _, a := range tpl { // induk selalu mendahului anak di templat
 			id := uuid.New()
 			ids[a.Code] = id
@@ -236,9 +277,16 @@ func (s *Service) ApplyTemplate(ctx context.Context, cl auth.Claims, key string)
 			if a.Parent != "" {
 				p := ids[a.Parent]
 				parent = &p
+				if a.PL == "" {
+					a.PL = pls[a.Parent]
+				}
 			}
-			if _, err := tx.Exec(ctx, `INSERT INTO gl_accounts (id, company_id, code, name, class, parent_id, is_group, is_cash_bank) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-				id, cl.Company, a.Code, a.Name, a.Class, parent, a.Group, a.CashBank); err != nil {
+			pl, _ := PLSection(a.Class, a.PL)
+			pls[a.Code] = pl
+			if _, err := tx.Exec(ctx, `INSERT INTO gl_accounts (id, company_id, code, name, class, parent_id, is_group, is_cash_bank,
+				pl_section, is_contra, must_have, sys_key, subledger, depr_method, locked)
+				VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NULLIF($9,''),$10,$11,NULLIF($12,''),COALESCE(NULLIF($13,''),'none'),NULLIF($14,''),$15)`,
+				id, cl.Company, a.Code, a.Name, a.Class, parent, a.Group, a.CashBank, pl, a.Contra, a.MustHave, a.SysKey, a.Subledger, a.Depr, locked); err != nil {
 				return err
 			}
 		}

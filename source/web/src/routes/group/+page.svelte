@@ -18,7 +18,7 @@
 		eliminations: { seller_id: string; buyer_id: string; sales: string; purchases: string; eliminated_sales: string; receivable: string; payable: string; eliminated_balance: string; sales_diff: string; balance_diff: string;
 			lines: { company_id: string; code: string; name: string; class: string; amount: string }[] }[];
 	};
-	const classes = ['asset', 'liability', 'equity', 'revenue', 'cogs', 'expense', 'other_revenue', 'other_expense'];
+	const classes = ['asset', 'liability', 'equity', 'revenue', 'expense'];
 
 	const qc = useQueryClient();
 	const loc = $derived(i18n.locale === 'en' ? 'en-US' : 'id-ID');

@@ -58,6 +58,8 @@ type Company struct {
 	FiscalYearStartMonth int       `json:"fiscal_year_start_month"`
 	Role                 string    `json:"role,omitempty"`
 	OrganizationID       uuid.UUID `json:"organization_id"`
+	CompanyType          string    `json:"company_type"` // single | group
+	GroupCompanyName     *string   `json:"group_company_name"`
 }
 
 type CompanyInput struct {
@@ -65,6 +67,8 @@ type CompanyInput struct {
 	NPWP                 *string `json:"npwp"`
 	IsPKP                bool    `json:"is_pkp"`
 	FiscalYearStartMonth int     `json:"fiscal_year_start_month"`
+	CompanyType          string  `json:"company_type"`       // kosong = single; hanya dipakai saat Create (tak bisa diganti)
+	GroupCompanyName     string  `json:"group_company_name"` // wajib untuk group, harus kosong untuk single
 }
 
 var digitsOnly = regexp.MustCompile(`\D`)
@@ -86,6 +90,20 @@ func (in *CompanyInput) normalize() error {
 		}
 	}
 	if in.IsPKP && in.NPWP == nil {
+		return ErrInvalid
+	}
+	in.GroupCompanyName = strings.TrimSpace(in.GroupCompanyName)
+	switch in.CompanyType {
+	case "", "single":
+		in.CompanyType = "single"
+		if in.GroupCompanyName != "" {
+			return ErrInvalid
+		}
+	case "group":
+		if in.GroupCompanyName == "" || len(in.GroupCompanyName) > 150 {
+			return ErrInvalid
+		}
+	default:
 		return ErrInvalid
 	}
 	if in.FiscalYearStartMonth == 0 {
@@ -117,8 +135,9 @@ func (s *Service) Create(ctx context.Context, cl auth.Claims, in CompanyInput) (
 		if err = checkPlanLimit(ctx, tx, orgID, "companies"); err != nil {
 			return err
 		}
-		if _, err = tx.Exec(ctx, `INSERT INTO companies (id, organization_id, name, npwp, is_pkp, fiscal_year_start_month) VALUES ($1,$2,$3,$4,$5,$6)`,
-			id, orgID, in.Name, in.NPWP, in.IsPKP, in.FiscalYearStartMonth); err != nil {
+		if _, err = tx.Exec(ctx, `INSERT INTO companies (id, organization_id, name, npwp, is_pkp, fiscal_year_start_month, company_type, group_company_name)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,NULLIF($8,''))`,
+			id, orgID, in.Name, in.NPWP, in.IsPKP, in.FiscalYearStartMonth, in.CompanyType, in.GroupCompanyName); err != nil {
 			return err
 		}
 		// Organisasi baru langsung mendapat uji coba 30 hari (W9); organisasi yang sudah punya langganan tidak berubah.
@@ -159,7 +178,11 @@ func (s *Service) Create(ctx context.Context, cl auth.Claims, in CompanyInput) (
 	}
 	// Buat perusahaan = langsung aktif di sesi ini.
 	access, err := s.auth.SwitchCompany(ctx, cl, id)
-	return Company{ID: id, Name: in.Name, NPWP: in.NPWP, TaxEnabled: in.NPWP != nil, IsPKP: in.IsPKP, FiscalYearStartMonth: in.FiscalYearStartMonth, Role: "owner"}, access, err
+	co := Company{ID: id, Name: in.Name, NPWP: in.NPWP, TaxEnabled: in.NPWP != nil, IsPKP: in.IsPKP, FiscalYearStartMonth: in.FiscalYearStartMonth, Role: "owner", CompanyType: in.CompanyType}
+	if in.CompanyType == "group" {
+		co.GroupCompanyName = &in.GroupCompanyName
+	}
+	return co, access, err
 }
 
 // List returns the companies the account belongs to, with the account's role key in each.
@@ -169,7 +192,7 @@ func (s *Service) List(ctx context.Context, account uuid.UUID) ([]Company, error
 
 // roles are tenant rows (RLS), so each role key is read inside its own company transaction.
 func (s *Service) listWithRoles(ctx context.Context, account uuid.UUID) ([]Company, error) {
-	rows, err := s.pool.Query(ctx, `SELECT c.id, c.name, c.npwp, c.is_pkp, c.fiscal_year_start_month, m.role_id, c.organization_id
+	rows, err := s.pool.Query(ctx, `SELECT c.id, c.name, c.npwp, c.is_pkp, c.fiscal_year_start_month, m.role_id, c.organization_id, c.company_type, c.group_company_name
 		FROM company_members m JOIN companies c ON c.id = m.company_id WHERE m.account_id = $1 ORDER BY m.created_at`, account)
 	if err != nil {
 		return nil, err
@@ -180,7 +203,7 @@ func (s *Service) listWithRoles(ctx context.Context, account uuid.UUID) ([]Compa
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
 		var x row
-		err := r.Scan(&x.c.ID, &x.c.Name, &x.c.NPWP, &x.c.IsPKP, &x.c.FiscalYearStartMonth, &x.role, &x.c.OrganizationID)
+		err := r.Scan(&x.c.ID, &x.c.Name, &x.c.NPWP, &x.c.IsPKP, &x.c.FiscalYearStartMonth, &x.role, &x.c.OrganizationID, &x.c.CompanyType, &x.c.GroupCompanyName)
 		return x, err
 	})
 	if err != nil {
@@ -264,8 +287,8 @@ var availableSteps = map[string]bool{"business": true, "coa": true, "bank": true
 
 func (s *Service) Get(ctx context.Context, cl auth.Claims) (c Company, steps []Step, err error) {
 	err = s.Do(ctx, cl, "company", "view", func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT id, name, npwp, is_pkp, fiscal_year_start_month FROM companies WHERE id = $1`, cl.Company).
-			Scan(&c.ID, &c.Name, &c.NPWP, &c.IsPKP, &c.FiscalYearStartMonth); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT id, name, npwp, is_pkp, fiscal_year_start_month, company_type, group_company_name FROM companies WHERE id = $1`, cl.Company).
+			Scan(&c.ID, &c.Name, &c.NPWP, &c.IsPKP, &c.FiscalYearStartMonth, &c.CompanyType, &c.GroupCompanyName); err != nil {
 			return err
 		}
 		c.TaxEnabled = c.NPWP != nil

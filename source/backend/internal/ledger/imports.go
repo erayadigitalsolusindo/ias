@@ -64,6 +64,7 @@ type ImportIssue struct {
 type coaImportRow struct {
 	line                      int
 	code, name, class, parent string
+	pl                        string
 	group, cash               bool
 }
 
@@ -301,6 +302,7 @@ func (p *importPlan) buildCOA(ctx context.Context, tx pgx.Tx, headers []string, 
 	ci, _ := columnIndex(headers, "code")
 	ni, _ := columnIndex(headers, "name")
 	li, _ := columnIndex(headers, "class")
+	pli, hasPL := columnIndex(headers, "pl_section") // opsional
 	pi, _ := columnIndex(headers, "parent_code")
 	gi, _ := columnIndex(headers, "is_group")
 	bi, _ := columnIndex(headers, "is_cash_bank")
@@ -345,7 +347,11 @@ func (p *importPlan) buildCOA(ctx context.Context, tx pgx.Tx, headers []string, 
 		if name == "" || len(name) > 150 {
 			addIssue(&row, "IMPORT_NAME")
 		}
-		if !validClass(class) {
+		pl := ""
+		if hasPL {
+			pl = strings.ToLower(cell(r, pli))
+		}
+		if _, ok := PLSection(class, pl); !validClass(class) || !ok {
 			addIssue(&row, "IMPORT_CLASS")
 		}
 		if gerr != nil || cerr != nil {
@@ -358,7 +364,7 @@ func (p *importPlan) buildCOA(ctx context.Context, tx pgx.Tx, headers []string, 
 			addIssue(&row, "IMPORT_CLASS")
 		}
 		seen[code] = true
-		p.coa = append(p.coa, coaImportRow{line: i + 2, code: code, name: name, class: class, parent: parent, group: group, cash: cash})
+		p.coa = append(p.coa, coaImportRow{line: i + 2, code: code, name: name, class: class, parent: parent, pl: pl, group: group, cash: cash})
 		p.preview.Rows = append(p.preview.Rows, row)
 	}
 
@@ -648,7 +654,7 @@ func commitCOA(ctx context.Context, tx pgx.Tx, cl auth.Claims, rows []coaImportR
 				parent = &id
 			}
 			id := uuid.New()
-			in := AccountInput{Code: r.code, Name: r.name, Class: r.class, ParentID: parent, IsGroup: r.group, IsCashBank: r.cash}
+			in := AccountInput{Code: r.code, Name: r.name, Class: r.class, PlSection: r.pl, ParentID: parent, IsGroup: r.group, IsCashBank: r.cash}
 			if err := createAccountTx(ctx, tx, cl, id, in); err != nil {
 				return 0, err
 			}
@@ -685,7 +691,7 @@ func commitPartners(ctx context.Context, tx pgx.Tx, cl auth.Claims, rows []partn
 // ---- Templat ----
 
 var importTemplates = map[string]string{
-	"coa":       "code;name;class;parent_code;is_group;is_cash_bank\r\n1100;Kas & Bank;asset;;1;0\r\n1101;Kas Kecil;asset;1100;0;1\r\n6101;Beban Gaji;expense;6000;0;0",
+	"coa":       "code;name;class;parent_code;is_group;is_cash_bank\r\n1100;Kas & Bank;asset;;1;0\r\n1101;Kas Kecil;asset;1100;0;1\r\n5201;Beban Gaji;expense;5200;0;0",
 	"opening":   "account_code;debit;credit\r\n1101;15000000;0\r\n3101;0;15000000",
 	"customers": "code;name;npwp;email;phone;address\r\nC-001;Toko Sinar Jaya;123456789012345;sinar@example.com;0215550100;Jl. Merdeka 1, Jakarta",
 	"suppliers": "code;name;npwp;email;phone;address\r\nS-001;CV Sumber Bahan;987654321012345;sumber@example.com;0215550200;Jl. Industri 8, Bekasi",

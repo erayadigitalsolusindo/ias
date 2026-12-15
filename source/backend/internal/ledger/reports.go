@@ -331,6 +331,9 @@ func (s *Service) JournalReport(ctx context.Context, cl auth.Claims, from, to, c
 	return out, next, err
 }
 
+// sectionSQL: bagian laba rugi akun (revenue/cogs/expense/other_revenue/other_expense) dari pl_section.
+const sectionSQL = `CASE a.pl_section WHEN 'opex' THEN 'expense' ELSE a.pl_section END`
+
 type IncomeRow struct {
 	AccountID uuid.UUID `json:"account_id"`
 	Code      string    `json:"code"`
@@ -553,7 +556,7 @@ func (s *Service) IncomeStatement(ctx context.Context, cl auth.Claims, from, to 
 	out.Revenue, out.Cogs, out.Expense = []IncomeRow{}, []IncomeRow{}, []IncomeRow{}
 	out.OtherRevenue, out.OtherExpense = []IncomeRow{}, []IncomeRow{}
 	err = s.co.Do(ctx, cl, "reports", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT a.id, a.code, a.name, a.class,
+		rows, err := tx.Query(ctx, `SELECT a.id, a.code, a.name, `+sectionSQL+`,
 			COALESCE(SUM(((l.credit - l.debit)*100)::bigint), 0)::bigint
 			FROM gl_accounts a
 			JOIN journal_lines l ON l.account_id = a.id

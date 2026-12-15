@@ -16,7 +16,7 @@
 	type Run = { period: string; total: string; assets: number; journal_id: string | null; journal_status: string | null };
 	type SchedRow = { asset_id: string; number: string; name: string; period: string; amount: string; accum_after: string; book_after: string; posted: boolean };
 	type Register = { as_of: string; assets: Asset[]; total_cost: string; total_accum: string; total_book: string };
-	type Account = { id: string; code: string; name: string; class: string; is_cash_bank: boolean; is_group: boolean };
+	type Account = { id: string; code: string; name: string; class: string; is_cash_bank: boolean; is_group: boolean; subledger?: string; depr_method?: string | null };
 
 	const qc = useQueryClient();
 	let error = $state(''), info = $state('');
@@ -40,6 +40,15 @@
 			sAsset = settings.data.asset_account_id ?? ''; sAccum = settings.data.accum_account_id ?? '';
 			sExp = settings.data.depr_expense_account_id ?? ''; sGL = settings.data.gain_loss_account_id ?? ''; sInit = true;
 		}
+	});
+	// Setelan belum ada: usulkan akun dari COA baku (aset bermetode depresiasi terakhir, akumulasinya, beban penyusutan, laba/rugi lain-lain). Tetap perlu disimpan.
+	$effect(() => {
+		if (!sInit || !acctList.length || sAsset || sAccum || sExp || sGL) return;
+		const fa = acctList.filter((a) => a.subledger === 'fixed_asset' && a.depr_method).at(-1);
+		sAsset = fa?.id ?? '';
+		sAccum = acctList.find((a) => a.class === 'asset' && /akumulasi|accumulated/i.test(a.name) && fa && a.name.includes(fa.name.split(' ')[0]))?.id ?? '';
+		sExp = acctList.find((a) => a.class === 'expense' && /penyusutan|depreciation/i.test(a.name))?.id ?? '';
+		sGL = acctList.find((a) => a.class === 'revenue' && /lain/i.test(a.name))?.id ?? '';
 	});
 	async function saveSettings(ev: Event) {
 		ev.preventDefault(); error = ''; info = '';
@@ -100,7 +109,7 @@
 		error = ''; info = '';
 		try { await api(`/api/assets/depreciation/${r.period}`, {}, 'DELETE'); await refresh(); } catch (x) { error = errKey(x); }
 	}
-	const methodLabel = (m: string) => (m === 'declining_balance' ? t('as.declining') : t('as.straight'));
+	const methodLabel = (m: string) => (m === 'declining_balance' ? t('as.declining') : m === 'double_declining' ? t('as.ddb') : m === 'sum_of_years' ? t('as.syd') : t('as.straight'));
 	function exportSchedule() {
 		downloadCsv(`jadwal-penyusutan-${year}.csv`, ['number', 'name', 'period', 'amount', 'accum_after', 'book_after', 'posted'],
 			(sched.data ?? []).map((r) => [r.number, r.name, r.period, r.amount, r.accum_after, r.book_after, r.posted ? 1 : 0]));
@@ -141,7 +150,7 @@
 				<label class="text-sm">{t('as.cost')}<input bind:value={fCost} required inputmode="decimal" class="mt-1 block w-36 rounded border px-2 py-1 text-right font-mono" /></label>
 				<label class="text-sm">{t('as.salvage')}<input bind:value={fSalv} inputmode="decimal" class="mt-1 block w-32 rounded border px-2 py-1 text-right font-mono" /></label>
 				<label class="text-sm">{t('as.life')}<input type="number" min="1" max="600" bind:value={fLife} required class="mt-1 block w-24 rounded border px-2 py-1" /></label>
-				<label class="text-sm">{t('as.method')}<select bind:value={fMethod} class="mt-1 block rounded border px-2 py-1"><option value="straight_line">{t('as.straight')}</option><option value="declining_balance">{t('as.declining')}</option></select></label>
+				<label class="text-sm">{t('as.method')}<select bind:value={fMethod} class="mt-1 block rounded border px-2 py-1"><option value="straight_line">{t('as.straight')}</option><option value="declining_balance">{t('as.declining')}</option><option value="double_declining">{t('as.ddb')}</option><option value="sum_of_years">{t('as.syd')}</option></select></label>
 				{#if fMethod === 'declining_balance'}<label class="text-sm">{t('as.rate')}<input bind:value={fRate} inputmode="decimal" class="mt-1 block w-20 rounded border px-2 py-1 text-right" /></label>{/if}
 				<label class="text-sm">{t('sl.memo')}<input bind:value={fMemo} maxlength="500" class="mt-1 block w-48 rounded border px-2 py-1" /></label>
 				<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('as.save')}</button>

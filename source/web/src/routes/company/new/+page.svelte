@@ -7,16 +7,16 @@
 	import { co, loadCompanies } from '#lib/company.svelte.ts';
 
 	const qc = useQueryClient();
-	let name = $state(''), npwp = $state(''), pkp = $state(false), month = $state(1), error = $state(''), busy = $state(false);
+	let name = $state(''), isGroup = $state(false), groupName = $state(''), npwp = $state(''), pkp = $state(false), month = $state(1), error = $state(''), busy = $state(false);
 	const months = $derived(Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(i18n.locale, { month: 'long' }).format(new Date(2000, i, 1))));
 
 	async function submit(e: Event) {
 		e.preventDefault();
 		error = '';
-		if (!name.trim()) return (error = 'err.invalid_input');
+		if (!name.trim() || (isGroup && !groupName.trim())) return (error = 'err.invalid_input');
 		busy = true;
 		try {
-			const r = await api<{ access_token: string }>('/api/companies', { name, npwp: npwp.trim() || null, is_pkp: pkp, fiscal_year_start_month: month });
+			const r = await api<{ access_token: string }>('/api/companies', { name, npwp: npwp.trim() || null, is_pkp: pkp, fiscal_year_start_month: month, company_type: isGroup ? 'group' : 'single', group_company_name: isGroup ? groupName.trim() : '' });
 			setToken(r.access_token);
 			qc.clear();
 			await loadCompanies();
@@ -30,6 +30,11 @@
 	{#if !co.list.length}<p class="mt-2 text-sm text-slate-600">{t('company.none')}</p>{/if}
 	<form class="mt-6 space-y-3" onsubmit={submit}>
 		<input bind:value={name} placeholder={t('company.name')} class="w-full rounded border px-3 py-2" />
+		<label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={isGroup} /> {t('company.isGroup')}</label>
+		{#if isGroup}
+			<input bind:value={groupName} placeholder={t('company.groupName')} maxlength="150" class="w-full rounded border px-3 py-2" />
+			<p class="text-xs text-slate-500">{t('company.groupHint')}</p>
+		{/if}
 		<input bind:value={npwp} inputmode="numeric" placeholder={t('company.npwp')} class="w-full rounded border px-3 py-2" />
 		<label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={pkp} /> {t('company.pkp')}</label>
 		<label class="block text-sm">{t('company.fy')}

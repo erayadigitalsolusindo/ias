@@ -70,7 +70,7 @@ func TestBanking(t *testing.T) {
 	for _, x := range accts {
 		byCode[x.Code] = x
 	}
-	kas, bank, pend, beban := byCode["1101"], byCode["1102"], byCode["4101"], byCode["6101"]
+	kas, bank, pend, beban := byCode["1101"], byCode["1102"], byCode["4101"], byCode["5201"]
 	if kas.ID == uuid.Nil || bank.ID == uuid.Nil || pend.ID == uuid.Nil || beban.ID == uuid.Nil || !kas.IsCashBank {
 		t.Fatalf("templat tak terduga: kas=%+v bank=%+v", kas, bank)
 	}

@@ -127,15 +127,15 @@ func (s *Service) CreateLoan(ctx context.Context, cl auth.Claims, in LoanInput) 
 		if err := cashAccountOK(ctx, tx, in.CashAccountID); err != nil {
 			return err
 		}
-		code, name := "2107", "Utang Pembiayaan"
+		loanAcct := sysAccts["financing_loan"]
 		if in.Kind == "shareholder" {
-			code, name = "2106", "Utang kepada Pemilik"
+			loanAcct = sysAccts["owner_loan"]
 		}
-		liab, err := ensureAccount(ctx, tx, cl, code, name, "liability", "2000")
+		liab, err := ensureAccount(ctx, tx, cl, loanAcct)
 		if err != nil {
 			return err
 		}
-		intr, err := ensureAccount(ctx, tx, cl, "8101", "Beban Bunga & Administrasi Bank", "other_expense", "8000")
+		intr, err := ensureAccount(ctx, tx, cl, sysAccts["bank_interest"])
 		if err != nil {
 			return err
 		}

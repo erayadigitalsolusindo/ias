@@ -89,9 +89,9 @@ func TestConsolidated(t *testing.T) {
 		must(err)
 	}
 	rcv(c1, a1["1101"], a1["4101"], 1_000_000)
-	pay(c1, a1["1101"], a1["6101"], 400_000)
-	rcv(c2, a2["1101"], a2["4103"], 2_000_000)
-	pay(c2, a2["1101"], a2["6102"], 500_000)
+	pay(c1, a1["1101"], a1["5201"], 400_000)
+	rcv(c2, a2["1101"], a2["4102"], 2_000_000)
+	pay(c2, a2["1101"], a2["5202"], 500_000)
 	rcv(c3, a3["A-1"], a3["R-1"], 300_000)
 	pay(c3, a3["A-1"], a3["E-1"], 100_000)
 
@@ -114,16 +114,16 @@ func TestConsolidated(t *testing.T) {
 	}
 	set(c1, a1["1101"], gKas)
 	set(c1, a1["4101"], gRev)
-	set(c1, a1["6101"], gExp)
+	set(c1, a1["5201"], gExp)
 	set(c2, a2["1101"], gKas)
-	set(c2, a2["4103"], gRev)
+	set(c2, a2["4102"], gRev)
 	// 6102 (c2) dan semua akun c3 sengaja belum dipetakan
 	out, err := gs.Consolidated(ctx, c1, d, d[:4]+"-12-31", nil)
 	must(err)
 	if out.Unmapped != 4 || len(out.Companies) != 3 || !out.Balanced {
 		t.Fatalf("partial mapping: unmapped=%d companies=%d balanced=%v", out.Unmapped, len(out.Companies), out.Balanced)
 	}
-	set(c2, a2["6102"], gExp)
+	set(c2, a2["5202"], gExp)
 	set(c3, a3["A-1"], gKas)
 	set(c3, a3["R-1"], gRev)
 	set(c3, a3["E-1"], gExp)
@@ -248,7 +248,7 @@ func TestIntercompanyElimination(t *testing.T) {
 	ca, cb := code(a), code(b)
 	m := func(r int64) ledger.Money { return ledger.Money(r * 100) }
 	must(led.SaveSalesSettings(ctx, a, ledger.SalesSettings{AR: ptr(ca["1201"]), Revenue: ptr(ca["4101"]), TermDays: 30}))
-	must(led.SavePurchaseSettings(ctx, b, ledger.PurchaseSettings{AP: ptr(cb["2101"]), Expense: ptr(cb["6104"]), Cash: ptr(cb["1101"]), TermDays: 30}))
+	must(led.SavePurchaseSettings(ctx, b, ledger.PurchaseSettings{AP: ptr(cb["2101"]), Expense: ptr(cb["5204"]), Cash: ptr(cb["1101"]), TermDays: 30}))
 	ps, _ := led.Periods(ctx, a)
 	d := ps[0].Start[:8] + "05"
 
@@ -297,7 +297,7 @@ func TestIntercompanyElimination(t *testing.T) {
 		set(cl, c["1201"], gAR)
 		set(cl, c["2101"], gAP)
 		set(cl, c["4101"], gRev)
-		set(cl, c["6104"], gExp)
+		set(cl, c["5204"], gExp)
 	}
 	out, err := gs.Consolidated(ctx, a, d[:8]+"01", d[:4]+"-12-31", nil)
 	must(err)

@@ -21,6 +21,7 @@ var (
 	ErrAccountInvalid = errors.New("ACCOUNT_INVALID")
 	ErrJournalPosted  = errors.New("JOURNAL_POSTED")
 	ErrAccountInUse   = errors.New("ACCOUNT_IN_USE")
+	ErrAccountLocked  = errors.New("ACCOUNT_LOCKED") // akun must-have/terkunci: tak boleh dihapus/dinonaktifkan/diubah
 	ErrCOANotEmpty    = errors.New("COA_NOT_EMPTY")
 
 	ErrRateMissing        = errors.New("FX_RATE_MISSING")
@@ -169,16 +170,56 @@ func checkLines(lines []Line) error {
 	return nil
 }
 
-// Normal balance derived from class.
-func NormalBalance(class string) string {
-	switch class {
-	case "asset", "cogs", "expense", "other_expense":
+// Normal balance derived from class; a contra account flips it.
+func NormalBalance(class string, contra bool) string {
+	if (class == "asset" || class == "expense") != contra {
 		return "debit"
 	}
 	return "credit"
 }
 
-var Classes = []string{"asset", "liability", "equity", "revenue", "cogs", "expense", "other_revenue", "other_expense"}
+// checkSubledger: tiap akun Posting punya satu subledger; induk tidak punya; metode depresiasi hanya untuk aset tetap.
+func checkSubledger(class, sub, depr string, group, cashBank bool) bool {
+	switch sub {
+	case "none":
+	case "contact":
+		if class != "asset" && class != "liability" {
+			return false
+		}
+	case "item", "fixed_asset", "prepaid":
+		if class != "asset" {
+			return false
+		}
+	case "bank":
+		if !cashBank {
+			return false
+		}
+	default:
+		return false
+	}
+	if group && sub != "none" || depr != "" && sub != "fixed_asset" {
+		return false
+	}
+	return depr == "" || depr == "straight_line" || depr == "double_declining" || depr == "sum_of_years"
+}
+
+var Classes = []string{"asset", "liability", "equity", "revenue", "expense"}
+
+// PLSection returns the laba-rugi section of an account: "" for balance-sheet classes; for revenue/expense
+// the given section, defaulting to revenue/opex. ok=false when the section does not fit the class.
+func PLSection(class, pl string) (string, bool) {
+	switch {
+	case class != "revenue" && class != "expense":
+		return "", pl == ""
+	case pl == "" && class == "revenue":
+		return "revenue", true
+	case pl == "":
+		return "opex", true
+	case class == "revenue":
+		return pl, pl == "revenue" || pl == "other_revenue"
+	}
+	return pl, pl == "cogs" || pl == "opex" || pl == "other_expense"
+}
 
 func validClass(c string) bool {
 	for _, x := range Classes {
@@ -192,7 +233,7 @@ func validClass(c string) bool {
 func parseDate(s string) (time.Time, error) { return time.Parse("2006-01-02", s) }
 
 // domainErrs adalah galat aturan bisnis: dikirim sebagai HTTP 422 dengan kodenya (kunci i18n err.<KODE>).
-var domainErrs = []error{ErrUnbalanced, ErrMinLines, ErrPeriodClosed, ErrNoPeriod, ErrAccountInvalid, ErrJournalPosted, ErrAccountInUse,
+var domainErrs = []error{ErrUnbalanced, ErrMinLines, ErrPeriodClosed, ErrNoPeriod, ErrAccountInvalid, ErrJournalPosted, ErrAccountInUse, ErrAccountLocked,
 	ErrCOANotEmpty, ErrPeriodOrder, ErrPeriodDrafts, ErrAlreadyReversed, ErrNotPosted, ErrOpeningPeriod,
 	ErrClosingNothing, ErrClosingStale, ErrEquityAccount, ErrImportTooLarge, ErrImportTooManyRows, ErrImportEmpty, ErrImportHeader, ErrImportInvalidRows, ErrInUse, ErrTaxDisabled, ErrSalesSettings, ErrNoTaxCode, ErrOverAllocated, ErrQuoteLocked, ErrMailUnavailable, ErrPurchaseSettings, ErrOrderLocked,
 	ErrStockInsufficient, ErrWarehouseRequired, ErrStockReturn, ErrStockItem, ErrBOMEmpty, ErrBatchRequired, ErrBatchInsufficient, ErrInventorySettings,
