@@ -13799,6 +13799,18 @@
   },
   {
    "method": "GET",
+   "path": "/api/v1/company",
+   "auth": "key",
+   "scope": "master:read",
+   "responses": [
+    {
+     "status": 200,
+     "type": "{KeyCompany}"
+    }
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/v1/invoices",
    "auth": "key",
    "scope": "sales:read",
@@ -14147,6 +14159,10 @@
     {
      "status": 422,
      "code": "JOURNAL_UNBALANCED"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_CLOSED"
     }
    ]
   },
@@ -14169,6 +14185,82 @@
     {
      "status": 404,
      "code": "not_found"
+    }
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/journals/{source}/{ref}",
+   "auth": "key",
+   "scope": "journal:write",
+   "body": "{ExtJournalUpdate}",
+   "responses": [
+    {
+     "status": 200,
+     "type": "{ExtJournal}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_INVALID"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_MIN_LINES"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_POSTED"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_UNBALANCED"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_CLOSED"
+    }
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/journals/{source}/{ref}",
+   "auth": "key",
+   "scope": "journal:write",
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 422,
+     "code": "IN_USE"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_POSTED"
     }
    ]
   },
@@ -17115,6 +17207,11 @@
     "type": "string",
     "opt": true,
     "note": "null = belum dibalik; draft/posted = status jurnal pembaliknya"
+   },
+   {
+    "name": "lines",
+    "type": "{ExtLine}[]",
+    "note": "isi terkini"
    }
   ],
   "ExtJournalInput": [
@@ -17126,6 +17223,20 @@
     "name": "ref",
     "type": "string"
    },
+   {
+    "name": "date",
+    "type": "date"
+   },
+   {
+    "name": "memo",
+    "type": "string"
+   },
+   {
+    "name": "lines",
+    "type": "{ExtLine}[]"
+   }
+  ],
+  "ExtJournalUpdate": [
    {
     "name": "date",
     "type": "date"
@@ -18067,6 +18178,16 @@
     "type": "string",
     "opt": true,
     "note": "hanya saat dibuat"
+   }
+  ],
+  "KeyCompany": [
+   {
+    "name": "id",
+    "type": "uuid"
+   },
+   {
+    "name": "name",
+    "type": "string"
    }
   ],
   "KeyInput": [

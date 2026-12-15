@@ -139,6 +139,10 @@ func (h *Handler) Routes(r chi.Router) {
 // public: API publik (kunci API + HMAC), bukan login pengguna.
 func (h *Handler) public(r chi.Router) {
 	ledger.NewHandler(h.svc.led, nil).APIRoutes(r, h.svc.RequireKey)
+	r.With(h.svc.RequireKey("master:read")).Get("/api/v1/company", func(w http.ResponseWriter, r *http.Request) {
+		v, err := h.svc.KeyCompany(r.Context(), fromCtx(r.Context()).Company)
+		reply(w, 200, v, err)
+	})
 	r.With(h.svc.RequireKey("journal:write")).Post("/api/v1/journals", func(w http.ResponseWriter, r *http.Request) {
 		var in ledger.ExtJournalInput
 		if !body(w, r, &in) {
@@ -151,6 +155,19 @@ func (h *Handler) public(r chi.Router) {
 			code = http.StatusCreated
 		}
 		reply(w, code, j, err)
+	})
+	r.With(h.svc.RequireKey("journal:write")).Put("/api/v1/journals/{source}/{ref}", func(w http.ResponseWriter, r *http.Request) {
+		var in ledger.ExtJournalUpdate
+		if !body(w, r, &in) {
+			return
+		}
+		k := fromCtx(r.Context())
+		j, err := h.svc.led.UpdateExternalJournal(r.Context(), k.Company, k.Key, chi.URLParam(r, "source"), chi.URLParam(r, "ref"), in)
+		reply(w, 200, j, err)
+	})
+	r.With(h.svc.RequireKey("journal:write")).Delete("/api/v1/journals/{source}/{ref}", func(w http.ResponseWriter, r *http.Request) {
+		k := fromCtx(r.Context())
+		done(w, h.svc.led.DeleteExternalJournal(r.Context(), k.Company, k.Key, chi.URLParam(r, "source"), chi.URLParam(r, "ref")))
 	})
 	r.With(h.svc.RequireKey("journal:read")).Get("/api/v1/journals/{source}/{ref}", func(w http.ResponseWriter, r *http.Request) {
 		j, err := h.svc.led.ExternalJournalStatus(r.Context(), fromCtx(r.Context()).Company, chi.URLParam(r, "source"), chi.URLParam(r, "ref"))

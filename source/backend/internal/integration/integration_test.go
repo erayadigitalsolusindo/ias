@@ -90,7 +90,7 @@ func TestPublicAPIFlow(t *testing.T) {
 	cl, _ = as.ParseAccess(access)
 	must(t, led.ApplyTemplate(ctx, cl, "dagang"))
 
-	key, err := svc.CreateKey(ctx, cl, KeyInput{Name: "erp", Scopes: []string{"journal:write", "journal:read"}, AllowedIPs: []string{"10.9.9.9"}})
+	key, err := svc.CreateKey(ctx, cl, KeyInput{Name: "erp", Scopes: []string{"journal:write", "journal:read", "master:read"}, AllowedIPs: []string{"10.9.9.9"}})
 	must(t, err)
 	call := func(method, uri, remote string, body any, secret string, skew time.Duration) *httptest.ResponseRecorder {
 		b, _ := json.Marshal(body)
@@ -119,6 +119,9 @@ func TestPublicAPIFlow(t *testing.T) {
 	}
 	if c := code(call("POST", "/api/v1/journals", "10.9.9.9:5", in, key.Secret, -time.Hour)); c != 401 {
 		t.Fatalf("timestamp basi: %d", c)
+	}
+	if w := call("GET", "/api/v1/company", "10.9.9.9:5", nil, key.Secret, 0); w.Code != 200 || !strings.Contains(w.Body.String(), cl.Company.String()) || !strings.Contains(w.Body.String(), "PT API") {
+		t.Fatalf("perusahaan pemilik kunci: %d %s", w.Code, w.Body)
 	}
 	w := call("POST", "/api/v1/journals", "10.9.9.9:5", in, key.Secret, 0)
 	if w.Code != 201 {
@@ -166,8 +169,37 @@ func TestPublicAPIFlow(t *testing.T) {
 	if w.Code != 201 || j2.ID == j1.ID {
 		t.Fatalf("kirim ulang setelah dihapus: %d %+v", w.Code, j2)
 	}
+	// draf bisa diperbarui dan dihapus lewat API; jurnal terposting tidak
+	upd := ledger.ExtJournalUpdate{Date: in.Date, Memo: "ubah", Lines: []ledger.ExtLine{{AccountCode: "1101", Debit: 70000}, {AccountCode: "4101", Credit: 70000}}}
+	var ju ledger.ExtJournal
+	w = call("PUT", "/api/v1/journals/erp/INV-1", "10.9.9.9:5", upd, key.Secret, 0)
+	_ = json.Unmarshal(w.Body.Bytes(), &ju)
+	if w.Code != 200 || ju.ID != j2.ID || ju.Total != 70000 || len(ju.Lines) != 2 || ju.Lines[0].AccountCode != "1101" {
+		t.Fatalf("ubah draf: %d %s", w.Code, w.Body)
+	}
+	upd.Lines[1].Credit = 1
+	if w = call("PUT", "/api/v1/journals/erp/INV-1", "10.9.9.9:5", upd, key.Secret, 0); w.Code != 422 {
+		t.Fatalf("ubah jadi tak seimbang: %d %s", w.Code, w.Body)
+	}
+	upd.Lines[1].Credit = 70000
+	if c := code(call("PUT", "/api/v1/journals/erp/TAK-ADA", "10.9.9.9:5", upd, key.Secret, 0)); c != 404 {
+		t.Fatalf("ubah ref tak dikenal: %d", c)
+	}
+	in.Ref = "INV-DEL"
+	if c := code(call("POST", "/api/v1/journals", "10.9.9.9:5", in, key.Secret, 0)); c != 201 {
+		t.Fatalf("buat untuk dihapus: %d", c)
+	}
+	if c := code(call("DELETE", "/api/v1/journals/erp/INV-DEL", "10.9.9.9:5", nil, key.Secret, 0)); c != 204 {
+		t.Fatalf("hapus draf: %d", c)
+	}
 	_, err = led.PostJournal(ctx, cl, j2.ID)
 	must(t, err)
+	if w = call("PUT", "/api/v1/journals/erp/INV-1", "10.9.9.9:5", upd, key.Secret, 0); w.Code != 422 || !strings.Contains(w.Body.String(), "JOURNAL_POSTED") {
+		t.Fatalf("ubah terposting: %d %s", w.Code, w.Body)
+	}
+	if w = call("DELETE", "/api/v1/journals/erp/INV-1", "10.9.9.9:5", nil, key.Secret, 0); w.Code != 422 {
+		t.Fatalf("hapus terposting: %d %s", w.Code, w.Body)
+	}
 	if err := led.DeleteJournal(ctx, cl, j2.ID); err != ledger.ErrJournalPosted {
 		t.Fatalf("jurnal API terposting tidak boleh dihapus: %v", err)
 	}

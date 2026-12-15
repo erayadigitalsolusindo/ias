@@ -208,6 +208,17 @@ func (s *Service) RevokeKey(ctx context.Context, cl auth.Claims, id uuid.UUID) e
 	})
 }
 
+type KeyCompany struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+// KeyCompany = perusahaan pemilik kunci API; sistem luar memakainya untuk menunjukkan ke buku mana jurnalnya masuk.
+func (s *Service) KeyCompany(ctx context.Context, company uuid.UUID) (k KeyCompany, err error) {
+	err = s.pool.QueryRow(ctx, `SELECT id, name FROM companies WHERE id = $1`, company).Scan(&k.ID, &k.Name)
+	return
+}
+
 // ---- webhook endpoints ----
 
 type EndpointInput struct {

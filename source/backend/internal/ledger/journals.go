@@ -165,24 +165,29 @@ func (s *Service) DeleteJournal(ctx context.Context, cl auth.Claims, id uuid.UUI
 		if _, _, err := lockDraft(ctx, tx, id); err != nil {
 			return err
 		}
-		// dicatat sebelum barisnya hilang: peristiwa webhook membaca source/ref dan jurnal asal dari baris ini
-		if err := activity.Log(ctx, tx, cl.Company, cl.Account, "journal.delete", "journal", id.String(), map[string]any{}); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM journal_lines WHERE journal_id = $1`, id); err != nil {
-			return err
-		}
-		// draf dari API: lepas (source, ref) supaya sumbernya bisa mengirim ulang versi yang benar
-		if _, err := tx.Exec(ctx, `DELETE FROM external_journals WHERE journal_id = $1`, id); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM journals WHERE id = $1`, id); isFK(err) {
-			return ErrInUse // dipakai dokumen lain (gaji, penyusutan, ...): hapus lewat dokumen itu
-		} else if err != nil {
-			return err
-		}
-		return nil
+		return deleteDraft(ctx, tx, cl.Company, cl.Account, id, map[string]any{})
 	})
+}
+
+// deleteDraft menghapus draf yang sudah dikunci lockDraft.
+func deleteDraft(ctx context.Context, tx pgx.Tx, company, account, id uuid.UUID, detail map[string]any) error {
+	// dicatat sebelum barisnya hilang: peristiwa webhook membaca source/ref dan jurnal asal dari baris ini
+	if err := activity.Log(ctx, tx, company, account, "journal.delete", "journal", id.String(), detail); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM journal_lines WHERE journal_id = $1`, id); err != nil {
+		return err
+	}
+	// draf dari API: lepas (source, ref) supaya sumbernya bisa mengirim ulang versi yang benar
+	if _, err := tx.Exec(ctx, `DELETE FROM external_journals WHERE journal_id = $1`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM journals WHERE id = $1`, id); isFK(err) {
+		return ErrInUse // dipakai dokumen lain (gaji, penyusutan, ...): hapus lewat dokumen itu
+	} else if err != nil {
+		return err
+	}
+	return nil
 }
 
 // PostJournal validates and posts a draft: assigns the number, links the period, writes the log. One transaction.
