@@ -80,7 +80,7 @@
 		</label>
 		<button class="rounded border px-3 py-2 text-sm hover:bg-slate-100" onclick={check}>{t('ct.check')}</button>
 		<button class="rounded border px-3 py-2 text-sm hover:bg-slate-100" onclick={preflight}>{t('ct.preflight')}</button>
-		{#if can('sales', 'view')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700" onclick={download}>{t('ct.download')}</button>{/if}
+		{#if can('sales.tax', 'view')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700" onclick={download}>{t('ct.download')}</button>{/if}
 	</div>
 	{#if error}<p class="mt-3 text-sm text-red-600">{te(error)}</p>{/if}
 	{#if info}<p class="mt-3 text-sm text-green-700">{info}</p>{/if}
@@ -116,7 +116,7 @@
 		<form class="mt-2" onsubmit={submitImport}>
 			<textarea bind:value={csv} rows="5" placeholder="NSFP,accepted,&#10;BP/2026/0001,rejected,NPWP tidak aktif"
 				class="w-full rounded border px-2 py-1 font-mono text-sm"></textarea>
-			{#if can('sales', 'edit')}<button class="mt-2 rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('ct.importSave')}</button>{/if}
+			{#if can('sales.tax', 'edit')}<button class="mt-2 rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('ct.importSave')}</button>{/if}
 		</form>
 	</section>
 

@@ -53,7 +53,7 @@
 			{/each}
 		</tbody>
 	</table>
-	{#if can('sales', 'create')}
+	{#if can('sales.invoices', 'create')}
 		<form class="mt-4 space-y-3 rounded border bg-white p-4" onsubmit={save}>
 			<div class="flex flex-wrap items-end gap-3">
 				<label class="text-sm">{t('sl.customer')}<select bind:value={customer} required class="mt-1 block w-56 rounded border px-2 py-1"><option value="">—</option>{#each customers as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>

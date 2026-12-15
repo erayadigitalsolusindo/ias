@@ -12,7 +12,7 @@
 
 	// /master/partners?kind=supplier ; bawaan pelanggan. Izin mengikuti jenis: pelanggan -> sales, pemasok -> purchase.
 	const kind = $derived(page.url.searchParams.get('kind') === 'supplier' ? 'supplier' : 'customer');
-	const mod = $derived(kind === 'supplier' ? 'purchase' : 'sales');
+	const mod = $derived(kind === 'supplier' ? 'purchase.suppliers' : 'sales.customers');
 	const qc = useQueryClient();
 	const q = createQuery(() => ({ queryKey: ['partners', co.active, kind], queryFn: () => api<{ partners: P[] }>(`/api/partners?kind=${kind}`) }));
 

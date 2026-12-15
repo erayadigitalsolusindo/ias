@@ -58,7 +58,7 @@
 				<tr class="border-t">
 					<td class="py-1 font-mono text-xs">{r.number}</td><td>{r.date}</td><td>{r.customer_name ?? '—'}</td><td>{r.kind === 'payment' ? t('sl.rkPayment') : t('sl.rkNoInvoice')}</td>
 					<td class="text-right font-mono">{fmtMoney(r.amount)}</td><td class="text-right font-mono">{r.unapplied !== '0.00' ? fmtMoney(r.unapplied) : '—'}</td>
-					<td class="text-right">{#if r.unapplied !== '0.00' && can('sales', 'create')}<button class="text-orange-700 hover:underline" onclick={() => (apply = { receipt: r.id, invoice: '', amount: r.unapplied })}>{t('sl.applyAdvance')}</button>{/if}</td>
+					<td class="text-right">{#if r.unapplied !== '0.00' && can('sales.receipts', 'create')}<button class="text-orange-700 hover:underline" onclick={() => (apply = { receipt: r.id, invoice: '', amount: r.unapplied })}>{t('sl.applyAdvance')}</button>{/if}</td>
 				</tr>
 			{:else}
 				<tr><td colspan="7" class="py-3 text-slate-500">{t('mst.none')}</td></tr>
@@ -75,7 +75,7 @@
 			<span class="text-xs text-slate-500">{r?.number}</span>
 		</form>
 	{/if}
-	{#if can('sales', 'create')}
+	{#if can('sales.receipts', 'create')}
 		<form class="mt-4 space-y-3 rounded border bg-white p-4" onsubmit={save}>
 			<div class="flex flex-wrap items-end gap-3">
 				<label class="text-sm">{t('sl.kind')}<select bind:value={kind} class="mt-1 block rounded border px-2 py-1"><option value="payment">{t('sl.rkPayment')}</option><option value="no_invoice">{t('sl.rkNoInvoice')}</option></select></label>

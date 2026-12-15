@@ -182,7 +182,7 @@ func TestBanking(t *testing.T) {
 		t.Fatalf("staf (punya banking.create) ditolak: %v", err)
 	}
 	must(db.WithCompany(ctx, pool, a.Company, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE role_id = (SELECT id FROM roles WHERE company_id = $1 AND key = 'staff') AND module = 'banking' AND action = 'create'`, a.Company)
+		_, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE role_id = (SELECT id FROM roles WHERE company_id = $1 AND key = 'staff') AND (module = 'banking' OR module LIKE 'banking.%') AND action = 'create'`, a.Company)
 		return err
 	}))
 	_, err = svc.Receipt(ctx, staffCl, BankEntryInput{Date: day(feb, 3), Amount: 1_00, CashAccountID: kas.ID, AccountID: pend.ID})

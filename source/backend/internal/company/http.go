@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -39,6 +41,7 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/api/company/roles", h.roles)
 		r.Put("/api/company/roles/{id}/permissions", h.setPerms)
 		r.Get("/api/company/activity", h.activity)
+		r.Get("/api/company/activity/facets", h.activityFacets)
 	})
 }
 
@@ -235,7 +238,7 @@ func (h *Handler) roles(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
-	write(w, 200, map[string]any{"roles": l, "modules": rbac.Modules, "actions": rbac.Actions})
+	write(w, 200, map[string]any{"roles": l, "tree": rbac.Tree, "actions": rbac.Actions})
 }
 
 func (h *Handler) setPerms(w http.ResponseWriter, r *http.Request) {
@@ -254,11 +257,34 @@ func (h *Handler) setPerms(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) activity(w http.ResponseWriter, r *http.Request) {
-	n, _ := strconv.Atoi(r.URL.Query().Get("limit"))
-	l, err := h.svc.Activity(r.Context(), claims(r), n)
+	q := r.URL.Query()
+	f := ActivityFilter{Q: strings.TrimSpace(q.Get("q")), User: q.Get("user"), Actions: q["action"], Entities: q["entity"]}
+	f.Limit, _ = strconv.Atoi(q.Get("limit"))
+	f.Before, _ = strconv.ParseInt(q.Get("before"), 10, 64)
+	day := func(k string) *time.Time {
+		if t, err := time.Parse("2006-01-02", q.Get(k)); err == nil {
+			return &t
+		}
+		return nil
+	}
+	f.From = day("from")
+	if t := day("to"); t != nil {
+		e := t.AddDate(0, 0, 1)
+		f.To = &e
+	}
+	l, err := h.svc.Activity(r.Context(), claims(r), f)
 	if err != nil {
 		fail(w, err)
 		return
 	}
 	write(w, 200, map[string]any{"activity": l})
+}
+
+func (h *Handler) activityFacets(w http.ResponseWriter, r *http.Request) {
+	v, err := h.svc.ActivityFacets(r.Context(), claims(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	write(w, 200, v)
 }

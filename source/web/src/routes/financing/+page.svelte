@@ -45,7 +45,7 @@
 	{#if error}<p class="mt-3 text-sm text-red-600">{te(error)}</p>{/if}
 	{#if info}<p class="mt-3 text-sm text-green-700">{info}</p>{/if}
 
-	{#if can('journal', 'create')}
+	{#if can('journal.financing', 'create')}
 		<form class="mt-4 flex flex-wrap items-end gap-3 text-sm" onsubmit={create}>
 			<label>{t('fn.kind')}<select bind:value={kind} class="mt-1 block rounded border px-2 py-1"><option value="bank">{t('fn.bank')}</option><option value="shareholder">{t('fn.shareholder')}</option><option value="other">{t('fn.other')}</option></select></label>
 			<label>{t('fn.lender')}<input bind:value={lender} required maxlength="150" class="mt-1 block w-44 rounded border px-2 py-1" /></label>
@@ -73,7 +73,7 @@
 	{#if open && sched.data}
 		<section class="mt-6">
 			<h2 class="font-medium">{sched.data.loan.number} — {t('fn.schedule')}</h2>
-			{#if can('journal', 'create') && sched.data.loan.paid < sched.data.loan.term_months}
+			{#if can('journal.financing', 'create') && sched.data.loan.paid < sched.data.loan.term_months}
 				<div class="mt-2 flex items-end gap-3 text-sm">
 					<label>{t('fn.payDate')}<input type="date" bind:value={payDate} class="mt-1 block rounded border px-2 py-1" /></label>
 					<label>{t('fn.cash')}<select bind:value={payCash} class="mt-1 block rounded border px-2 py-1"><option value=""></option>{#each cashAccts as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>

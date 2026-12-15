@@ -124,7 +124,7 @@
 				{#each tpls.data.templates as tp}<option value={tp.id}>{tp.name}</option>{/each}
 			</select>
 			<span class="text-slate-500">{t('jr.tpl.use')}</span>
-			{#if tplId && can('journal', 'delete')}<button class="text-red-600 hover:underline" onclick={delTpl}>{t('common.delete')}</button>{/if}
+			{#if tplId && can('journal.entries', 'delete')}<button class="text-red-600 hover:underline" onclick={delTpl}>{t('common.delete')}</button>{/if}
 		</div>
 	{/if}
 	{#if jq.isError}<p class="mt-3 text-sm text-red-600">{te(errKey(jq.error))}</p>{/if}
@@ -171,7 +171,7 @@
 		{/if}
 	</table>
 
-	{#if posted && can('journal', 'create')}
+	{#if posted && can('journal.entries', 'create')}
 		<div class="mt-6 flex flex-wrap items-end gap-2 text-sm">
 			{#if jq.data?.reversed_by}
 				<a class="text-orange-700 hover:underline" href="/journals/{jq.data.reversed_by}">{t('jr.reversedBy')} →</a>
@@ -185,10 +185,10 @@
 	{/if}
 	{#if !posted}
 		<div class="mt-6 flex gap-2">
-			{#if can('journal', isNew ? 'create' : 'edit')}<button disabled={busy || bad} class="rounded border bg-white px-3 py-2 text-sm hover:bg-slate-100" onclick={saveDraft}>{t('jr.saveDraft')}</button>{/if}
-			{#if can('journal', 'approve') && can('journal', isNew ? 'create' : 'edit')}<button disabled={busy || bad || diff !== 0} class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700 disabled:opacity-50" onclick={post}>{t('jr.post')}</button>{/if}
-			{#if can('journal', 'create')}<button disabled={busy} class="rounded border bg-white px-3 py-2 text-sm hover:bg-slate-100" onclick={saveTpl}>{t('jr.tpl.save')}</button>{/if}
-			{#if !isNew && can('journal', 'delete')}<button disabled={busy} class="rounded border px-3 py-2 text-sm text-red-600 hover:bg-red-50" onclick={del}>{t('common.delete')}</button>{/if}
+			{#if can('journal.entries', isNew ? 'create' : 'edit')}<button disabled={busy || bad} class="rounded border bg-white px-3 py-2 text-sm hover:bg-slate-100" onclick={saveDraft}>{t('jr.saveDraft')}</button>{/if}
+			{#if can('journal.entries', 'approve') && can('journal.entries', isNew ? 'create' : 'edit')}<button disabled={busy || bad || diff !== 0} class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700 disabled:opacity-50" onclick={post}>{t('jr.post')}</button>{/if}
+			{#if can('journal.entries', 'create')}<button disabled={busy} class="rounded border bg-white px-3 py-2 text-sm hover:bg-slate-100" onclick={saveTpl}>{t('jr.tpl.save')}</button>{/if}
+			{#if !isNew && can('journal.entries', 'delete')}<button disabled={busy} class="rounded border px-3 py-2 text-sm text-red-600 hover:bg-red-50" onclick={del}>{t('common.delete')}</button>{/if}
 		</div>
 	{/if}
 	<a href="/journals" class="mt-6 inline-block text-sm text-slate-500 hover:underline">← {t('common.back')}</a>

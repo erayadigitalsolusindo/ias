@@ -94,7 +94,7 @@
 		</tfoot>
 	</table>
 
-	{#if !posted && can('journal', 'create')}
+	{#if !posted && can('journal.opening', 'create')}
 		<div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
 			<select bind:value={balanceTo} class="rounded border bg-white px-2 py-1.5">
 				<option value="">{t('op.balanceTo')}</option>
@@ -103,7 +103,7 @@
 		</div>
 		<div class="mt-6 flex gap-2">
 			<button disabled={busy || bad || !first} class="rounded border bg-white px-3 py-2 text-sm hover:bg-slate-100" onclick={() => save(false)}>{t('jr.saveDraft')}</button>
-			{#if can('journal', 'approve')}<button disabled={busy || bad || diff !== 0 || !first} class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700 disabled:opacity-50" onclick={() => save(true)}>{t('jr.post')}</button>{/if}
+			{#if can('journal.opening', 'approve')}<button disabled={busy || bad || diff !== 0 || !first} class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700 disabled:opacity-50" onclick={() => save(true)}>{t('jr.post')}</button>{/if}
 		</div>
 	{/if}
 </div>

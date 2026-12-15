@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"siak/internal/db"
+	"siak/internal/rbac"
 )
 
 // Permissions returns the caller's role key and effective permissions in the active company.
@@ -37,6 +38,14 @@ func (s *Service) Permissions(ctx context.Context, c Claims) (role string, perms
 		}
 		return rows.Err()
 	})
+	var raw []rbac.Perm2
+	for _, m := range perms {
+		raw = append(raw, rbac.Perm2{Module: m["module"], Action: m["action"]})
+	}
+	perms = perms[:0]
+	for _, p := range rbac.Effective(raw) {
+		perms = append(perms, map[string]string{"module": p.Module, "action": p.Action})
+	}
 	return role, perms, err
 }
 

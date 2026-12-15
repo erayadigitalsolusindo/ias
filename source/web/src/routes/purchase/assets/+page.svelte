@@ -139,7 +139,7 @@
 		</form>
 	</section>
 
-	{#if can('purchase', 'create')}
+	{#if can('purchase.assets', 'create')}
 		<section class="mt-8">
 			<h2 class="font-medium">{editID ? t('as.edit') : t('as.add')}</h2>
 			<form class="mt-2 flex flex-wrap items-end gap-3" onsubmit={saveAsset}>
@@ -176,10 +176,10 @@
 						<td class="space-x-2 whitespace-nowrap text-right">
 							{#if a.acq_journal_id}<a class="text-orange-700 hover:underline" href={`/journals/${a.acq_journal_id}`}>{t('as.acqJournal')}</a>{/if}
 							{#if a.disposal_journal_id}<a class="text-orange-700 hover:underline" href={`/journals/${a.disposal_journal_id}`}>{t('as.dispJournal')}</a>{/if}
-							{#if a.status === 'active' && can('purchase', 'edit')}<button class="text-orange-700 hover:underline" onclick={() => (dispID = dispID === a.id ? '' : a.id)}>{t('as.dispose')}</button>{/if}
-							{#if a.status === 'disposed' && can('purchase', 'edit')}<button class="text-orange-700 hover:underline" onclick={() => undoDisposal(a)}>{t('as.undoDispose')}</button>{/if}
-							{#if editable(a) && can('purchase', 'edit')}<button class="text-orange-700 hover:underline" onclick={() => edit(a)}>{t('as.edit')}</button>{/if}
-							{#if editable(a) && can('purchase', 'delete')}<button class="text-red-600 hover:underline" onclick={() => removeAsset(a)}>{t('as.delete')}</button>{/if}
+							{#if a.status === 'active' && can('purchase.assets', 'edit')}<button class="text-orange-700 hover:underline" onclick={() => (dispID = dispID === a.id ? '' : a.id)}>{t('as.dispose')}</button>{/if}
+							{#if a.status === 'disposed' && can('purchase.assets', 'edit')}<button class="text-orange-700 hover:underline" onclick={() => undoDisposal(a)}>{t('as.undoDispose')}</button>{/if}
+							{#if editable(a) && can('purchase.assets', 'edit')}<button class="text-orange-700 hover:underline" onclick={() => edit(a)}>{t('as.edit')}</button>{/if}
+							{#if editable(a) && can('purchase.assets', 'delete')}<button class="text-red-600 hover:underline" onclick={() => removeAsset(a)}>{t('as.delete')}</button>{/if}
 						</td>
 					</tr>
 					{#if dispID === a.id}
@@ -201,7 +201,7 @@
 	<section class="mt-8">
 		<h2 class="font-medium">{t('as.depreciation')}</h2>
 		<p class="text-xs text-slate-500">{t('as.deprHint')}</p>
-		{#if can('purchase', 'create')}
+		{#if can('purchase.assets', 'create')}
 			<form class="mt-2 flex items-end gap-3" onsubmit={runDepr}>
 				<label class="text-sm">{t('as.through')}<input type="month" bind:value={through} required class="mt-1 block rounded border px-2 py-1" /></label>
 				<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('as.runDepr')}</button>
@@ -214,7 +214,7 @@
 					<tr class="border-t">
 						<td class="py-1">{r.period}</td><td class={cell}>{r.assets}</td><td class={cell}>{fmtMoney(r.total)}</td>
 						<td>{#if r.journal_id}<a class="text-orange-700 hover:underline" href={`/journals/${r.journal_id}`}>{r.journal_status === 'posted' ? t('as.posted') : t('as.draft')}</a>{:else}-{/if}</td>
-						<td class="text-right">{#if i === 0 && r.journal_status !== 'posted' && can('purchase', 'delete')}<button class="text-red-600 hover:underline" onclick={() => removeRun(r)}>{t('as.delete')}</button>{/if}</td>
+						<td class="text-right">{#if i === 0 && r.journal_status !== 'posted' && can('purchase.assets', 'delete')}<button class="text-red-600 hover:underline" onclick={() => removeRun(r)}>{t('as.delete')}</button>{/if}</td>
 					</tr>
 				{/each}
 			</tbody>

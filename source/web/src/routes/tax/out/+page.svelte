@@ -164,7 +164,7 @@
 				<label class="text-sm md:col-span-2">{t('txi.note')}<input bind:value={note} maxlength="500" class="mt-1 block w-full rounded border px-2 py-1" /></label>
 			</div>
 			<p class="mt-2 text-xs text-slate-500">{t('txi.buyerHint')}</p>
-			{#if can('sales', 'create')}<button class="mt-3 rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('txi.create')}</button>{/if}
+			{#if can('sales.tax', 'create')}<button class="mt-3 rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('txi.create')}</button>{/if}
 		</form>
 
 		<section class="mt-8">
@@ -187,7 +187,7 @@
 								{#if d.needs_review}<div class="mt-1 text-xs text-amber-700">{t('txi.review')}</div>{/if}
 							</td>
 							<td class="py-1">
-								{#if (d.status === 'draft' || d.status === 'issued') && can('sales', 'edit')}
+								{#if (d.status === 'draft' || d.status === 'issued') && can('sales.tax', 'edit')}
 									<div class="flex items-center gap-1">
 										{#if d.status === 'draft'}
 											<select bind:value={serialPick[d.id]} class="rounded border px-1 py-1 text-xs">
@@ -215,7 +215,7 @@
 			<p class="mt-1 text-xs text-slate-500">{t('txi.returnsHint')}</p>
 			<div class="mt-2 flex flex-wrap gap-2">
 				{#each returnable as c (c.id)}
-					{#if can('sales', 'create')}<button class="rounded border px-2 py-1 text-xs" onclick={() => createReturn(c)}>{t('txi.makeReturn')}: {c.number}</button>{/if}
+					{#if can('sales.tax', 'create')}<button class="rounded border px-2 py-1 text-xs" onclick={() => createReturn(c)}>{t('txi.makeReturn')}: {c.number}</button>{/if}
 				{:else}<span class="text-xs text-slate-500">{t('txi.noReturns')}</span>{/each}
 			</div>
 			<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
@@ -236,7 +236,7 @@
 				<label class="text-sm grow">{t('txi.serialNumbers')}
 					<textarea bind:value={serialText} rows="3" placeholder="0100xxxxxxxxxxxxx" class="mt-1 block w-full rounded border px-2 py-1 font-mono text-xs"></textarea>
 				</label>
-				{#if can('sales', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('txi.addSerials')}</button>{/if}
+				{#if can('sales.tax', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('txi.addSerials')}</button>{/if}
 			</form>
 			<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
 				<thead><tr class="text-left text-slate-500"><th class="py-1">{t('txi.year')}</th><th>{t('txi.serialNumber')}</th><th>{t('txi.status')}</th><th>{t('txi.invoice')}</th></tr></thead>

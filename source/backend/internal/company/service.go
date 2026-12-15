@@ -2,6 +2,7 @@
 package company
 
 import (
+	"encoding/json"
 	"context"
 	"errors"
 	"fmt"
@@ -234,8 +235,8 @@ func (s *Service) Do(ctx context.Context, cl auth.Claims, module, action string,
 	return db.WithCompany(ctx, s.pool, cl.Company, func(tx pgx.Tx) error {
 		var ok, suspended bool
 		err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM company_members m JOIN role_permissions p ON p.role_id = m.role_id
-			WHERE m.company_id = $1 AND m.account_id = $2 AND p.module = $3 AND p.action = $4),
-			(SELECT suspended_at IS NOT NULL FROM companies WHERE id = $1)`, cl.Company, cl.Account, module, action).Scan(&ok, &suspended)
+			WHERE m.company_id = $1 AND m.account_id = $2 AND p.module = ANY($3) AND p.action = $4),
+			(SELECT suspended_at IS NOT NULL FROM companies WHERE id = $1)`, cl.Company, cl.Account, rbac.CandidatesCtx(ctx, module), action).Scan(&ok, &suspended)
 		if err != nil {
 			return err
 		}
@@ -552,6 +553,9 @@ func (s *Service) Roles(ctx context.Context, cl auth.Claims) (roles []Role, err 
 				}
 			}
 		}
+		for i := range roles {
+			roles[i].Permissions = rbac.Effective(roles[i].Permissions)
+		}
 		return prow.Err()
 	})
 	return
@@ -586,26 +590,83 @@ func (s *Service) SetPermissions(ctx context.Context, cl auth.Claims, roleID uui
 }
 
 type Activity struct {
-	ID       int64     `json:"id"`
-	Account  *string   `json:"account"`
-	Action   string    `json:"action"`
-	Entity   string    `json:"entity"`
-	EntityID string    `json:"entity_id"`
-	At       time.Time `json:"at"`
+	ID       int64           `json:"id"`
+	Account  *string         `json:"account"`
+	Action   string          `json:"action"`
+	Entity   string          `json:"entity"`
+	EntityID string          `json:"entity_id"`
+	Detail   json.RawMessage `json:"detail"`
+	At       time.Time       `json:"at"`
 }
 
-func (s *Service) Activity(ctx context.Context, cl auth.Claims, limit int) (out []Activity, err error) {
-	if limit < 1 || limit > 200 {
-		limit = 50
+// ActivityFilter: semua kolom opsional. Actions/Entities cocok persis atau berawalan "x." (mis. "journal.").
+type ActivityFilter struct {
+	Q                string
+	User             string
+	Actions, Entities []string
+	From, To         *time.Time // To eksklusif
+	Before           int64      // kursor: hanya id < Before
+	Limit            int
+}
+
+func (s *Service) Activity(ctx context.Context, cl auth.Claims, f ActivityFilter) (out []Activity, err error) {
+	if f.Limit < 1 || f.Limit > 500 {
+		f.Limit = 100
 	}
 	err = s.Do(ctx, cl, "audit", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT l.id, a.email, l.action, l.entity, l.entity_id, l.at FROM activity_log l
-			LEFT JOIN accounts a ON a.id = l.account_id WHERE l.company_id = $1 ORDER BY l.id DESC LIMIT $2`, cl.Company, limit)
+		rows, err := tx.Query(ctx, `SELECT l.id, a.email, l.action, l.entity, l.entity_id, l.detail, l.at FROM activity_log l
+			LEFT JOIN accounts a ON a.id = l.account_id WHERE l.company_id = $1
+			AND ($2 = '' OR l.action ILIKE '%'||$2||'%' OR l.entity ILIKE '%'||$2||'%' OR l.entity_id ILIKE '%'||$2||'%' OR l.detail::text ILIKE '%'||$2||'%' OR a.email ILIKE '%'||$2||'%')
+			AND ($3 = '' OR a.email = $3)
+			AND (cardinality($4::text[]) = 0 OR EXISTS (SELECT 1 FROM unnest($4::text[]) x WHERE l.action = x OR (right(x,1) = '.' AND l.action LIKE x||'%')))
+			AND (cardinality($5::text[]) = 0 OR l.entity = ANY($5))
+			AND ($6::timestamptz IS NULL OR l.at >= $6) AND ($7::timestamptz IS NULL OR l.at < $7)
+			AND ($8 = 0 OR l.id < $8)
+			ORDER BY l.id DESC LIMIT $9`, cl.Company, f.Q, f.User, nz(f.Actions), nz(f.Entities), f.From, f.To, f.Before, f.Limit)
 		if err != nil {
 			return err
 		}
 		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Activity])
 		return err
+	})
+	if out == nil {
+		out = []Activity{}
+	}
+	return
+}
+
+func nz(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
+
+type ActivityFacets struct {
+	Actions  []Facet `json:"actions"`
+	Entities []Facet `json:"entities"`
+	Users    []Facet `json:"users"`
+}
+type Facet struct {
+	Name  string `json:"name"`
+	Count int    `json:"count"`
+}
+
+// ActivityFacets: nilai yang ada di log beserta jumlahnya, untuk mengisi filter.
+func (s *Service) ActivityFacets(ctx context.Context, cl auth.Claims) (out ActivityFacets, err error) {
+	out = ActivityFacets{[]Facet{}, []Facet{}, []Facet{}}
+	err = s.Do(ctx, cl, "audit", "view", func(tx pgx.Tx) error {
+		for col, dst := range map[string]*[]Facet{"l.action": &out.Actions, "l.entity": &out.Entities, "a.email": &out.Users} {
+			rows, err := tx.Query(ctx, `SELECT COALESCE(`+col+`,'-'), count(*)::int FROM activity_log l LEFT JOIN accounts a ON a.id = l.account_id
+				WHERE l.company_id = $1 GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 300`, cl.Company)
+			if err != nil {
+				return err
+			}
+			if *dst, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Facet]); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return
 }

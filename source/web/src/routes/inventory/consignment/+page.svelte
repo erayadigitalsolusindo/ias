@@ -44,7 +44,7 @@
 		</tbody>
 	</table>
 	{#if error}<p class="mt-3 text-sm text-red-600">{te(error)}</p>{/if}
-	{#if can('purchase', 'create')}
+	{#if can('purchase.stock', 'create')}
 		<form class="mt-6 flex flex-wrap items-end gap-3 rounded border bg-white p-4" onsubmit={pay}>
 			<label class="text-sm">{t('inv.owner')}<select bind:value={partner} required class="mt-1 block rounded border px-2 py-1"><option value="">—</option>{#each rq.data?.rows ?? [] as r (r.partner_id)}<option value={r.partner_id}>{r.name}</option>{/each}</select></label>
 			<label class="text-sm">{t('jr.date')}<input type="date" bind:value={date} required class="mt-1 block rounded border px-2 py-1" /></label>

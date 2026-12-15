@@ -57,10 +57,10 @@
 					<td>{t(`sl.qs.${r.status}` as Key)}</td>
 					<td class="text-right whitespace-nowrap">
 						{#if r.invoice_id}<a class="text-orange-700 hover:underline" href="/sales/invoices/{r.invoice_id}">{t('sl.openInvoice')}</a>
-						{:else if can('sales', 'edit')}
+						{:else if can('sales.quotes', 'edit')}
 							{#if r.status === 'draft'}<button class="text-orange-700 hover:underline" onclick={() => status(r.id, 'sent')}>{t('sl.markSent')}</button>{/if}
 							{#if r.status === 'draft' || r.status === 'sent'}<button class="ml-2 text-orange-700 hover:underline" onclick={() => status(r.id, 'accepted')}>{t('sl.markAccepted')}</button><button class="ml-2 text-slate-600 hover:underline" onclick={() => status(r.id, 'rejected')}>{t('sl.markRejected')}</button>{/if}
-							{#if r.status !== 'rejected' && can('sales', 'create')}<button class="ml-2 text-orange-700 hover:underline" onclick={() => toInvoice(r.id)}>{t('sl.toInvoice')}</button>{/if}
+							{#if r.status !== 'rejected' && can('sales.quotes', 'create')}<button class="ml-2 text-orange-700 hover:underline" onclick={() => toInvoice(r.id)}>{t('sl.toInvoice')}</button>{/if}
 						{/if}
 					</td>
 				</tr>
@@ -69,7 +69,7 @@
 			{/each}
 		</tbody>
 	</table>
-	{#if can('sales', 'create')}
+	{#if can('sales.quotes', 'create')}
 		<form class="mt-4 space-y-3 rounded border bg-white p-4" onsubmit={save}>
 			<div class="flex flex-wrap items-end gap-3">
 				<label class="text-sm">{t('sl.customer')}<select bind:value={customer} required class="mt-1 block w-56 rounded border px-2 py-1"><option value="">—</option>{#each customers as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>

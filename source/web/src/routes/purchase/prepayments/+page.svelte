@@ -58,7 +58,7 @@
 	{#if error}<p class="mt-3 text-sm text-red-600">{te(error)}</p>{/if}
 	{#if info}<p class="mt-3 text-sm text-green-700">{info}</p>{/if}
 
-	{#if can('purchase', 'create')}
+	{#if can('purchase.prepayments', 'create')}
 		<form class="mt-6 grid gap-3 rounded border bg-white p-4 sm:grid-cols-3" onsubmit={create}>
 			<label class="text-sm sm:col-span-2">{t('pp.name')}<input required bind:value={name} maxlength="200" class="{input} w-full" /></label>
 			<label class="text-sm">{t('pp.amount')}<input required bind:value={amount} inputmode="decimal" class="{input} w-full text-right" /></label>
@@ -85,7 +85,7 @@
 					<td class="py-1.5">{p.name}{#if p.memo}<div class="text-xs text-slate-500">{p.memo}</div>{/if}</td>
 					<td>{p.start_on}</td><td class="text-right">{p.months}</td>
 					<td class="text-right">{fmtMoney(p.amount)}</td><td class="text-right">{fmtMoney(p.amortized)}</td><td class="text-right">{fmtMoney(p.remaining)}</td>
-					<td class="text-right">{#if can('purchase', 'delete') && p.amortized === '0.00'}<button class="text-red-600 hover:underline" onclick={() => remove(p)}>{t('common.delete')}</button>{/if}</td>
+					<td class="text-right">{#if can('purchase.prepayments', 'delete') && p.amortized === '0.00'}<button class="text-red-600 hover:underline" onclick={() => remove(p)}>{t('common.delete')}</button>{/if}</td>
 				</tr>
 			{/each}
 		</tbody>

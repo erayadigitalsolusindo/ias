@@ -47,7 +47,7 @@
 	{#if inv}
 		<div class="flex items-center justify-between print:hidden">
 			<a class="text-sm text-orange-700 hover:underline" href="/sales/invoices">← {t('sl.invoicesTitle')}</a>
-			<span>{#if can('sales', 'edit')}<button class="mr-2 rounded border px-3 py-1 text-sm" onclick={email}>{t('sl.email')}</button>{/if}<button class="rounded border px-3 py-1 text-sm" onclick={printPage}>{t('sl.print')}</button></span>
+			<span>{#if can('sales.invoices', 'edit')}<button class="mr-2 rounded border px-3 py-1 text-sm" onclick={email}>{t('sl.email')}</button>{/if}<button class="rounded border px-3 py-1 text-sm" onclick={printPage}>{t('sl.print')}</button></span>
 		</div>
 		{#if error}<p class="mt-2 text-sm text-red-600 print:hidden">{te(error)}</p>{/if}
 		{#if sent}<p class="mt-2 text-sm text-green-700 print:hidden">{sent}</p>{/if}
@@ -71,7 +71,7 @@
 				{#if inv.kind === 'invoice'}<tr><td colspan="4" class="text-right">{t('sl.outstanding')}</td><td class="text-right">{fmtMoney(inv.outstanding)}</td></tr>{/if}
 			</tfoot>
 		</table>
-		{#if inv.kind === 'invoice' && can('sales', 'create') && inv.outstanding !== '0.00'}
+		{#if inv.kind === 'invoice' && can('sales.invoices', 'create') && inv.outstanding !== '0.00'}
 			<form class="mt-6 space-y-3 rounded border bg-white p-4 print:hidden" onsubmit={creditNote}>
 				<h2 class="font-medium">{t('sl.newCreditNote')}</h2>
 				<div class="flex gap-3">

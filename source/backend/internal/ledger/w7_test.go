@@ -348,7 +348,7 @@ func TestW7Reports(t *testing.T) {
 		t.Fatalf("staf (punya reports.view) ditolak: %v", err)
 	}
 	must(db.WithCompany(ctx, pool, a.Company, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE company_id = $1 AND module = 'reports'`, a.Company)
+		_, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE company_id = $1 AND (module = 'reports' OR module LIKE 'reports.%')`, a.Company)
 		return err
 	}))
 	_, err = svc.TrialBalance(ctx, staffCl, day(jan, 1), day(feb, 28))

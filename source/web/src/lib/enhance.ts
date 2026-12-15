@@ -25,6 +25,62 @@ const ICONS: [RegExp, string][] = [
 ];
 const SKIP = '[class*="icon-"], svg, img, .ic, [data-noicon]';
 
+// Aksi baris tabel → tombol ikon saja (teks tetap ada untuk pembaca layar, tampil sebagai title).
+const ROW_ACTS: [RegExp, string][] = [
+	[/^(ubah|edit)\b/i, 'pencil'],
+	[/^keluarkan\b/i, 'user-minus'],
+	[/^(hapus|delete|remove|buang)\b/i, 'trash-2'],
+	[/^(nonaktifkan|deactivate|disable)/i, 'power'],
+	[/^(aktifkan|activate|enable)/i, 'circle-check'],
+	[/^(cabut|revoke|batalkan undangan)/i, 'ban'],
+	[/^(kirim uji|send test|uji|test)\b/i, 'flask-conical'],
+	[/^(lihat|view|detail|buka|open)\b/i, 'eye'],
+	[/^(salin|copy|duplikat)/i, 'copy'],
+	[/^(cetak|print)\b/i, 'printer'],
+	[/^(unduh|download|ekspor|export)\b/i, 'download'],
+	[/^(balik|reverse|void)\b/i, 'undo-2'],
+];
+
+function rowActions() {
+	for (const b of document.querySelectorAll<HTMLElement>('tbody td button, tbody td a[class*="hover:underline"], tbody td a[class*="rounded"]')) {
+		if (b.classList.contains('ic-btn')) { const x = (b.textContent ?? '').trim(); if (x && b.title !== x) b.title = x; continue; }
+		if (b.closest('[popover]') || b.querySelector('svg, img, [class*="icon-"]')) continue;
+		const text = (b.textContent ?? '').trim();
+		if (!text || text.length > 24) continue;
+		const hit = ROW_ACTS.find(([re]) => re.test(text));
+		if (!hit) continue;
+		const i = document.createElement('i');
+		i.className = `icon-${hit[1]}`;
+		i.setAttribute('aria-hidden', 'true');
+		b.prepend(i);
+		b.classList.add('ic-btn');
+		b.setAttribute('data-noicon', '');
+		b.title = text;
+	}
+}
+
+// Label mengambang: label berteks di depan satu kolom isian (input/select/textarea) diletakkan di atas kolom.
+const TEXTUAL = 'input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]):not([type=color]):not([type=submit]):not([type=button]), select, textarea';
+const ALWAYS_UP = new Set(['date', 'time', 'month', 'week', 'datetime-local']);
+function floatLabels() {
+	for (const l of document.querySelectorAll<HTMLLabelElement>('label:not([data-fl]):not([data-nofl])')) {
+		const ctl = l.querySelectorAll<HTMLInputElement>(TEXTUAL);
+		if (ctl.length !== 1 || l.querySelector('input[type=checkbox], input[type=radio]') || l.closest('thead')) continue;
+		const c = ctl[0];
+		const lead = [...l.childNodes].find((n) => !(n instanceof Element && (n.matches(TEXTUAL) || n.tagName === 'BR')) && (n.textContent ?? '').trim());
+		if (!lead || lead.contains(c) || (lead.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) === 0) continue;
+		let el: HTMLElement;
+		if (lead instanceof Element) el = lead as HTMLElement;
+		else { el = document.createElement('span'); lead.replaceWith(el); el.append(lead); }
+		el.classList.add('fl-t');
+		l.classList.add('fl');
+		l.setAttribute('data-fl', '');
+		if (c.tagName === 'TEXTAREA') l.classList.add('fl-ta');
+		if (c.tagName === 'SELECT' || ALWAYS_UP.has((c as HTMLInputElement).type)) l.classList.add('fl-up');
+		else if (!c.placeholder) c.placeholder = ' ';
+	}
+}
+
 function iconize() {
 	for (const b of document.querySelectorAll<HTMLElement>('button, a[class*="rounded"][class*="px-"]')) {
 		if (b.querySelector(SKIP) || b.closest('[popover], thead')) continue;
@@ -37,6 +93,32 @@ function iconize() {
 		i.setAttribute('aria-hidden', 'true');
 		b.prepend(i);
 		if (getComputedStyle(b).display === 'inline') b.style.display = 'inline-flex', b.style.alignItems = 'center';
+	}
+}
+
+// Kolom isian tanpa <label> tetapi ber-placeholder: placeholder dijadikan label mengambang (span saudara tepat setelah kolom).
+const fps = new Map<HTMLInputElement | HTMLTextAreaElement, HTMLElement>();
+const FP_TYPES = new Set(['text', 'email', 'tel', 'url', 'number', 'password']);
+function floatPlaceholders() {
+	for (const c of document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input[placeholder]:not([data-fp]):not([data-nofl]), textarea[placeholder]:not([data-fp]):not([data-nofl])')) {
+		if (c.closest('label.fl, .tf, table, [data-nofl], [data-nofilter] thead') || !c.placeholder.trim()) continue;
+		if (c instanceof HTMLInputElement && !FP_TYPES.has(c.type)) continue;
+		const sp = document.createElement('span');
+		sp.className = 'fl-ph';
+		c.after(sp);
+		c.setAttribute('data-fp', '');
+		fps.set(c, sp);
+	}
+	for (const [c, sp] of fps) {
+		if (!c.isConnected) { sp.remove(); fps.delete(c); continue; }
+		if (sp.textContent !== c.placeholder) sp.textContent = c.placeholder;
+		const visible = c.offsetParent !== null && c.offsetHeight > 0;
+		sp.style.display = visible ? '' : 'none';
+		if (!visible) continue;
+		sp.style.left = `${c.offsetLeft + 10}px`;
+		sp.style.top = `${c.offsetTop + (c.tagName === 'TEXTAREA' ? 16 : c.offsetHeight / 2)}px`;
+		sp.style.maxWidth = `${Math.max(20, c.offsetWidth - 20)}px`;
+		sp.style.setProperty('--h', `${c.tagName === 'TEXTAREA' ? 16 : c.offsetHeight / 2}px`);
 	}
 }
 
@@ -128,8 +210,9 @@ function filters() {
 
 export function startEnhance() {
 	let raf = 0;
-	const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { iconize(); filters(); formatNumberInputs(); }); };
+	const run = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { rowActions(); iconize(); floatLabels(); floatPlaceholders(); filters(); formatNumberInputs(); }); };
 	const stopNum = startNumfmt();
+	window.addEventListener('resize', run);
 	const mo = new MutationObserver((muts) => {
 		// abaikan perubahan yang berasal dari bilah filter sendiri
 		if (muts.every((m) => (m.target as Element).closest?.('.tf'))) return;
@@ -137,5 +220,5 @@ export function startEnhance() {
 	});
 	mo.observe(document.body, { childList: true, subtree: true, characterData: true });
 	run();
-	return () => { mo.disconnect(); stopNum(); cancelAnimationFrame(raf); };
+	return () => { mo.disconnect(); window.removeEventListener('resize', run); stopNum(); cancelAnimationFrame(raf); };
 }

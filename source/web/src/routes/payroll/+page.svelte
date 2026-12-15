@@ -209,7 +209,7 @@
 				<select bind:value={fPTKP} class="mt-1 block rounded border px-2 py-1">{#each ptkp as p (p)}<option value={p}>{p}</option>{/each}</select>
 			</label>
 			<label class="flex items-center gap-1 text-sm"><input type="checkbox" bind:checked={fDTP} />{t('pr.dtp')}</label>
-			{#if can('purchase', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{editID ? t('common.save') : t('pr.add')}</button>{/if}
+			{#if can('purchase.payroll', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{editID ? t('common.save') : t('pr.add')}</button>{/if}
 			{#if editID}<button type="button" class="rounded border px-3 py-2 text-sm" onclick={resetForm}>{t('common.cancel')}</button>{/if}
 		</form>
 		<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
@@ -219,8 +219,8 @@
 				{#each employees.data ?? [] as e (e.id)}
 					<tr class="border-t"><td class="py-1 font-mono text-xs">{e.code}</td><td>{e.name}</td><td class="font-mono text-xs">{e.npwp || e.nik || '—'}</td>
 						<td>{e.ptkp_status}</td><td>{e.ter_category}</td><td>{e.dtp ? '✓' : '—'}</td>
-						<td class="text-right">{#if can('purchase', 'create')}<button class="rounded border px-2 py-1 text-xs" onclick={() => edit(e)}>{t('common.edit')}</button>{/if}
-							{#if can('purchase', 'delete')}<button class="ml-1 rounded border px-2 py-1 text-xs text-red-700" onclick={() => removeEmployee(e)}>{t('common.delete')}</button>{/if}</td></tr>
+						<td class="text-right">{#if can('purchase.payroll', 'create')}<button class="rounded border px-2 py-1 text-xs" onclick={() => edit(e)}>{t('common.edit')}</button>{/if}
+							{#if can('purchase.payroll', 'delete')}<button class="ml-1 rounded border px-2 py-1 text-xs text-red-700" onclick={() => removeEmployee(e)}>{t('common.delete')}</button>{/if}</td></tr>
 				{:else}<tr><td colspan="7" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}
 			</tbody>
 		</table></div>
@@ -231,7 +231,7 @@
 		<p class="mt-1 text-xs text-slate-500">{t('pr.terHint')}</p>
 		<div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
 			<button type="button" class="rounded border px-3 py-1.5" onclick={downloadTemplate}>{t('pr.template')}</button>
-			{#if can('purchase', 'edit')}<button type="button" class="rounded border px-3 py-1.5" onclick={verifyTER}>{t('pr.verify')}</button>{/if}
+			{#if can('purchase.payroll', 'edit')}<button type="button" class="rounded border px-3 py-1.5" onclick={verifyTER}>{t('pr.verify')}</button>{/if}
 			{#if terStatus.data}
 				<span class="rounded px-2 py-0.5 text-xs {terStatus.data.verified ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}">
 					{terStatus.data.verified ? t('pr.verified') : t('pr.notVerified')}
@@ -248,7 +248,7 @@
 		{/if}
 		<form class="mt-2" onsubmit={importTER}>
 			<textarea bind:value={terCSV} rows="4" placeholder="A,0,5400000,0.5&#10;A,5400000,,1" class="w-full rounded border px-2 py-1 font-mono text-sm"></textarea>
-			{#if can('purchase', 'edit')}<button class="mt-2 rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('pr.terImport')}</button>{/if}
+			{#if can('purchase.payroll', 'edit')}<button class="mt-2 rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('pr.terImport')}</button>{/if}
 		</form>
 		<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
 			<thead><tr class="text-left text-slate-500"><th class="py-1">{t('pr.category')}</th><th class="text-right">{t('pr.min')}</th><th class="text-right">{t('pr.max')}</th><th class="text-right">{t('pr.rate')}</th></tr></thead>
@@ -285,7 +285,7 @@
 			<label class="text-sm">NPWP<input bind:value={hNPWP} maxlength="16" class="mt-1 block w-40 rounded border px-2 py-1 font-mono" /></label>
 			<label class="text-sm">{t('pr.gross')}<input bind:value={hGross} inputmode="decimal" class="mt-1 block w-36 rounded border px-2 py-1 text-right font-mono" /></label>
 			<label class="text-sm">{t('pr.note')}<input bind:value={hNote} maxlength="300" class="mt-1 block w-48 rounded border px-2 py-1" /></label>
-			{#if can('purchase', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('pr.add')}</button>{/if}
+			{#if can('purchase.payroll', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('pr.add')}</button>{/if}
 		</form>
 		<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
 			<thead><tr class="text-left text-slate-500"><th class="py-1">{t('pr.date')}</th><th>{t('pr.recipient')}</th><th>{t('pr.kind')}</th><th class="text-right">{t('pr.gross')}</th><th class="text-right">{t('pr.dpp')}</th><th class="text-right">PPh 21</th><th>{t('pr.journal')}</th><th></th></tr></thead>
@@ -295,7 +295,7 @@
 						<td class="text-xs">{h.kind === 'harian' ? t('pr.kindDaily') : t('pr.kindNonEmployee')}</td>
 						<td class={cell}>{fmtMoney(h.gross)}</td><td class={cell}>{fmtMoney(h.dpp)}</td><td class={cell}>{fmtMoney(h.pph21)}</td>
 						<td class="text-xs">{h.journal_id ? t('pr.journalDraft') : '—'}</td>
-						<td class="text-right">{#if can('purchase', 'edit')}<button class="rounded border px-2 py-1 text-xs text-red-700" onclick={() => removeHonorarium(h)}>{t('common.delete')}</button>{/if}</td></tr>
+						<td class="text-right">{#if can('purchase.payroll', 'edit')}<button class="rounded border px-2 py-1 text-xs text-red-700" onclick={() => removeHonorarium(h)}>{t('common.delete')}</button>{/if}</td></tr>
 				{:else}<tr><td colspan="8" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}
 			</tbody>
 		</table></div>
@@ -311,7 +311,7 @@
 			<label class="text-sm">{t('pr.gross')}<input bind:value={pGross} inputmode="decimal" class="mt-1 block w-36 rounded border px-2 py-1 text-right font-mono" /></label>
 			<label class="text-sm">{t('pr.ratePct')}<input bind:value={pRate} class="mt-1 block w-20 rounded border px-2 py-1 text-right font-mono" /></label>
 			<label class="text-sm">{t('pr.note')}<input bind:value={pNote} maxlength="300" class="mt-1 block w-40 rounded border px-2 py-1" /></label>
-			{#if can('purchase', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('pr.add')}</button>{/if}
+			{#if can('purchase.payroll', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('pr.add')}</button>{/if}
 		</form>
 		<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
 			<thead><tr class="text-left text-slate-500"><th class="py-1">{t('pr.date')}</th><th>{t('pr.recipient')}</th><th>{t('pr.country')}</th><th class="text-right">{t('pr.gross')}</th><th class="text-right">{t('pr.ratePct')}</th><th class="text-right">PPh 26</th><th>{t('pr.journal')}</th><th></th></tr></thead>
@@ -320,7 +320,7 @@
 					<tr class="border-t"><td class="py-1 font-mono text-xs">{p.date}</td><td>{p.recipient}<span class="ml-1 text-xs text-slate-500">{p.note}</span></td><td>{p.country || '—'}</td>
 						<td class={cell}>{fmtMoney(p.gross)}</td><td class={cell}>{p.rate}%</td><td class={cell}>{fmtMoney(p.pph26)}</td>
 						<td class="text-xs">{p.journal_id ? t('pr.journalDraft') : '—'}</td>
-						<td class="text-right">{#if can('purchase', 'edit')}<button class="rounded border px-2 py-1 text-xs text-red-700" onclick={() => removePPH26(p)}>{t('common.delete')}</button>{/if}</td></tr>
+						<td class="text-right">{#if can('purchase.payroll', 'edit')}<button class="rounded border px-2 py-1 text-xs text-red-700" onclick={() => removePPH26(p)}>{t('common.delete')}</button>{/if}</td></tr>
 				{:else}<tr><td colspan="8" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}
 			</tbody>
 		</table></div>
@@ -340,7 +340,7 @@
 					{:else}<tr><td colspan="4" class="py-3 text-slate-500">{t('pr.addFirst')}</td></tr>{/each}
 				</tbody>
 			</table></div>
-			{#if can('purchase', 'create')}<button class="mt-3 rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('pr.calcSave')}</button>{/if}
+			{#if can('purchase.payroll', 'create')}<button class="mt-3 rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('pr.calcSave')}</button>{/if}
 		</form>
 		{#if run.data}
 			{#if run.data.journal_id}<p class="mt-2 text-xs text-slate-500">{t('pr.journalNote')}</p>{/if}
@@ -386,7 +386,7 @@
 			<label class="text-sm">{t('cal.year')}<input type="number" min="2000" max="2100" bind:value={year} class="mt-1 block w-24 rounded border px-2 py-1" /></label>
 			<label class="text-sm">{t('pr.a1Date')}<input type="date" bind:value={a1Date} class="mt-1 block rounded border px-2 py-1" /></label>
 			<label class="text-sm">{t('pr.a1Signer')}<input bind:value={a1Signer} maxlength="120" class="mt-1 block w-48 rounded border px-2 py-1" /></label>
-			{#if can('purchase', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('pr.a1IssueAll')}</button>{/if}
+			{#if can('purchase.payroll', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('pr.a1IssueAll')}</button>{/if}
 			<button type="button" class="rounded border px-3 py-2 text-sm" onclick={exportA1} disabled={!a1.data?.slips.length}>{t('pr.a1Csv')}</button>
 		</form>
 		<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
@@ -396,13 +396,13 @@
 					<tr class="border-t"><td class="py-1 font-mono text-xs">{s.number}</td><td class="font-mono text-xs">{s.issue_date}</td><td>{s.name}</td>
 						<td class={cell}>{fmtMoney(s.gross_total)}</td><td class={cell}>{fmtMoney(s.annual_tax)}</td>
 						<td class="space-x-1 text-right"><button class="rounded border px-2 py-1 text-xs" onclick={() => printA1(s)}>{t('pr.a1Print')}</button>
-							{#if can('purchase', 'delete')}<button class="rounded border px-2 py-1 text-xs text-red-700" onclick={() => removeA1(s)}>{t('common.delete')}</button>{/if}</td></tr>
+							{#if can('purchase.payroll', 'delete')}<button class="rounded border px-2 py-1 text-xs text-red-700" onclick={() => removeA1(s)}>{t('common.delete')}</button>{/if}</td></tr>
 				{:else}<tr><td colspan="6" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}
 			</tbody>
 		</table></div>
 		{#each a1.data?.pending ?? [] as p (p.employee_id)}
 			<p class="mt-1 text-sm">{p.code} · {p.name}
-				{#if p.ready}{#if can('purchase', 'create')}<button class="ml-2 rounded border px-2 py-1 text-xs" onclick={() => issueA1(p.employee_id)}>{t('pr.a1Issue')}</button>{/if}
+				{#if p.ready}{#if can('purchase.payroll', 'create')}<button class="ml-2 rounded border px-2 py-1 text-xs" onclick={() => issueA1(p.employee_id)}>{t('pr.a1Issue')}</button>{/if}
 				{:else}<span class="ml-2 text-xs text-amber-700">{t('pr.a1NoDec')}</span>{/if}</p>
 		{/each}
 	</section>

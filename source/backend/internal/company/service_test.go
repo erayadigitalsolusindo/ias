@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -210,7 +211,7 @@ func TestCompanyIsolationAndAccess(t *testing.T) {
 	is(t, e.svc.ChangeRole(ctx, bInA, a.Account, viewer.ID), ErrForbidden, "viewer changes roles")
 
 	// log aktivitas mencatat semuanya
-	act, err := e.svc.Activity(ctx, a1, 50)
+	act, err := e.svc.Activity(ctx, a1, ActivityFilter{Limit: 50})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,6 +223,34 @@ func TestCompanyIsolationAndAccess(t *testing.T) {
 		if !seen[want] {
 			t.Fatalf("activity missing %s (have %v)", want, seen)
 		}
+	}
+	// filter log: awalan "member." hanya memuat member.*; pencarian teks menyaring.
+	fl, err := e.svc.Activity(ctx, a1, ActivityFilter{Actions: []string{"member."}, Limit: 50})
+	if err != nil || len(fl) == 0 {
+		t.Fatalf("filter awalan: %d %v", len(fl), err)
+	}
+	for _, x := range fl {
+		if !strings.HasPrefix(x.Action, "member.") {
+			t.Fatalf("filter awalan bocor: %s", x.Action)
+		}
+	}
+	if none, _ := e.svc.Activity(ctx, a1, ActivityFilter{Q: "tidak-ada-" + e.sfx, Limit: 50}); len(none) != 0 {
+		t.Fatalf("pencarian: %d", len(none))
+	}
+
+	// izin per submenu: members.users saja -> daftar anggota boleh, daftar peran (members.roles) ditolak.
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(e.svc.SetPermissions(ctx, a1, viewer.ID, []rbac.Perm2{{Module: "members.users", Action: "view"}}))
+	if _, _, err := e.svc.Members(rbac.WithPath(ctx, "/api/company/members"), bInA); err != nil {
+		t.Fatalf("members.users view: %v", err)
+	}
+	if _, err := e.svc.Roles(rbac.WithPath(ctx, "/api/company/roles"), bInA); err == nil {
+		t.Fatal("members.roles harus ditolak bila hanya members.users")
 	}
 	_ = aEmail
 }

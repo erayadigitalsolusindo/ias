@@ -16,6 +16,7 @@ import (
 
 	"siak/internal/activity"
 	"siak/internal/auth"
+	"siak/internal/rbac"
 	"siak/internal/db"
 	"siak/internal/ledger"
 )
@@ -72,7 +73,7 @@ func (s *Service) can(ctx context.Context, cl auth.Claims, company uuid.UUID, mo
 	return db.WithCompany(ctx, s.pool, company, func(tx pgx.Tx) error {
 		var ok bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM company_members m JOIN role_permissions p ON p.role_id = m.role_id
-			WHERE m.company_id = $1 AND m.account_id = $2 AND p.module = $3 AND p.action = $4)`, company, cl.Account, module, action).Scan(&ok); err != nil {
+			WHERE m.company_id = $1 AND m.account_id = $2 AND p.module = ANY($3) AND p.action = $4)`, company, cl.Account, rbac.CandidatesCtx(ctx, module), action).Scan(&ok); err != nil {
 			return err
 		}
 		if !ok {

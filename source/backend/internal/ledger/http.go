@@ -33,6 +33,15 @@ func (h *Handler) APIRoutes(r chi.Router, need func(scope string) func(http.Hand
 	r.With(need("sales:write")).Post("/api/v1/invoices", h.createInvoice)
 	r.With(need("sales:read")).Get("/api/v1/receipts", h.receipts)
 	r.With(need("sales:write")).Post("/api/v1/receipts", h.createReceipt)
+	r.With(need("sales:read")).Get("/api/v1/quotes", h.quotes)
+	r.With(need("journal:read")).Get("/api/v1/journals", h.journals)
+	r.With(need("purchase:read")).Get("/api/v1/purchase/orders", h.orders)
+	r.With(need("purchase:read")).Get("/api/v1/purchase/bills", h.bills)
+	r.With(need("banking:read")).Get("/api/v1/banking/accounts", h.cashAccounts)
+	r.With(need("reports:read")).Get("/api/v1/reports/trial-balance", h.trialBalance)
+	r.With(need("reports:read")).Get("/api/v1/reports/income", h.income)
+	r.With(need("reports:read")).Get("/api/v1/reports/balance-sheet", h.balanceSheet)
+	r.With(need("reports:read")).Get("/api/v1/reports/cash-flow", h.cashFlow)
 }
 
 func (h *Handler) Routes(r chi.Router) {

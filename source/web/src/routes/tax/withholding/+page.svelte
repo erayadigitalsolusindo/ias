@@ -94,7 +94,7 @@
 	<section class="mt-8">
 		<div class="flex items-center justify-between gap-2">
 			<h2 class="font-medium">{t('wh.slips')}</h2>
-			{#if can('purchase', 'create')}<button class="rounded bg-orange-600 px-3 py-1 text-sm text-white hover:bg-orange-700" onclick={generate}>{t('wh.generate')}</button>{/if}
+			{#if can('purchase.tax', 'create')}<button class="rounded bg-orange-600 px-3 py-1 text-sm text-white hover:bg-orange-700" onclick={generate}>{t('wh.generate')}</button>{/if}
 		</div>
 		<p class="mt-1 text-xs text-slate-500">{t('wh.slipsHint')}</p>
 		<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
@@ -105,7 +105,7 @@
 						<td>{s.partner_name}<div class="text-xs text-slate-500">{s.partner_npwp}</div></td><td class="text-xs">{s.pph_code}</td>
 						<td class={cell}>{fmtMoney(s.dpp)}</td><td class={cell}>{fmtMoney(s.pph_amount)}</td>
 						<td class="text-xs">{#if s.deposit_id}<span class="text-green-700">{t('wh.linked')}</span>
-							{#if can('purchase', 'edit')}<button class="ml-1 rounded border px-1 text-red-700" onclick={() => unlinkSlip(s)}>{t('wh.unlink')}</button>{/if}
+							{#if can('purchase.tax', 'edit')}<button class="ml-1 rounded border px-1 text-red-700" onclick={() => unlinkSlip(s)}>{t('wh.unlink')}</button>{/if}
 						{:else}<span class="text-slate-500">{t('wh.unlinked')}</span>{/if}</td></tr>
 				{:else}<tr><td colspan="7" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}
 			</tbody>
@@ -128,7 +128,7 @@
 			<label class="text-sm">NTPN<input bind:value={dNtpn} maxlength="16" class="mt-1 block w-40 rounded border px-2 py-1 font-mono uppercase" /></label>
 			<label class="text-sm">{t('wh.date')}<input type="date" bind:value={dDate} class="mt-1 block rounded border px-2 py-1" /></label>
 			<label class="text-sm">{t('wh.note')}<input bind:value={dNote} maxlength="500" class="mt-1 block rounded border px-2 py-1" /></label>
-			{#if can('purchase', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('common.save')}</button>{/if}
+			{#if can('purchase.tax', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('common.save')}</button>{/if}
 		</form>
 		{#if openSlips.length}
 			<div class="mt-2 rounded border bg-white p-3 text-sm">
@@ -146,7 +146,7 @@
 				{#each deposits.data ?? [] as d (d.id)}
 					<tr class="border-t"><td class="py-1">{d.tax_kind}</td><td>{d.period}</td><td>{d.paid_date}</td>
 						<td class="font-mono text-xs">{d.billing_code}</td><td class="font-mono text-xs">{d.ntpn}</td><td class={cell}>{fmtMoney(d.amount)}<div class="text-xs text-slate-500">{d.slips} slip · {fmtMoney(d.covered)}</div></td>
-						<td class="text-right">{#if can('purchase', 'delete')}<button class="rounded border px-2 py-1 text-xs text-red-700" onclick={() => removeDeposit(d)}>{t('common.delete')}</button>{/if}</td></tr>
+						<td class="text-right">{#if can('purchase.tax', 'delete')}<button class="rounded border px-2 py-1 text-xs text-red-700" onclick={() => removeDeposit(d)}>{t('common.delete')}</button>{/if}</td></tr>
 				{:else}<tr><td colspan="7" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}
 			</tbody>
 		</table></div>

@@ -44,7 +44,7 @@
 			{/each}
 		</tbody>
 	</table>
-	{#if can('purchase', 'create')}
+	{#if can('purchase.expenses', 'create')}
 		<form class="mt-4 space-y-3 rounded border bg-white p-4" onsubmit={save}>
 			<div class="flex flex-wrap items-end gap-3">
 				<label class="text-sm">{t('jr.date')}<input type="date" bind:value={date} required class="mt-1 block rounded border px-2 py-1" /></label>

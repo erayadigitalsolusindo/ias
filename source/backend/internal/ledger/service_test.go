@@ -208,7 +208,7 @@ func TestLedgerFlow(t *testing.T) {
 	is(err, ErrPeriodClosed, "closed period")
 	// jurnal draf bisa dihapus; log aktivitas mencatat posting
 	must(svc.DeleteJournal(ctx, a, j2))
-	act, _ := cs.Activity(ctx, a, 100)
+	act, _ := cs.Activity(ctx, a, company.ActivityFilter{Limit: 100})
 	seen := map[string]bool{}
 	for _, x := range act {
 		seen[x.Action] = true

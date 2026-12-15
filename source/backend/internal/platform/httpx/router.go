@@ -10,6 +10,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+
+	"siak/internal/rbac"
 )
 
 // Pinger is satisfied by *pgxpool.Pool.
@@ -18,6 +20,12 @@ type Pinger interface{ Ping(context.Context) error }
 func NewRouter(db Pinger, mounts ...func(chi.Router)) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.RealIP, middleware.Recoverer)
+	// Jalur permintaan dibawa di konteks agar izin dicek per submenu (rbac.Candidates).
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			next.ServeHTTP(w, req.WithContext(rbac.WithPath(req.Context(), req.URL.Path)))
+		})
+	})
 	r.Get("/healthz", func(w http.ResponseWriter, req *http.Request) {
 		ctx, cancel := context.WithTimeout(req.Context(), 2*time.Second)
 		defer cancel()

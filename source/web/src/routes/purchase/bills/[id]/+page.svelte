@@ -77,7 +77,7 @@
 				{#if inv.kind === 'bill'}<tr><td colspan="4" class="text-right">{t('pu.outstanding')}</td><td class="text-right">{fmtMoney(inv.outstanding)}</td></tr>{/if}
 			</tfoot>
 		</table>
-		{#if inv.kind === 'bill' && can('purchase', 'create') && inv.outstanding !== '0.00'}
+		{#if inv.kind === 'bill' && can('purchase.bills', 'create') && inv.outstanding !== '0.00'}
 			<form class="mt-6 space-y-3 rounded border bg-white p-4 print:hidden" onsubmit={creditNote}>
 				<h2 class="font-medium">{t('pu.newDebitNote')}</h2>
 				<div class="flex gap-3">
@@ -89,7 +89,7 @@
 				<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('pu.createDebitNote')}</button>
 			</form>
 		{/if}
-		{#if inv.kind === 'bill' && can('purchase', 'create') && cap.data && cap.data.capitalizable !== '0.00'}
+		{#if inv.kind === 'bill' && can('purchase.bills', 'create') && cap.data && cap.data.capitalizable !== '0.00'}
 			<form class="mt-6 space-y-3 rounded border bg-white p-4 print:hidden" onsubmit={capitalize}>
 				<h2 class="font-medium">{t('as.fromBill')}</h2>
 				<p class="text-xs text-slate-500">{t('as.fromBillCap')}: <span class="font-mono">{fmtMoney(cap.data.capitalizable)}</span></p>

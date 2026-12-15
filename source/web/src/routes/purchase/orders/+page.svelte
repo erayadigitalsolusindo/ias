@@ -57,11 +57,11 @@
 					<td>{t(`pu.os.${r.status}` as Key)}</td>
 					<td class="text-right whitespace-nowrap">
 						{#if r.bill_id}<a class="text-orange-700 hover:underline" href="/purchase/bills/{r.bill_id}">{t('pu.openBill')}</a>
-						{:else if r.status !== 'cancelled' && can('purchase', 'edit')}
+						{:else if r.status !== 'cancelled' && can('purchase.orders', 'edit')}
 							{#if r.status === 'draft'}<button class="text-orange-700 hover:underline" onclick={() => status(r.id, 'sent')}>{t('pu.markSent')}</button>{/if}
 							{#if r.status === 'sent'}<button class="ml-2 text-orange-700 hover:underline" onclick={() => status(r.id, 'partial')}>{t('pu.markPartial')}</button>{/if}
 							<button class="ml-2 text-slate-600 hover:underline" onclick={() => status(r.id, 'cancelled')}>{t('pu.markCancelled')}</button>
-							{#if can('purchase', 'create')}<button class="ml-2 text-orange-700 hover:underline" onclick={() => toBill(r.id)}>{t('pu.toBill')}</button>{/if}
+							{#if can('purchase.orders', 'create')}<button class="ml-2 text-orange-700 hover:underline" onclick={() => toBill(r.id)}>{t('pu.toBill')}</button>{/if}
 						{/if}
 					</td>
 				</tr>
@@ -70,7 +70,7 @@
 			{/each}
 		</tbody>
 	</table>
-	{#if can('purchase', 'create')}
+	{#if can('purchase.orders', 'create')}
 		<form class="mt-4 space-y-3 rounded border bg-white p-4" onsubmit={save}>
 			<div class="flex flex-wrap items-end gap-3">
 				<label class="text-sm">{t('pu.supplier')}<select bind:value={supplier} required class="mt-1 block w-56 rounded border px-2 py-1"><option value="">—</option>{#each suppliers as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>

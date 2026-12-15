@@ -109,7 +109,7 @@
 			</div>
 			<p class="mt-2 text-xs text-slate-500">{t('tin.periodHint')}</p>
 			<div class="mt-3 flex gap-2">
-				{#if can('purchase', editID ? 'edit' : 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('common.save')}</button>{/if}
+				{#if can('purchase.tax', editID ? 'edit' : 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('common.save')}</button>{/if}
 				{#if editID}<button type="button" class="rounded border px-3 py-2 text-sm" onclick={reset}>{t('common.cancel')}</button>{/if}
 			</div>
 		</form>
@@ -130,8 +130,8 @@
 							<td>{d.creditable ? t('tin.credited') : `${t('tin.b3Short')}: ${b3Name(d.b3_reason)}`}</td>
 							<td class="font-mono text-xs">{d.nsfp}</td>
 							<td class="py-1 text-right">
-								{#if can('purchase', 'edit')}<button class="rounded border px-2 py-1 text-xs" onclick={() => edit(d)}>{t('tin.edit')}</button>{/if}
-								{#if can('purchase', 'delete')}<button class="ml-1 rounded border px-2 py-1 text-xs text-red-700" onclick={() => remove(d)}>{t('common.delete')}</button>{/if}
+								{#if can('purchase.tax', 'edit')}<button class="rounded border px-2 py-1 text-xs" onclick={() => edit(d)}>{t('tin.edit')}</button>{/if}
+								{#if can('purchase.tax', 'delete')}<button class="ml-1 rounded border px-2 py-1 text-xs text-red-700" onclick={() => remove(d)}>{t('common.delete')}</button>{/if}
 							</td>
 						</tr>
 					{:else}<tr><td colspan="9" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}

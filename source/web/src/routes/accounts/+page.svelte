@@ -125,9 +125,9 @@
 		<td class="whitespace-nowrap text-xs"><span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full {pickStyle[pickOf(a.class, a.pl_section)]}"></span>{te(`cls.${a.class}`)}{#if a.pl_section && a.pl_section !== a.class}<span class="text-slate-500">· {te(`cls.${a.pl_section}`)}</span>{/if}</span></td>
 		<td class="whitespace-nowrap text-xs text-slate-600">{a.normal_balance === 'debit' ? t('coa.debit') : t('coa.credit')}</td>
 		<td class="whitespace-nowrap text-right">
-			{#if a.is_group && can('coa', 'create')}<button class="ic text-primary-700" title="{t('common.add')}" onclick={() => openNew(a)}><i class="icon-circle-plus"></i></button>{/if}
-			{#if can('coa', 'edit') && !a.locked}<button class="ic" title={t('common.edit')} onclick={() => openEdit(a)}><i class="icon-pencil"></i></button>{/if}
-			{#if can('coa', 'delete') && !a.locked && !a.must_have}<button class="ic text-red-600" title={t('common.delete')} onclick={() => remove(a)}><i class="icon-trash-2"></i></button>{/if}
+			{#if a.is_group && can('coa.accounts', 'create')}<button class="ic text-primary-700" title="{t('common.add')}" onclick={() => openNew(a)}><i class="icon-circle-plus"></i></button>{/if}
+			{#if can('coa.accounts', 'edit') && !a.locked}<button class="ic" title={t('common.edit')} onclick={() => openEdit(a)}><i class="icon-pencil"></i></button>{/if}
+			{#if can('coa.accounts', 'delete') && !a.locked && !a.must_have}<button class="ic text-red-600" title={t('common.delete')} onclick={() => remove(a)}><i class="icon-trash-2"></i></button>{/if}
 		</td>
 	</tr>
 	{#if !folded.has(a.id) || filtering}{#each sub as c (c.id)}{@render node(c, depth + 1)}{/each}{/if}
@@ -145,14 +145,14 @@
 				<input type="search" bind:value={search} placeholder={t('coa.search')} class="w-64 rounded-lg border bg-white py-2 pl-9 pr-3 text-sm" />
 			</div>
 			<a href="/opening" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-100"><i class="icon-scale"></i>{t('coa.opening')}</a>
-			{#if can('coa', 'create')}<button class="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white shadow hover:bg-orange-700" onclick={() => openNew()}><i class="icon-plus"></i>{t('coa.add')}</button>{/if}
+			{#if can('coa.accounts', 'create')}<button class="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white shadow hover:bg-orange-700" onclick={() => openNew()}><i class="icon-plus"></i>{t('coa.add')}</button>{/if}
 		</div>
 	</div>
 	{#if error}<p class="mt-3 text-sm text-red-600">{te(error)}</p>{/if}
 	{#if info}<p class="mt-3 text-sm text-green-700">{te(info)}</p>{/if}
 	{#if q.isError}<p class="mt-4 text-red-600">{te(errKey(q.error))}</p>{/if}
 
-	{#if q.data && !list.length && can('coa', 'create')}
+	{#if q.data && !list.length && can('coa.accounts', 'create')}
 		<section class="mt-6 rounded-xl border bg-white p-4">
 			<h2 class="font-medium">{t('coa.template.title')}</h2>
 			<p class="mt-1 text-sm text-slate-600">{t('coa.template.hint')}</p>

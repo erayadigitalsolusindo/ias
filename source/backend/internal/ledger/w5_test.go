@@ -288,7 +288,7 @@ func TestW5Flow(t *testing.T) {
 	must(svc.ReopenPeriod(ctx, a, jan.ID, "koreksi saldo"))
 	_, err = svc.PostJournal(ctx, a, draft(day(jan, 24), 1))
 	must(err) // setelah dibuka kembali, posting lolos
-	act, _ := cs.Activity(ctx, a, 200)
+	act, _ := cs.Activity(ctx, a, company.ActivityFilter{Limit: 200})
 	seen := map[string]bool{}
 	for _, x := range act {
 		seen[x.Action] = true

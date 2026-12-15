@@ -45,14 +45,14 @@
 <div class="mx-auto max-w-5xl p-8">
 	<div class="flex items-center justify-between">
 		<h1 class="text-2xl font-semibold">{t('jr.title')}</h1>
-		{#if can('journal', 'create')}<a href="/journals/new" class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('jr.new')}</a>{/if}
+		{#if can('journal.entries', 'create')}<a href="/journals/new" class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('jr.new')}</a>{/if}
 	</div>
 	<div class="mt-4 flex gap-2 text-sm">
 		{#each [['', 'jr.all'], ['draft', 'jr.draft'], ['posted', 'jr.posted']] as [v, k]}
 			<button class="rounded px-3 py-1 {status === v ? 'bg-slate-800 text-white' : 'border bg-white hover:bg-slate-100'}" onclick={() => (status = v)}>{te(k)}</button>
 		{/each}
 	</div>
-	{#if can('journal', 'approve') && picked.length}
+	{#if can('journal.entries', 'approve') && picked.length}
 		<div class="mt-3 flex items-center gap-3 text-sm">
 			<button disabled={busy} class="rounded bg-orange-600 px-3 py-1.5 text-white hover:bg-orange-700 disabled:opacity-50" onclick={postSelected}>{t('jr.postSelected')} ({picked.length})</button>
 		</div>
@@ -73,7 +73,7 @@
 		<tbody>
 			{#each rows as j (j.id)}
 				<tr class="border-t hover:bg-slate-50">
-					<td>{#if j.status === 'draft' && can('journal', 'approve')}<input type="checkbox" checked={picked.includes(j.id)} onchange={() => toggle(j.id)} />{/if}</td>
+					<td>{#if j.status === 'draft' && can('journal.entries', 'approve')}<input type="checkbox" checked={picked.includes(j.id)} onchange={() => toggle(j.id)} />{/if}</td>
 					<td class="py-1.5"><a class="text-orange-700 hover:underline" href="/journals/{j.id}">{j.date}</a></td>
 					<td class="font-mono text-xs">{j.number ?? '—'}</td>
 					<td>{j.memo}{#if j.kind !== 'general'} <span class="ml-1 rounded bg-blue-100 px-1.5 py-0.5 text-xs text-blue-700">{te('jr.kind.' + j.kind)}</span>{/if}</td>

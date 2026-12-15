@@ -64,7 +64,7 @@
 				<tr class="border-t {sel?.account_id === b.account_id ? 'bg-orange-50' : ''}">
 					<td class="py-1.5"><span class="font-mono text-xs">{b.code}</span> {b.name}</td>
 					<td>{b.bank_name}</td><td class="font-mono text-xs">{b.account_number}</td><td class="text-right">{fmtMoney(b.opening)}</td>
-					<td class="text-right">{#if can('banking', 'create')}<button class="text-orange-700 hover:underline" onclick={() => pick(b)}>{t('common.edit')}</button>{/if}</td>
+					<td class="text-right">{#if can('banking.accounts', 'create')}<button class="text-orange-700 hover:underline" onclick={() => pick(b)}>{t('common.edit')}</button>{/if}</td>
 				</tr>
 			{/each}
 		</tbody>

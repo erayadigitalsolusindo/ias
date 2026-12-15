@@ -70,7 +70,7 @@
 			{/each}
 		</tbody>
 	</table>
-	{#if can('purchase', 'create')}
+	{#if can('purchase.stock', 'create')}
 		<form class="mt-4 space-y-3 rounded border bg-white p-4" onsubmit={save}>
 			<div class="flex flex-wrap items-end gap-3">
 				<label class="text-sm">{t('inv.docKind')}<select bind:value={kind} class="mt-1 block rounded border px-2 py-1"><option value="adjustment">{t('inv.kind.adjustment')}</option><option value="opname">{t('inv.kind.opname')}</option><option value="transfer">{t('inv.kind.transfer')}</option><option value="assembly">{t('inv.kind.assembly')}</option><option value="consign_in">{t('inv.kind.consign_in')}</option><option value="consign_return">{t('inv.kind.consign_return')}</option><option value="owner_receipt">{t('inv.kind.owner_receipt')}</option></select></label>
