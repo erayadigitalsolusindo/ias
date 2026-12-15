@@ -165,16 +165,15 @@ func (s *Service) DeleteJournal(ctx context.Context, cl auth.Claims, id uuid.UUI
 		if _, _, err := lockDraft(ctx, tx, id); err != nil {
 			return err
 		}
+		// dicatat sebelum barisnya hilang: peristiwa webhook membaca source/ref dan jurnal asal dari baris ini
+		if err := activity.Log(ctx, tx, cl.Company, cl.Account, "journal.delete", "journal", id.String(), map[string]any{}); err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `DELETE FROM journal_lines WHERE journal_id = $1`, id); err != nil {
 			return err
 		}
 		// draf dari API: lepas (source, ref) supaya sumbernya bisa mengirim ulang versi yang benar
-		detail := map[string]any{}
-		var source, ref string
-		switch err := tx.QueryRow(ctx, `DELETE FROM external_journals WHERE journal_id = $1 RETURNING source, ref`, id).Scan(&source, &ref); {
-		case err == nil:
-			detail["source"], detail["ref"] = source, ref
-		case !errors.Is(err, pgx.ErrNoRows):
+		if _, err := tx.Exec(ctx, `DELETE FROM external_journals WHERE journal_id = $1`, id); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM journals WHERE id = $1`, id); isFK(err) {
@@ -182,7 +181,7 @@ func (s *Service) DeleteJournal(ctx context.Context, cl auth.Claims, id uuid.UUI
 		} else if err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "journal.delete", "journal", id.String(), detail)
+		return nil
 	})
 }
 

@@ -128,18 +128,29 @@ func TestPublicAPIFlow(t *testing.T) {
 	_ = json.Unmarshal(w.Body.Bytes(), &j1)
 	w = call("POST", "/api/v1/journals", "10.9.9.9:5", in, key.Secret, 0)
 	_ = json.Unmarshal(w.Body.Bytes(), &j2)
-	if w.Code != 200 || j1.ID != j2.ID || j1.Status != "draft" {
+	if w.Code != 200 || j1.ID != j2.ID || j1.Status != "draft" || j1.Date != in.Date || j1.Total != 100000 || j2.Total != 100000 || j1.ReversalStatus != nil {
 		t.Fatalf("idempoten: %d %+v %+v", w.Code, j1, j2)
 	}
 	bad := in
 	bad.Ref = "INV-2"
 	bad.Lines = []ledger.ExtLine{{AccountCode: "1101", Debit: 100000}, {AccountCode: "4101", Credit: 5}}
-	if c := code(call("POST", "/api/v1/journals", "10.9.9.9:5", bad, key.Secret, 0)); c != 201 {
-		t.Fatalf("draf tak seimbang tetap boleh masuk sebagai draf: %d", c) // keseimbangan diperiksa saat posting
+	reject := func(want string) {
+		t.Helper()
+		if w := call("POST", "/api/v1/journals", "10.9.9.9:5", bad, key.Secret, 0); w.Code != 422 || !strings.Contains(w.Body.String(), want) {
+			t.Fatalf("harus 422 %s: %d %s", want, w.Code, w.Body)
+		}
 	}
-	bad.Ref, bad.Lines[0].AccountCode = "INV-3", "9999"
-	if c := code(call("POST", "/api/v1/journals", "10.9.9.9:5", bad, key.Secret, 0)); c != 422 {
-		t.Fatalf("akun tak dikenal: %d", c)
+	reject("JOURNAL_UNBALANCED")
+	bad.Lines[1].Credit, bad.Lines[0].AccountCode = 100000, "9999"
+	reject("ACCOUNT_INVALID") // akun tak dikenal
+	accounts, err := led.Accounts(ctx, cl)
+	must(t, err)
+	bad.Lines[0].AccountCode = accounts[slices.IndexFunc(accounts, func(a ledger.Account) bool { return a.IsGroup })].Code
+	reject("ACCOUNT_INVALID") // akun induk
+	bad.Lines = bad.Lines[:0]
+	reject("JOURNAL_MIN_LINES")
+	if c := code(call("GET", "/api/v1/journals/erp/INV-2", "10.9.9.9:5", nil, key.Secret, 0)); c != 404 {
+		t.Fatalf("kiriman yang ditolak tidak boleh tersimpan: %d", c)
 	}
 	if w = call("GET", "/api/v1/journals/erp/INV-1", "10.9.9.9:5", nil, key.Secret, 0); w.Code != 200 {
 		t.Fatalf("status: %d %s", w.Code, w.Body)
@@ -168,7 +179,28 @@ func TestPublicAPIFlow(t *testing.T) {
 	}))
 	rid, err := led.ReverseJournal(ctx, cl, j2.ID, in.Date)
 	must(t, err)
+	reversal := func() string {
+		var j ledger.ExtJournal
+		_ = json.Unmarshal(call("GET", "/api/v1/journals/erp/INV-1", "10.9.9.9:5", nil, key.Secret, 0).Body.Bytes(), &j)
+		if j.ReversalStatus == nil {
+			return ""
+		}
+		return *j.ReversalStatus
+	}
+	if s := reversal(); s != "draft" {
+		t.Fatalf("status pembalik %q", s)
+	}
 	must(t, led.DeleteJournal(ctx, cl, rid))
+	if s := reversal(); s != "" {
+		t.Fatalf("pembalik dihapus, status %q", s)
+	}
+	rid2, err := led.ReverseJournal(ctx, cl, j2.ID, in.Date)
+	must(t, err)
+	_, err = led.PostJournal(ctx, cl, rid2)
+	must(t, err)
+	if s := reversal(); s != "posted" {
+		t.Fatalf("pembalik diposting, status %q", s)
+	}
 	in.Ref = "INV-5"
 	var j5 ledger.ExtJournal
 	_ = json.Unmarshal(call("POST", "/api/v1/journals", "10.9.9.9:5", in, key.Secret, 0).Body.Bytes(), &j5)
@@ -181,7 +213,7 @@ func TestPublicAPIFlow(t *testing.T) {
 	must(t, err)
 	var evs []string
 	must(t, db.WithCompany(ctx, pool, cl.Company, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT event || ' ' || (payload->'detail'->>'id') || ' ' || COALESCE(payload->'detail'->>'ref','-') FROM webhook_deliveries`)
+		rows, err := tx.Query(ctx, `SELECT event || ' ' || (payload->'detail'->>'id') || ' ' || COALESCE(payload->'detail'->>'ref','-') || COALESCE(' balik ' || (payload->'detail'->>'reverses') || ' ' || (payload->'detail'->>'reverses_source') || '/' || (payload->'detail'->>'reverses_ref'), '') FROM webhook_deliveries`)
 		if err != nil {
 			return err
 		}
@@ -191,13 +223,14 @@ func TestPublicAPIFlow(t *testing.T) {
 		_, err = tx.Exec(ctx, `DELETE FROM webhook_endpoints`) // sisa antrean ikut terhapus
 		return err
 	}))
-	for _, want := range []string{"journal.reversed " + j2.ID.String() + " INV-1", "journal.created " + rid.String() + " -", "journal.deleted " + rid.String() + " -",
+	back := " - balik " + j2.ID.String() + " erp/INV-1" // pembalik menunjuk jurnal asal tanpa memakai source/ref-nya sendiri
+	for _, want := range []string{"journal.reversed " + j2.ID.String() + " INV-1", "journal.created " + rid.String() + back, "journal.deleted " + rid.String() + back, "journal.posted " + rid2.String() + back,
 		"journal.created " + j5.ID.String() + " INV-5", "journal.updated " + j5.ID.String() + " INV-5", "journal.deleted " + j5.ID.String() + " INV-5"} {
 		if !slices.Contains(evs, want) {
 			t.Fatalf("peristiwa %q tidak ada di %q", want, evs)
 		}
 	}
-	if len(evs) != 7 || !slices.ContainsFunc(evs, func(s string) bool { return strings.HasPrefix(s, "partner.created ") }) {
+	if len(evs) != 10 || !slices.ContainsFunc(evs, func(s string) bool { return strings.HasPrefix(s, "partner.created ") }) {
 		t.Fatalf("peristiwa: %q", evs)
 	}
 

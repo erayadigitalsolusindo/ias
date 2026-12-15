@@ -549,4 +549,5 @@ P6 templat Coretax ────────────────────�
 *Keputusan webhook lengkap (2026-12-15):*
 - Peristiwa webhook mencakup jurnal (dibuat/diubah/dihapus/diposting/dibalik), periode, penjualan, pembelian, kas/bank, kurs, data master, persediaan, aset, modal/pinjaman, pajak, dan gaji (agregat). Peta: `webhookEvents` di `internal/activity/activity.go`; nama dan keterangan: `EVENT_GROUPS` di `apidocs.text.ts`; `bun test` gagal bila keduanya berbeda.
 - Payload: `detail.id` = uuid objek (kecuali proses massal); jurnal asal API membawa `detail.source`/`detail.ref` di semua peristiwa. Jurnal draf dari penggajian/penyusutan kini juga tercatat di log (`journal.create|update|delete`).
+- Penyempurnaan jurnal API (2026-12-16): `POST /api/v1/journals` menolak (422) jurnal baru yang tidak seimbang, kurang dari 2 baris, atau memakai akun nonaktif/grup; periode tetap diperiksa saat posting. Peristiwa jurnal pembalik membawa `detail.reverses`, `reverses_source`, `reverses_ref`. Respons jurnal API memuat `date`, `total`, `reversal_status`.
 - Sengaja tidak ada: anggota/izin/kunci API, pengaturan, laporan tersimpan, honorarium/PPh 26/1721-A1 per orang, kurs yang diambil otomatis.

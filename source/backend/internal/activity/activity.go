@@ -167,12 +167,23 @@ func emit(ctx context.Context, tx pgx.Tx, companyID uuid.UUID, action, entity, e
 		d["id"] = entityID
 	}
 	if _, ok := d["source"]; !ok && entity == "journal" { // jurnal kiriman API: sertakan rujukan milik pengirim
-		var source, ref string
-		switch err := tx.QueryRow(ctx, `SELECT source, ref FROM external_journals WHERE journal_id = $1`, d["id"]).Scan(&source, &ref); {
-		case err == nil:
-			d["source"], d["ref"] = source, ref
-		case !errors.Is(err, pgx.ErrNoRows):
+		// Jurnal pembalik memakai nama lain (reverses_*) supaya tidak dikira jurnal kirimannya sendiri.
+		var source, ref, revSource, revRef *string
+		var reverses *uuid.UUID
+		err := tx.QueryRow(ctx, `SELECT e.source, e.ref, j.reverses_id, o.source, o.ref FROM journals j
+			LEFT JOIN external_journals e ON e.journal_id = j.id LEFT JOIN external_journals o ON o.journal_id = j.reverses_id
+			WHERE j.id = $1`, d["id"]).Scan(&source, &ref, &reverses, &revSource, &revRef)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
+		}
+		if source != nil {
+			d["source"], d["ref"] = source, ref
+		}
+		if reverses != nil {
+			d["reverses"] = reverses
+		}
+		if revSource != nil {
+			d["reverses_source"], d["reverses_ref"] = revSource, revRef
 		}
 	}
 	payload, err := json.Marshal(map[string]any{"event": ev, "company_id": companyID, "entity": entity, "entity_id": entityID,

@@ -96,6 +96,23 @@ type periodInfo struct {
 // Σdebit = Σcredit, and an existing open period for the journal date. An opening journal additionally
 // must fall in the first period of a fiscal year and touch balance-sheet accounts only. Pure: no DB.
 func checkPostable(kind string, lines []Line, accts map[uuid.UUID]acctInfo, p *periodInfo) error {
+	if err := checkEntry(kind, lines, accts); err != nil {
+		return err
+	}
+	if p == nil {
+		return ErrNoPeriod
+	}
+	if p.Status != "open" {
+		return ErrPeriodClosed
+	}
+	if kind == "opening" && p.MonthNo != 1 {
+		return ErrOpeningPeriod
+	}
+	return nil
+}
+
+// checkEntry: bagian checkPostable yang tidak bergantung periode (dipakai juga saat menerima jurnal dari API).
+func checkEntry(kind string, lines []Line, accts map[uuid.UUID]acctInfo) error {
 	if len(lines) < 2 {
 		return ErrMinLines
 	}
@@ -109,15 +126,6 @@ func checkPostable(kind string, lines []Line, accts map[uuid.UUID]acctInfo, p *p
 	}
 	if d != c {
 		return ErrUnbalanced
-	}
-	if p == nil {
-		return ErrNoPeriod
-	}
-	if p.Status != "open" {
-		return ErrPeriodClosed
-	}
-	if kind == "opening" && p.MonthNo != 1 {
-		return ErrOpeningPeriod
 	}
 	return nil
 }

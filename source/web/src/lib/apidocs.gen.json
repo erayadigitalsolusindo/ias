@@ -14139,6 +14139,14 @@
     {
      "status": 422,
      "code": "ACCOUNT_INVALID"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_MIN_LINES"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_UNBALANCED"
     }
    ]
   },
@@ -17092,6 +17100,21 @@
    {
     "name": "status",
     "type": "string"
+   },
+   {
+    "name": "date",
+    "type": "date"
+   },
+   {
+    "name": "total",
+    "type": "money",
+    "note": "Σ debit saat ini (draf bisa diubah di aplikasi)"
+   },
+   {
+    "name": "reversal_status",
+    "type": "string",
+    "opt": true,
+    "note": "null = belum dibalik; draft/posted = status jurnal pembaliknya"
    }
   ],
   "ExtJournalInput": [
