@@ -190,7 +190,7 @@
 				{#each shownAccounts as a (a.id)}
 					<tr class="border-t {a.group_account_id ? '' : 'bg-amber-50'}"><td class="py-1">{a.company_name}</td><td class="font-mono text-xs">{a.code}</td><td>{a.name}</td><td>{a.class}</td>
 						<td><select class="rounded border px-1 py-0.5" value={a.group_account_id ?? ''} onchange={(e) => setMap(a, e.currentTarget.value)}>
-							<option value="">—</option>
+							<option value="">{t('bank.choose')}</option>
 							{#each groupList.filter((g) => g.class === a.class) as g (g.id)}<option value={g.id}>{g.code} {g.name}</option>{/each}
 						</select></td></tr>
 				{/each}

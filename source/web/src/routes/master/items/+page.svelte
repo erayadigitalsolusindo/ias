@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
 	import { ask } from '#lib/alerts.svelte.ts';
@@ -111,17 +112,17 @@
 				<label class="text-sm">{t('mst.code')}<input bind:value={iCode} maxlength="30" required class="mt-1 block w-28 rounded border px-2 py-1" /></label>
 				<label class="text-sm">{t('mst.name')}<input bind:value={iName} maxlength="150" required class="mt-1 block w-56 rounded border px-2 py-1" /></label>
 				<label class="text-sm">{t('mst.kind')}<select bind:value={iKind} class="mt-1 block rounded border px-2 py-1"><option value="goods">{t('mst.goods')}</option><option value="service">{t('mst.service')}</option></select></label>
-				<label class="text-sm">{t('mst.unit')}<select bind:value={iUnit} class="mt-1 block rounded border px-2 py-1"><option value="">—</option>{#each unitList as u (u.id)}<option value={u.id}>{u.code}</option>{/each}</select></label>
-				<label class="text-sm">{t('mst.category')}<select bind:value={iCat} class="mt-1 block rounded border px-2 py-1"><option value="">—</option>{#each catList as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
+				<label class="text-sm">{t('mst.unit')}<select bind:value={iUnit} class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each unitList as u (u.id)}<option value={u.id}>{u.code}</option>{/each}</select></label>
+				<label class="text-sm">{t('mst.category')}<select bind:value={iCat} class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each catList as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
 				<label class="text-sm">{t('mst.salePrice')}<input bind:value={iSale} inputmode="decimal" class="mt-1 block w-28 rounded border px-2 py-1" /></label>
 				<label class="text-sm">{t('mst.buyPrice')}<input bind:value={iBuy} inputmode="decimal" class="mt-1 block w-28 rounded border px-2 py-1" /></label>
 				<label class="flex items-center gap-1 text-sm"><input type="checkbox" bind:checked={iActive} />{t('coa.active')}</label>
-				<label class="text-sm">{t('inv.revAccount')}<select bind:value={iRev} class="mt-1 block w-48 rounded border px-2 py-1"><option value="">{t('inv.defaultAccount')}</option>{#each acctList.filter((a) => a.class === 'revenue' || a.class === 'other_revenue') as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
+				<label class="text-sm">{t('inv.revAccount')}<select bind:value={iRev} class="mt-1 block w-48 rounded border px-2 py-1"><option value="">{t('inv.defaultAccount')}</option><AcctOptions ok={acctList.filter((a) => a.class === 'revenue' || a.class === 'other_revenue')} /></select></label>
 				{#if iKind === 'goods'}
 					<label class="flex items-center gap-1 text-sm"><input type="checkbox" bind:checked={iTrack} />{t('inv.tracked')}</label>
 					{#if iTrack}
-						<label class="text-sm">{t('inv.invAccount')}<select bind:value={iInv} required class="mt-1 block w-48 rounded border px-2 py-1"><option value="">—</option>{#each acctList.filter((a) => a.class === 'asset' && !a.is_cash_bank) as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
-						<label class="text-sm">{t('inv.cogsAccount')}<select bind:value={iCogs} required class="mt-1 block w-48 rounded border px-2 py-1"><option value="">—</option>{#each acctList.filter((a) => a.class === 'cogs' || a.class === 'expense') as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
+						<label class="text-sm">{t('inv.invAccount')}<select bind:value={iInv} required class="mt-1 block w-48 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={acctList.filter((a) => a.class === 'asset' && !a.is_cash_bank)} /></select></label>
+						<label class="text-sm">{t('inv.cogsAccount')}<select bind:value={iCogs} required class="mt-1 block w-48 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={acctList.filter((a) => a.class === 'cogs' || a.class === 'expense')} /></select></label>
 						<label class="text-sm">{t('inv.tracking')}<select bind:value={iTracking} class="mt-1 block rounded border px-2 py-1"><option value="none">{t('inv.trackNone')}</option><option value="batch">{t('inv.trackBatch')}</option><option value="serial">{t('inv.trackSerial')}</option></select></label>
 						<label class="text-sm">{t('inv.minStock')}<input bind:value={iMin} inputmode="decimal" class="mt-1 block w-24 rounded border px-2 py-1" /></label>
 					{/if}
@@ -135,20 +136,20 @@
 						<h3 class="font-medium">{t('inv.unitConv')}</h3>
 						<p class="text-xs text-slate-500">{t('inv.unitConvHint')}</p>
 						{#each uRows as u, k (k)}
-							<div class="mt-1 flex items-center gap-2"><select bind:value={u.unit_id} class="rounded border px-1 py-1"><option value="">—</option>{#each unitList as x (x.id)}<option value={x.id}>{x.code}</option>{/each}</select>
+							<div class="mt-1 flex items-center gap-2"><select bind:value={u.unit_id} class="rounded border px-1 py-1"><option value="">{t('bank.choose')}</option>{#each unitList as x (x.id)}<option value={x.id}>{x.code}</option>{/each}</select>
 								×<input bind:value={u.factor} inputmode="decimal" class="w-20 rounded border px-1 py-1 text-right" /><button type="button" class="text-red-600" onclick={() => (uRows = uRows.filter((_, j) => j !== k))}>×</button></div>
 						{/each}
-						<button type="button" class="mt-1 text-orange-700 hover:underline" onclick={() => uRows.push({ unit_id: '', factor: '1' })}>+ {t('sl.addLine')}</button>
+						<button type="button" class="mt-1 text-orange-700 hover:underline" onclick={() => uRows.push({ unit_id: '', factor: '1' })}><i class="icon-plus mr-1"></i>{t('sl.addLine')}</button>
 						<button type="button" class="ml-3 rounded border px-2 py-1" onclick={saveUnits}>{t('common.save')}</button>
 					</div>
 					<div>
 						<h3 class="font-medium">{t('inv.bom')}</h3>
 						<p class="text-xs text-slate-500">{t('inv.bomHint')}</p>
 						{#each bRows as b, k (k)}
-							<div class="mt-1 flex items-center gap-2"><select bind:value={b.component_id} class="rounded border px-1 py-1"><option value="">—</option>{#each (items.data?.items ?? []).filter((x) => x.track_stock && x.id !== iEdit) as x (x.id)}<option value={x.id}>{x.code}</option>{/each}</select>
+							<div class="mt-1 flex items-center gap-2"><select bind:value={b.component_id} class="rounded border px-1 py-1"><option value="">{t('bank.choose')}</option>{#each (items.data?.items ?? []).filter((x) => x.track_stock && x.id !== iEdit) as x (x.id)}<option value={x.id}>{x.code}</option>{/each}</select>
 								×<input bind:value={b.qty} inputmode="decimal" class="w-20 rounded border px-1 py-1 text-right" /><button type="button" class="text-red-600" onclick={() => (bRows = bRows.filter((_, j) => j !== k))}>×</button></div>
 						{/each}
-						<button type="button" class="mt-1 text-orange-700 hover:underline" onclick={() => bRows.push({ component_id: '', qty: '1' })}>+ {t('sl.addLine')}</button>
+						<button type="button" class="mt-1 text-orange-700 hover:underline" onclick={() => bRows.push({ component_id: '', qty: '1' })}><i class="icon-plus mr-1"></i>{t('sl.addLine')}</button>
 						<button type="button" class="ml-3 rounded border px-2 py-1" onclick={saveBom}>{t('common.save')}</button>
 					</div>
 				</div>

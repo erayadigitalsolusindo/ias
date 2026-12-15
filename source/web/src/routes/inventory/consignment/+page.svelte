@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
@@ -46,9 +47,9 @@
 	{#if error}<p class="mt-3 text-sm text-red-600">{te(error)}</p>{/if}
 	{#if can('purchase.stock', 'create')}
 		<form class="mt-6 flex flex-wrap items-end gap-3 rounded border bg-white p-4" onsubmit={pay}>
-			<label class="text-sm">{t('inv.owner')}<select bind:value={partner} required class="mt-1 block rounded border px-2 py-1"><option value="">—</option>{#each rq.data?.rows ?? [] as r (r.partner_id)}<option value={r.partner_id}>{r.name}</option>{/each}</select></label>
+			<label class="text-sm">{t('inv.owner')}<select bind:value={partner} required class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each rq.data?.rows ?? [] as r (r.partner_id)}<option value={r.partner_id}>{r.name}</option>{/each}</select></label>
 			<label class="text-sm">{t('jr.date')}<input type="date" bind:value={date} required class="mt-1 block rounded border px-2 py-1" /></label>
-			<label class="text-sm">{t('inv.cashAccount')}<select bind:value={cash} required class="mt-1 block rounded border px-2 py-1"><option value="">—</option>{#each cq.data?.accounts ?? [] as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
+			<label class="text-sm">{t('inv.cashAccount')}<select bind:value={cash} required class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={cq.data?.accounts ?? []} /></select></label>
 			<label class="text-sm">{t('inv.amount')}<input bind:value={amount} inputmode="decimal" required class="mt-1 block w-32 rounded border px-2 py-1 text-right" /></label>
 			<label class="text-sm">{t('sl.memo')}<input bind:value={memo} maxlength="500" class="mt-1 block w-56 rounded border px-2 py-1" /></label>
 			<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('inv.paySettlement')}</button>

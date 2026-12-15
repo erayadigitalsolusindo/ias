@@ -43,6 +43,7 @@
 	let q = $state('');
 	let searchEl = $state<HTMLInputElement>();
 	$effect(() => { if (menuOpen) searchEl?.focus(); else q = ''; });
+	$effect(() => { if (menuOpen) loadCompanies().catch(() => {}); }); // nama/kode bisa baru diubah di jendela (iframe)
 	let cat = $state<Key | ''>('');
 	let langEl = $state<HTMLDialogElement>();
 	// Menu yang boleh dilihat; pencarian mencakup judul dan keterangan di semua kelompok.
@@ -303,12 +304,12 @@
 							<div class="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 md:px-6">
 								<div class="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-2 pr-1.5">
 									<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-800 text-lg text-white"><i class="icon-building-2"></i></span>
-									<label class="min-w-0"><span class="block text-[11px] font-medium text-slate-500">{t('win.company')}</span>
-										<select class="w-full max-w-56 cursor-pointer truncate bg-transparent text-sm font-semibold text-slate-800" value={co.active} onchange={change}>
-											{#each co.list as c}<option class="bg-white" value={c.id}>{c.name}</option>{/each}
+									<label class="min-w-0"><span>{t('win.company')}</span>
+										<select class="h-9 w-72 max-w-full truncate border border-slate-200 pl-3 text-sm font-semibold text-slate-800" value={co.active} onchange={change}>
+											{#each co.list as c}<option class="bg-white" value={c.id}>{c.code ? `[${c.code}] ` : ''}{c.name}</option>{/each}
 										</select>
 									</label>
-									<a href="/company/new" class="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-primary-900 hover:bg-primary-50"><i class="icon-plus"></i>{t('win.addCompany')}</a>
+									<a href="/company/new" class="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-primary-900 hover:bg-primary-50"><i class="icon-plus"></i>{t('win.addCompany')}</a>
 								</div>
 								<div class="relative min-w-56 flex-1">
 									<i class="icon-search pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>

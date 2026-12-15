@@ -24,7 +24,7 @@
 	<h1 class="text-2xl font-semibold">{t('inv.valueReport')}</h1>
 	<div class="mt-4 flex flex-wrap items-end gap-3 print:hidden">
 		<label class="text-sm">{t('sl.asOf')}<input type="date" bind:value={asOf} class="ml-1 rounded border px-2 py-1" /></label>
-		<label class="text-sm">{t('inv.groupBy')}<select bind:value={by} class="ml-1 rounded border px-2 py-1"><option value="">—</option><option value="warehouse">{t('inv.warehouse')}</option><option value="owner">{t('inv.legalOwner')}</option><option value="financial">{t('inv.financialParty')}</option><option value="beneficiary">{t('inv.beneficiary')}</option></select></label>
+		<label class="text-sm">{t('inv.groupBy')}<select bind:value={by} class="ml-1 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><option value="warehouse">{t('inv.warehouse')}</option><option value="owner">{t('inv.legalOwner')}</option><option value="financial">{t('inv.financialParty')}</option><option value="beneficiary">{t('inv.beneficiary')}</option></select></label>
 		<button class="rounded border px-3 py-1 text-sm" onclick={csv}>CSV</button><button class="rounded border px-3 py-1 text-sm" onclick={printPage}>{t('sl.print')}</button>
 	</div>
 	{#if q.error}<p class="mt-3 text-sm text-red-600">{te(errKey(q.error))}</p>{/if}

@@ -106,6 +106,15 @@ func TestCompanyIsolationAndAccess(t *testing.T) {
 	if _, _, err = e.svc.Get(ctx, a1); err != nil {
 		t.Fatal(err)
 	}
+	// kode: bawaan inisial, bisa diubah, tidak hilang bila tidak dikirim, format diperiksa
+	for _, x := range []struct{ in, want string }{{"", "PA"}, {"ab-1", "AB-1"}, {"", "AB-1"}} {
+		c, err := e.svc.Update(ctx, a1, CompanyInput{Name: "Perusahaan A", Code: x.in})
+		if err != nil || c.Code != x.want {
+			t.Fatalf("code %q -> %q (%v), want %q", x.in, c.Code, err, x.want)
+		}
+	}
+	_, err = e.svc.Update(ctx, a1, CompanyInput{Name: "Perusahaan A", Code: "a b"})
+	is(t, err, ErrInvalid, "bad code")
 	forged := auth.Claims{Account: b.Account, Session: b.Session, Company: a1.Company} // B memalsukan company A
 	_, _, err = e.svc.Get(ctx, forged)
 	is(t, err, ErrForbidden, "non-member reads other company")
@@ -253,4 +262,12 @@ func TestCompanyIsolationAndAccess(t *testing.T) {
 		t.Fatal("members.roles harus ditolak bila hanya members.users")
 	}
 	_ = aEmail
+}
+
+func TestInitials(t *testing.T) {
+	for in, want := range map[string]string{"PT Nusantara Niaga Sejahtera": "NNS", "CV. Maju-Jaya": "MJ", "PT": "P", "toko 99": "T9", "PTerang Abadi": "PA"} {
+		if got := initials(in); got != want {
+			t.Errorf("initials(%q) = %q, want %q", in, got, want)
+		}
+	}
 }

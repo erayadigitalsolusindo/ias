@@ -158,7 +158,7 @@
 		<form class="mt-3 flex flex-wrap items-end gap-3 rounded border bg-white p-4" onsubmit={saveIn}>
 			<label class="text-sm">{t('wh.partner')}
 				<select bind:value={iPartner} class="mt-1 block rounded border px-2 py-1">
-					<option value="">—</option>
+					<option value="">{t('bank.choose')}</option>
 					{#each partners.data?.partners ?? [] as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
 				</select>
 			</label>

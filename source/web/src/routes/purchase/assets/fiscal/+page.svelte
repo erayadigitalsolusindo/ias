@@ -76,7 +76,7 @@
 				{#each assets.data ?? [] as a (a.id)}
 					<tr class="border-t">
 						<td class="py-1 font-mono">{a.number}</td><td>{a.name}</td>
-						<td><select class="rounded border px-1 py-0.5" disabled={!can('purchase.assets', 'edit')} value={a.fiscal_group} onchange={(e) => assign(a, e.currentTarget.value, a.fiscal_method)}><option value="">-</option>{#each groups.data?.groups ?? [] as g (g.code)}<option value={g.code}>{g.code}</option>{/each}</select></td>
+						<td><select class="rounded border px-1 py-0.5" disabled={!can('purchase.assets', 'edit')} value={a.fiscal_group} onchange={(e) => assign(a, e.currentTarget.value, a.fiscal_method)}><option value="">{t('bank.choose')}</option>{#each groups.data?.groups ?? [] as g (g.code)}<option value={g.code}>{g.code}</option>{/each}</select></td>
 						<td>{#if a.fiscal_group}<select class="rounded border px-1 py-0.5" disabled={!can('purchase.assets', 'edit')} value={a.fiscal_method} onchange={(e) => assign(a, a.fiscal_group, e.currentTarget.value)}><option value="straight_line">{t('as.straight')}</option><option value="declining_balance">{t('as.declining')}</option></select>{/if}</td>
 					</tr>
 				{/each}

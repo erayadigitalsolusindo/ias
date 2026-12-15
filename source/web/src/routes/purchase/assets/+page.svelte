@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
@@ -131,10 +132,10 @@
 	<section class="mt-6">
 		<h2 class="font-medium">{t('as.settings')}</h2>
 		<form class="mt-2 flex flex-wrap items-end gap-3" onsubmit={saveSettings}>
-			<label class="text-sm">{t('as.assetAccount')}<select bind:value={sAsset} required class={sel}><option value=""></option>{#each byClass(['asset']) as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
-			<label class="text-sm">{t('as.accumAccount')}<select bind:value={sAccum} required class={sel}><option value=""></option>{#each byClass(['asset']) as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
-			<label class="text-sm">{t('as.expenseAccount')}<select bind:value={sExp} required class={sel}><option value=""></option>{#each byClass(['expense', 'cogs', 'other_expense']) as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
-			<label class="text-sm">{t('as.gainLossAccount')}<select bind:value={sGL} required class={sel}><option value=""></option>{#each byClass(['revenue', 'other_revenue', 'expense', 'other_expense']) as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
+			<label class="text-sm">{t('as.assetAccount')}<select bind:value={sAsset} required class={sel}><option value="">{t('bank.choose')}</option><AcctOptions ok={byClass(['asset'])} /></select></label>
+			<label class="text-sm">{t('as.accumAccount')}<select bind:value={sAccum} required class={sel}><option value="">{t('bank.choose')}</option><AcctOptions ok={byClass(['asset'])} /></select></label>
+			<label class="text-sm">{t('as.expenseAccount')}<select bind:value={sExp} required class={sel}><option value="">{t('bank.choose')}</option><AcctOptions ok={byClass(['expense', 'cogs', 'other_expense'])} /></select></label>
+			<label class="text-sm">{t('as.gainLossAccount')}<select bind:value={sGL} required class={sel}><option value="">{t('bank.choose')}</option><AcctOptions ok={byClass(['revenue', 'other_revenue', 'expense', 'other_expense'])} /></select></label>
 			{#if can('settings', 'edit')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('as.save')}</button>{/if}
 		</form>
 	</section>
@@ -187,7 +188,7 @@
 							<form class="flex flex-wrap items-end gap-3" onsubmit={dispose}>
 								<label class="text-sm">{t('as.dispDate')}<input type="date" bind:value={dDate} required class="mt-1 block rounded border px-2 py-1" /></label>
 								<label class="text-sm">{t('as.proceeds')}<input bind:value={dProceeds} inputmode="decimal" class="mt-1 block w-36 rounded border px-2 py-1 text-right font-mono" /></label>
-								{#if Number(dProceeds) > 0}<label class="text-sm">{t('as.proceedsAccount')}<select bind:value={dAcct} required class={sel}><option value=""></option>{#each byClass(['asset']) as x (x.id)}<option value={x.id}>{x.code} {x.name}</option>{/each}</select></label>{/if}
+								{#if Number(dProceeds) > 0}<label class="text-sm">{t('as.proceedsAccount')}<select bind:value={dAcct} required class={sel}><option value="">{t('bank.choose')}</option><AcctOptions ok={byClass(['asset'])} /></select></label>{/if}
 								<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('as.dispose')}</button>
 							</form>
 							<p class="mt-1 text-xs text-slate-500">{t('as.disposeHint')}</p>

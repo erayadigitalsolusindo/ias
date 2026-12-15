@@ -71,7 +71,7 @@
 			<label class="text-sm">{t('mst.email')}<input type="email" bind:value={email} maxlength="254" class="mt-1 block w-48 rounded border px-2 py-1" /></label>
 			<label class="text-sm">{t('mst.phone')}<input bind:value={phone} maxlength="30" class="mt-1 block w-32 rounded border px-2 py-1" /></label>
 			<label class="text-sm">{t('mst.address')}<input bind:value={address} maxlength="500" class="mt-1 block w-64 rounded border px-2 py-1" /></label>
-			<label class="text-sm">{t('mst.affiliateOf')}<select bind:value={affiliate} class="mt-1 block w-48 rounded border px-2 py-1"><option value="">—</option>{#each co.list.filter((c) => c.id !== co.active && c.organization_id === co.list.find((x) => x.id === co.active)?.organization_id) as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
+			<label class="text-sm">{t('mst.affiliateOf')}<select bind:value={affiliate} class="mt-1 block w-48 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each co.list.filter((c) => c.id !== co.active && c.organization_id === co.list.find((x) => x.id === co.active)?.organization_id) as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
 			<label class="flex items-center gap-1 text-sm"><input type="checkbox" bind:checked={active} />{t('coa.active')}</label>
 			<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{edit ? t('common.save') : t('common.add')}</button>
 			{#if edit}<button type="button" class="rounded border px-3 py-2 text-sm" onclick={reset}>{t('common.cancel')}</button>{/if}

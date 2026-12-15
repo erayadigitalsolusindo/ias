@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
@@ -73,7 +74,7 @@
 		</div>
 		{#if can('settings', 'edit')}
 			<div class="mt-3 flex items-end gap-3 text-sm">
-				<select bind:value={add} class="rounded border px-2 py-1"><option value="">{t('bd.addAccount')}</option>{#each candidates as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select>
+				<select bind:value={add} class="rounded border px-2 py-1"><option value="">{t('bd.addAccount')}</option><AcctOptions ok={candidates} /></select>
 				<button class="rounded border px-3 py-1" disabled={!add} onclick={addRow}>+</button>
 				<button class="rounded bg-orange-600 px-3 py-2 text-white hover:bg-orange-700" onclick={save}>{t('common.save')}</button>
 			</div>

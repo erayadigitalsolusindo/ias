@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import type { Key } from '#lib/i18n/index.svelte.ts';
@@ -75,13 +76,13 @@
 			<div class="flex flex-wrap items-end gap-3">
 				<label class="text-sm">{t('inv.docKind')}<select bind:value={kind} class="mt-1 block rounded border px-2 py-1"><option value="adjustment">{t('inv.kind.adjustment')}</option><option value="opname">{t('inv.kind.opname')}</option><option value="transfer">{t('inv.kind.transfer')}</option><option value="assembly">{t('inv.kind.assembly')}</option><option value="consign_in">{t('inv.kind.consign_in')}</option><option value="consign_return">{t('inv.kind.consign_return')}</option><option value="owner_receipt">{t('inv.kind.owner_receipt')}</option></select></label>
 				<label class="text-sm">{t('jr.date')}<input type="date" bind:value={date} required class="mt-1 block rounded border px-2 py-1" /></label>
-				<label class="text-sm">{kind === 'transfer' ? t('inv.from') : t('inv.warehouse')}<select bind:value={wh} required class="mt-1 block rounded border px-2 py-1"><option value="">—</option>{#each whs as x (x.id)}<option value={x.id}>{x.code} — {x.name}</option>{/each}</select></label>
+				<label class="text-sm">{kind === 'transfer' ? t('inv.from') : t('inv.warehouse')}<select bind:value={wh} required class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each whs as x (x.id)}<option value={x.id}>{x.code} — {x.name}</option>{/each}</select></label>
 				{#if kind === 'transfer'}
-					<label class="text-sm">{t('inv.to')}<select bind:value={to} required class="mt-1 block rounded border px-2 py-1"><option value="">—</option>{#each whs.filter((x) => x.id !== wh) as x (x.id)}<option value={x.id}>{x.code} — {x.name}</option>{/each}</select></label>
+					<label class="text-sm">{t('inv.to')}<select bind:value={to} required class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each whs.filter((x) => x.id !== wh) as x (x.id)}<option value={x.id}>{x.code} — {x.name}</option>{/each}</select></label>
 				{/if}
-				{#if needPartner}<label class="text-sm">{t('inv.owner')}<select bind:value={partner} required class="mt-1 block rounded border px-2 py-1"><option value="">—</option>{#each partners as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>{/if}
+				{#if needPartner}<label class="text-sm">{t('inv.owner')}<select bind:value={partner} required class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each partners as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>{/if}
 				{#if kind === 'owner_receipt'}<label class="text-sm">{t('inv.treatment')}<select bind:value={treatment} class="mt-1 block rounded border px-2 py-1"><option value="debt">{t('inv.treatDebt')}</option><option value="equity">{t('inv.treatEquity')}</option></select></label>{/if}
-				{#if needOffset}<label class="text-sm">{kind === 'owner_receipt' ? t('inv.creditAccount') : t('inv.offsetAccount')}<select bind:value={offset} required class="mt-1 block w-56 rounded border px-2 py-1"><option value="">—</option>{#each offsetAccts as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>{/if}
+				{#if needOffset}<label class="text-sm">{kind === 'owner_receipt' ? t('inv.creditAccount') : t('inv.offsetAccount')}<select bind:value={offset} required class="mt-1 block w-56 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={offsetAccts} /></select></label>{/if}
 				<label class="text-sm">{t('sl.memo')}<input bind:value={memo} maxlength="500" class="mt-1 block w-56 rounded border px-2 py-1" /></label>
 			</div>
 			<details class="text-sm"><summary class="cursor-pointer text-slate-600">{t('inv.dims')}</summary>
@@ -101,7 +102,7 @@
 				<tbody>
 					{#each lines as l, i (i)}
 						<tr>
-							<td><select bind:value={l.item_id} required class="w-64 rounded border px-1 py-1"><option value="">—</option>{#each items as it (it.id)}<option value={it.id}>{it.code} — {it.name}</option>{/each}</select></td>
+							<td><select bind:value={l.item_id} required class="w-64 rounded border px-1 py-1"><option value="">{t('bank.choose')}</option>{#each items as it (it.id)}<option value={it.id}>{it.code} — {it.name}</option>{/each}</select></td>
 							<td><input bind:value={l.qty} inputmode="decimal" required class="w-full rounded border px-2 py-1 text-right" /></td>
 							{#if needCost}<td><input bind:value={l.unit_cost} inputmode="decimal" placeholder={kind === 'adjustment' ? t('inv.avgCost') : ''} class="w-full rounded border px-2 py-1 text-right" /></td>{/if}
 							<td><input bind:value={l.batch_no} maxlength="60" class="w-full rounded border px-2 py-1" /></td><td><input type="date" bind:value={l.expiry} class="w-full rounded border px-2 py-1" /></td>
@@ -110,7 +111,7 @@
 					{/each}
 				</tbody>
 			</table>
-			<button type="button" class="text-sm text-orange-700 hover:underline" onclick={() => kind !== 'assembly' && lines.push(blank())}>+ {t('sl.addLine')}</button>
+			<button type="button" class="text-sm text-orange-700 hover:underline" onclick={() => kind !== 'assembly' && lines.push(blank())}><i class="icon-plus mr-1"></i>{t('sl.addLine')}</button>
 			<p class="text-xs text-slate-500">{kind === 'transfer' ? t('inv.transferHint') : kind === 'consign_in' || kind === 'consign_return' ? t('inv.consignHint') : t('inv.postsNow')}</p>
 			<div><button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('common.save')}</button></div>
 		</form>

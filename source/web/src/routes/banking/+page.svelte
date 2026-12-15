@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
@@ -111,26 +112,26 @@
 				<label class="text-sm">{t('bank.from')}
 					<select bind:value={fromId} class="mt-1 block w-full rounded border px-2 py-1">
 						<option value="">{t('bank.choose')}</option>
-						{#each ledger.filter((a) => a.is_cash_bank) as a (a.id)}<option value={a.id}>{a.code} — {a.name}</option>{/each}
+						<AcctOptions ok={ledger.filter((a) => a.is_cash_bank)} />
 					</select>
 				</label>
 				<label class="text-sm">{t('bank.to')}
 					<select bind:value={toId} class="mt-1 block w-full rounded border px-2 py-1">
 						<option value="">{t('bank.choose')}</option>
-						{#each ledger.filter((a) => a.is_cash_bank) as a (a.id)}<option value={a.id}>{a.code} — {a.name}</option>{/each}
+						<AcctOptions ok={ledger.filter((a) => a.is_cash_bank)} />
 					</select>
 				</label>
 			{:else}
 				<label class="text-sm">{t('bank.cash')}
 					<select bind:value={cashId} class="mt-1 block w-full rounded border px-2 py-1">
 						<option value="">{t('bank.choose')}</option>
-						{#each cash.data?.accounts ?? [] as a (a.id)}<option value={a.id}>{a.code} — {a.name}</option>{/each}
+						<AcctOptions ok={cash.data?.accounts ?? []} />
 					</select>
 				</label>
 				<label class="text-sm">{mode === 'receipt' ? t('bank.fromAccount') : t('bank.toAccount')}
 					<select bind:value={counterId} class="mt-1 block w-full rounded border px-2 py-1">
 						<option value="">{t('bank.choose')}</option>
-						{#each counters as a (a.id)}<option value={a.id}>{a.code} — {a.name}</option>{/each}
+						<AcctOptions ok={counters} />
 					</select>
 				</label>
 			{/if}

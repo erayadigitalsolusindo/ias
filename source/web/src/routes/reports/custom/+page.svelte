@@ -70,7 +70,7 @@
 			<label>{t('cr.from')}<input type="date" bind:value={from} required class="mt-1 block rounded border px-2 py-1" /></label>
 			<label>{t('cr.to')}<input type="date" bind:value={to} required class="mt-1 block rounded border px-2 py-1" /></label>
 			<label>{t('cr.groupBy')}<select bind:value={groupBy} class="mt-1 block rounded border px-2 py-1">{#each ['account', 'class', 'month', 'cost_center'] as g}<option value={g}>{t(`cr.g.${g}` as Key)}</option>{/each}</select></label>
-			<label>{t('cc.title')}<select bind:value={cc} class="mt-1 block rounded border px-2 py-1"><option value="">-</option>{#each ccs.data ?? [] as c (c.id)}<option value={c.id}>{c.code} {c.name}</option>{/each}</select></label>
+			<label>{t('cc.title')}<select bind:value={cc} class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each ccs.data ?? [] as c (c.id)}<option value={c.id}>{c.code} {c.name}</option>{/each}</select></label>
 		</div>
 		<div class="flex flex-wrap gap-x-4 gap-y-1"><span class="text-slate-500">{t('cr.classes')}:</span>{#each classes as k}<label><input type="checkbox" checked={picked.includes(k)} onchange={() => (picked = toggle(picked, k))} /> {t(`cls.${k}` as Key)}</label>{/each}</div>
 		<div class="flex flex-wrap gap-x-4 gap-y-1"><span class="text-slate-500">{t('cr.columns')}:</span>{#each cols as k}<label><input type="checkbox" checked={shown.includes(k)} onchange={() => (shown = toggle(shown, k))} /> {t(`cr.c.${k}` as Key)}</label>{/each}</div>

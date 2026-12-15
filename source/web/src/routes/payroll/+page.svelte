@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
@@ -265,11 +266,11 @@
 		<p class="mt-1 text-xs text-slate-500">{t('pr.settingsHint')}</p>
 		<form class="mt-2 flex flex-wrap items-end gap-3 rounded border bg-white p-4" onsubmit={saveSettings}>
 			<label class="text-sm">{t('pr.salaryAccount')}<select bind:value={sSalary} class="mt-1 block w-64 rounded border px-2 py-1">
-				<option value="">—</option>{#each expenseAccts(acctList) as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
+				<option value="">{t('bank.choose')}</option><AcctOptions ok={expenseAccts(acctList)} /></select></label>
 			<label class="text-sm">{t('pr.pphAccount')}<select bind:value={sPPH} class="mt-1 block w-64 rounded border px-2 py-1">
-				<option value="">—</option>{#each liabAccts(acctList) as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
+				<option value="">{t('bank.choose')}</option><AcctOptions ok={liabAccts(acctList)} /></select></label>
 			<label class="text-sm">{t('pr.cashAccount')}<select bind:value={sCash} class="mt-1 block w-64 rounded border px-2 py-1">
-				<option value="">—</option>{#each cashAccts(acctList) as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
+				<option value="">{t('bank.choose')}</option><AcctOptions ok={cashAccts(acctList)} /></select></label>
 			{#if can('settings', 'edit')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('common.save')}</button>{/if}
 		</form>
 	</section>

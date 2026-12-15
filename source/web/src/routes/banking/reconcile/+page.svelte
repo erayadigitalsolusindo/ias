@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
@@ -108,7 +109,7 @@
 		<label>{t('recon.account')}
 			<select bind:value={accountId} class="mt-1 block rounded border bg-white px-2 py-1">
 				<option value="">{t('bank.choose')}</option>
-				{#each cash.data?.accounts ?? [] as a (a.id)}<option value={a.id}>{a.code} — {a.name}</option>{/each}
+				<AcctOptions ok={cash.data?.accounts ?? []} />
 			</select>
 		</label>
 		<label>{t('recon.asOf')}<input type="date" bind:value={asOf} class="mt-1 block rounded border bg-white px-2 py-1" /></label>

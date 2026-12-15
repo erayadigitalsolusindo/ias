@@ -56,7 +56,7 @@
 	{#if can('purchase.bills', 'create')}
 		<form class="mt-4 space-y-3 rounded border bg-white p-4" onsubmit={save}>
 			<div class="flex flex-wrap items-end gap-3">
-				<label class="text-sm">{t('pu.supplier')}<select bind:value={supplier} required class="mt-1 block w-56 rounded border px-2 py-1"><option value="">—</option>{#each suppliers as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
+				<label class="text-sm">{t('pu.supplier')}<select bind:value={supplier} required class="mt-1 block w-56 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each suppliers as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
 				<label class="text-sm">{t('jr.date')}<input type="date" bind:value={date} required class="mt-1 block rounded border px-2 py-1" /></label>
 				<label class="text-sm">{t('sl.dueDate')}<input type="date" bind:value={due} class="mt-1 block rounded border px-2 py-1" /></label>
 				{#if taxOn}<label class="flex items-center gap-1 text-sm"><input type="checkbox" bind:checked={withTax} />{t('sl.withTax')}</label>{#if withTax}<label class="flex items-center gap-1 text-sm"><input type="checkbox" bind:checked={nonCred} />{t('pu.nonCreditable')}</label>{/if}{/if}

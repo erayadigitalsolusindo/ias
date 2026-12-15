@@ -5,7 +5,7 @@
 	import { t } from '#lib/i18n/index.svelte.ts';
 
 	let sel = $state<HTMLSelectElement | null>(null);
-	let opts = $state<{ i: number; text: string; off: boolean; hdr: boolean; depth: number }[]>([]);
+	let opts = $state<{ i: number; text: string; off: boolean; hdr: boolean; no: boolean; blank: boolean; depth: number }[]>([]);
 	let q = $state(''), hi = $state(0), style = $state('');
 	let pop: HTMLDivElement, input: HTMLInputElement, list: HTMLUListElement;
 	let armed: HTMLSelectElement | null = null;
@@ -14,12 +14,14 @@
 		return opts.filter((o) => words.every((w) => o.text.toLowerCase().includes(w)));
 	});
 
+	const firstOn = (l: typeof opts) => Math.max(0, l.findIndex((o) => !o.off && !o.blank));
 	const asSelect = (e: Event) => (e.target instanceof HTMLSelectElement && !e.target.multiple && !e.target.disabled ? e.target : null);
 
 	async function open(s: HTMLSelectElement, seed = '') {
-		opts = [...s.options].filter((o) => !o.hidden).map((o) => ({ i: o.index, text: o.text.trim() || '—', off: o.disabled, hdr: o.classList.contains('hdr'), depth: Number(o.dataset.depth) || 0 }));
+		opts = [...s.options].filter((o) => !o.hidden).map((o) => ({ i: o.index, text: o.text.trim() || t('bank.choose'), off: o.disabled, hdr: o.classList.contains('hdr'), no: o.classList.contains('no'), blank: !o.value, depth: Number(o.dataset.depth) || 0 }));
 		q = seed;
-		hi = seed ? 0 : Math.max(0, opts.findIndex((o) => o.i === s.selectedIndex));
+		// Belum ada pilihan: langsung sorot yang pertama bisa dipilih, bukan deretan akun merah.
+		hi = seed || (!s.value && opts.some((o) => o.no)) ? firstOn(found) : Math.max(0, opts.findIndex((o) => o.i === s.selectedIndex));
 		sel = s;
 		const r = s.getBoundingClientRect(), below = innerHeight - r.bottom, up = below < 260 && r.top > below;
 		const w = Math.min(Math.max(r.width, 240), innerWidth - 16);
@@ -27,10 +29,10 @@
 		await tick();
 		s.focus({ preventScroll: true }); // fokus kembali ke sini saat popup ditutup
 		pop.showPopover();
-		input.focus();
-		show();
+		input.focus({ preventScroll: true });
+		show('center');
 	}
-	const show = () => tick().then(() => list.querySelector('[data-hi]')?.scrollIntoView({ block: 'nearest' }));
+	const show = (block: ScrollLogicalPosition = 'nearest') => tick().then(() => list.querySelector('[data-hi]')?.scrollIntoView({ block }));
 
 	function choose(o?: { i: number; off: boolean }) {
 		const s = sel;
@@ -45,7 +47,10 @@
 	function keys(e: KeyboardEvent) {
 		if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
 			e.preventDefault();
-			if (found.length) hi = (hi + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % found.length;
+			for (let n = found.length; n--; ) { // lewati yang tidak bisa dipilih
+				hi = (hi + (e.key === 'ArrowDown' ? 1 : -1) + found.length) % found.length;
+				if (!found[hi].off) break;
+			}
 			show();
 		} else if (e.key === 'Enter') {
 			e.preventDefault();
@@ -66,7 +71,7 @@
 		};
 		const key = (e: KeyboardEvent) => {
 			const s = asSelect(e);
-			if (!s || e.ctrlKey || e.metaKey) return;
+			if (!s || e.ctrlKey || e.metaKey || (s.hasAttribute('data-cell') && ['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key))) return; // data-cell: tombol ini untuk pindah sel
 			const typed = e.key.length === 1 && e.key !== ' ';
 			if (typed || [' ', 'Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) {
 				e.preventDefault();
@@ -92,14 +97,14 @@
 </script>
 
 <div bind:this={pop} popover="auto" {style} class="pop rounded-xl border border-slate-200 bg-white text-sm text-slate-800 shadow-2xl" ontoggle={(e) => { if (e.newState === 'closed') sel = null; }}>
-	<div class="relative border-b border-slate-200 p-1.5">
-		<i class="icon-search pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-slate-400"></i>
-		<input bind:this={input} bind:value={q} oninput={() => (hi = 0)} onkeydown={keys} placeholder={t('sel.search')} aria-label={t('sel.search')} role="combobox" aria-expanded={!!sel} aria-controls="sel-list" aria-activedescendant={found[hi] ? `sel-${found[hi].i}` : undefined} autocomplete="off" class="w-full rounded-lg border border-slate-200 py-1.5 pl-9 pr-3 text-[13px] outline-none focus:border-primary-400" />
+	<div class="relative border-b border-slate-200 p-1">
+		<i class="icon-search pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+		<input bind:this={input} data-nofl bind:value={q} oninput={() => tick().then(() => { hi = firstOn(found); show(); })} onkeydown={keys} placeholder={t('sel.search')} aria-label={t('sel.search')} role="combobox" aria-expanded={!!sel} aria-controls="sel-list" aria-activedescendant={found[hi] ? `sel-${found[hi].i}` : undefined} autocomplete="off" class="w-full rounded-lg border border-slate-200 py-1 pl-8 pr-2 text-[13px] outline-none focus:border-primary-400" />
 	</div>
 	<ul bind:this={list} id="sel-list" role="listbox" aria-label={t('sel.search')} class="min-h-0 flex-1 overflow-y-auto p-0.5">
 		{#each found as o, n (o.i)}
 			<!-- svelte-ignore a11y_click_events_have_key_events -->
-			<li id="sel-{o.i}" role="option" aria-selected={sel?.selectedIndex === o.i} aria-disabled={o.off} data-hi={n === hi && !o.off ? '' : undefined} style={o.depth && !q ? `padding-left:${0.5 + o.depth * 0.9}rem` : undefined} class="flex items-center gap-1.5 rounded-md px-2 py-[3px] text-[13px] leading-snug {o.hdr ? 'cursor-not-allowed font-semibold text-red-600' : o.off ? 'opacity-40' : 'cursor-pointer'} {n === hi && !o.off ? 'bg-primary-100 text-primary-900' : ''}" onmousemove={() => (hi = n)} onmousedown={(e) => e.preventDefault()} onclick={() => choose(o)}>
+			<li id="sel-{o.i}" role="option" aria-selected={sel?.selectedIndex === o.i} aria-disabled={o.off} data-hi={n === hi && !o.off ? '' : undefined} style={o.depth && !q ? `padding-left:${0.5 + o.depth * 0.9}rem` : undefined} class="!mb-0 flex items-center gap-1.5 rounded px-2 py-px text-[13px] leading-5 {o.hdr || o.no ? `cursor-not-allowed text-red-600 ${o.hdr ? 'font-semibold' : ''}` : o.off ? 'opacity-40' : 'cursor-pointer'} {n === hi && !o.off ? 'bg-primary-100 text-primary-900' : ''}" onmousemove={() => (hi = n)} onmousedown={(e) => e.preventDefault()} onclick={() => choose(o)}>
 				<span class="min-w-0 flex-1 break-words">{o.text}</span>{#if sel?.selectedIndex === o.i}<i class="icon-check shrink-0"></i>{/if}
 			</li>
 		{:else}<li class="px-3 py-4 text-center text-slate-500">{t('sel.none')}</li>{/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
@@ -48,9 +49,9 @@
 		<form class="mt-4 space-y-3 rounded border bg-white p-4" onsubmit={save}>
 			<div class="flex flex-wrap items-end gap-3">
 				<label class="text-sm">{t('jr.date')}<input type="date" bind:value={date} required class="mt-1 block rounded border px-2 py-1" /></label>
-				<label class="text-sm">{t('pu.supplier')}<select bind:value={supplier} class="mt-1 block w-48 rounded border px-2 py-1"><option value="">—</option>{#each suppliers as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>
-				<label class="text-sm">{t('pu.expAccount')}<select bind:value={exp} required class="mt-1 block w-52 rounded border px-2 py-1"><option value="">—</option>{#each expense as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
-				<label class="text-sm">{t('sl.cashAccount')}<select bind:value={cashAcc} required class="mt-1 block w-48 rounded border px-2 py-1"><option value="">—</option>{#each cash as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
+				<label class="text-sm">{t('pu.supplier')}<select bind:value={supplier} class="mt-1 block w-48 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each suppliers as s (s.id)}<option value={s.id}>{s.name}</option>{/each}</select></label>
+				<label class="text-sm">{t('pu.expAccount')}<select bind:value={exp} required class="mt-1 block w-52 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={expense} /></select></label>
+				<label class="text-sm">{t('sl.cashAccount')}<select bind:value={cashAcc} required class="mt-1 block w-48 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={cash} /></select></label>
 				<label class="text-sm">{t('sl.amount')}<input bind:value={amount} required inputmode="decimal" class="mt-1 block w-36 rounded border px-2 py-1 text-right" /></label>
 				<label class="text-sm">{t('sl.memo')}<input bind:value={memo} maxlength="500" class="mt-1 block w-56 rounded border px-2 py-1" /></label>
 			</div>

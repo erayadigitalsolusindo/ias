@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import type { Key } from '#lib/i18n/index.svelte.ts';
@@ -49,13 +50,13 @@
 		<form class="mt-4 flex flex-wrap items-end gap-3 text-sm" onsubmit={create}>
 			<label>{t('fn.kind')}<select bind:value={kind} class="mt-1 block rounded border px-2 py-1"><option value="bank">{t('fn.bank')}</option><option value="shareholder">{t('fn.shareholder')}</option><option value="other">{t('fn.other')}</option></select></label>
 			<label>{t('fn.lender')}<input bind:value={lender} required maxlength="150" class="mt-1 block w-44 rounded border px-2 py-1" /></label>
-			{#if kind === 'shareholder'}<label>{t('eq.holder')}<select bind:value={holder} required class="mt-1 block rounded border px-2 py-1"><option value=""></option>{#each (holders.data ?? []).filter((h) => h.active) as h (h.id)}<option value={h.id}>{h.name}</option>{/each}</select></label>{/if}
+			{#if kind === 'shareholder'}<label>{t('eq.holder')}<select bind:value={holder} required class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each (holders.data ?? []).filter((h) => h.active) as h (h.id)}<option value={h.id}>{h.name}</option>{/each}</select></label>{/if}
 			<label>{t('fn.principal')}<input bind:value={principal} required inputmode="decimal" class="mt-1 block w-36 rounded border px-2 py-1 text-right font-mono" /></label>
 			<label>{t('fn.rate')}<input bind:value={rate} inputmode="decimal" class="mt-1 block w-20 rounded border px-2 py-1 text-right" /></label>
 			<label>{t('fn.term')}<input type="number" min="1" max="600" bind:value={term} required class="mt-1 block w-20 rounded border px-2 py-1" /></label>
 			<label>{t('fn.schedule')}<select bind:value={schedule} class="mt-1 block rounded border px-2 py-1"><option value="annuity">{t('fn.annuity')}</option><option value="flat">{t('fn.flat')}</option></select></label>
 			<label>{t('fn.start')}<input type="date" bind:value={start} required class="mt-1 block rounded border px-2 py-1" /></label>
-			<label>{t('fn.cash')}<select bind:value={cash} required class="mt-1 block rounded border px-2 py-1"><option value=""></option>{#each cashAccts as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
+			<label>{t('fn.cash')}<select bind:value={cash} required class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={cashAccts} /></select></label>
 			<button class="rounded bg-orange-600 px-3 py-2 text-white hover:bg-orange-700">{t('fn.create')}</button>
 		</form>
 	{/if}
@@ -76,7 +77,7 @@
 			{#if can('journal.financing', 'create') && sched.data.loan.paid < sched.data.loan.term_months}
 				<div class="mt-2 flex items-end gap-3 text-sm">
 					<label>{t('fn.payDate')}<input type="date" bind:value={payDate} class="mt-1 block rounded border px-2 py-1" /></label>
-					<label>{t('fn.cash')}<select bind:value={payCash} class="mt-1 block rounded border px-2 py-1"><option value=""></option>{#each cashAccts as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
+					<label>{t('fn.cash')}<select bind:value={payCash} class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={cashAccts} /></select></label>
 					<button class="rounded bg-orange-600 px-3 py-2 text-white hover:bg-orange-700 disabled:opacity-50" disabled={!payCash} onclick={pay}>{t('fn.payNext')}</button>
 				</div>
 			{/if}

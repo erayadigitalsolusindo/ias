@@ -175,7 +175,7 @@ func TestW10ClosingEquity(t *testing.T) {
 		t.Fatal("default equity accounts missing")
 	}
 	// jurnal setoran dibalik -> keluar dari sub-ledger
-	list, _, err := svc.ListJournals(ctx, a, "posted", "", 100)
+	list, _, err := svc.ListJournals(ctx, a, JournalFilter{Status: "posted", Limit: 100})
 	must(err)
 	for _, jr := range list {
 		if jr.Memo == "Setoran modal" {

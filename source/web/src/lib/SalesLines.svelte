@@ -42,7 +42,7 @@
 		{#each lines as l, i (i)}
 			<tr>
 				<td><select class="w-36 rounded border px-1 py-1" value={l.item_id ?? ''} onchange={(e) => pick(l, e.currentTarget.value)}>
-					<option value="">—</option>{#each items.filter((x) => x.active) as it (it.id)}<option value={it.id}>{it.name}</option>{/each}
+					<option value="">{t('bank.choose')}</option>{#each items.filter((x) => x.active) as it (it.id)}<option value={it.id}>{it.name}</option>{/each}
 				</select></td>
 				<td><input bind:value={l.description} maxlength="300" required class="w-full rounded border px-2 py-1" /></td>
 				<td><input bind:value={l.qty} inputmode="decimal" class="w-full rounded border px-2 py-1 text-right" /></td>
@@ -69,4 +69,4 @@
 		{/each}
 	</tbody>
 </table>
-<button type="button" class="mt-2 text-sm text-orange-700 hover:underline" onclick={() => lines.push(blankLine())}>+ {t('sl.addLine')}</button>
+<button type="button" class="mt-2 text-sm text-orange-700 hover:underline" onclick={() => lines.push(blankLine())}><i class="icon-plus mr-1"></i>{t('sl.addLine')}</button>

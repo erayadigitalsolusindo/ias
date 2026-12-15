@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
@@ -102,8 +103,8 @@
 	<section>
 		<h2 class="font-medium">{t('fx.settings')}</h2>
 		<form class="mt-2 flex flex-wrap items-end gap-3 rounded border bg-white p-4" onsubmit={saveSettings}>
-			<label class="text-sm">{t('fx.gain')}<select bind:value={gain} class="mt-1 block w-64 rounded border px-2 py-1"><option value="">—</option>{#each gains as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
-			<label class="text-sm">{t('fx.loss')}<select bind:value={loss} class="mt-1 block w-64 rounded border px-2 py-1"><option value="">—</option>{#each losses as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
+			<label class="text-sm">{t('fx.gain')}<select bind:value={gain} class="mt-1 block w-64 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={gains} /></select></label>
+			<label class="text-sm">{t('fx.loss')}<select bind:value={loss} class="mt-1 block w-64 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={losses} /></select></label>
 			<label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={auto} />{t('fx.auto')}</label>
 			{#if can('settings', 'edit')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('common.save')}</button>{/if}
 		</form>

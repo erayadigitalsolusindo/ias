@@ -368,7 +368,7 @@ func (h *Handler) genPeriods(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) journals(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	n, _ := strconv.Atoi(q.Get("limit"))
-	l, next, err := h.svc.ListJournals(r.Context(), claims(r), q.Get("status"), q.Get("cursor"), n)
+	l, next, err := h.svc.ListJournals(r.Context(), claims(r), JournalFilter{Status: q.Get("status"), Q: q.Get("q"), From: q.Get("from"), To: q.Get("to"), Cursor: q.Get("cursor"), Limit: n})
 	if err != nil {
 		fail(w, err)
 		return

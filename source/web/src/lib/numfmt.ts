@@ -2,6 +2,8 @@
 // halaman (bind:value, FormData) tetap string desimal bertitik ("1234567.50"). Properti `value` elemen ditimpa:
 // getter mengembalikan nilai mentah, setter menampilkan versi berformat.
 const native = (globalThis.HTMLInputElement ? Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value') : undefined)!; // tanpa DOM (uji unit) hanya fmtInput/parseInput yang dipakai
+/** Teks yang benar-benar tampil (berformat), untuk dibandingkan dengan posisi kursor. */
+export const shownText = (el: HTMLInputElement): string => native.get!.call(el);
 type Num = HTMLInputElement & { _raw?: string };
 const SEL = 'input[inputmode="decimal"]';
 

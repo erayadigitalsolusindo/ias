@@ -536,3 +536,8 @@ P6 templat Coretax ────────────────────�
 - Laporan gabungan: per pasangan penjual→pembeli yang keduanya ikut laporan, pendapatan penjual (jurnal faktur ke mitra afiliasi) dieliminasi terhadap beban pembeli (jurnal tagihan dari pemasok afiliasi), dan sisa piutang terhadap sisa hutang, sebesar min(kedua sisi). Baris eliminasi dipetakan ke akun grup lewat pemetaan akun yang ada dan ditampilkan terpisah; neraca saldo/laba rugi/neraca sudah setelah eliminasi dan tetap seimbang. Selisih kedua sisi tidak dieliminasi dan tampil sebagai peringatan.
 - Batas (shortcut): pembelian yang dikapitalisasi (persediaan/aset) tidak dieliminasi dan laba belum terealisasi tidak dihitung; faktur valas dianggap sudah dalam IDR; eliminasi akun nominal memakai mutasi periode laporan saja (tanpa menggeser saldo laba tahun lalu). Kedua perusahaan harus menautkan mitra masing-masing agar terpasang.
 - Test: `TestIntercompanyElimination` di `internal/group/group_test.go`.
+
+*Keputusan UX jurnal (2026-12-15):*
+- `companies.code` (migration `00041`): kode singkat untuk tampilan, tidak unik; perusahaan lama diisi inisial nama, perusahaan baru boleh mengisi sendiri (kosong = inisial). Diubah di `/settings/company` (izin `company.profile`: edit).
+- `GET /api/journals` menerima `q` (nomor/keterangan), `from`, `to`. Formulir jurnal: F1 cari akun, panah kiri/kanan dan Enter antar sel, bersihkan tabel (bisa diurungkan).
+- Semua pilihan akun memakai `AcctOptions.svelte`: seluruh bagan akun tampil, yang tidak boleh dipilih di kolom itu merah dan nonaktif. Formulir jurnal: panah atas/bawah dan Ctrl+Del (hapus baris).

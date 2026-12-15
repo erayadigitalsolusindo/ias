@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
@@ -68,7 +69,7 @@
 	{#if apply}
 		{@const r = (q.data?.receipts ?? []).find((x) => x.id === apply!.receipt)}
 		<form class="mt-4 flex items-end gap-2 rounded border bg-white p-4" onsubmit={doApply}>
-			<label class="text-sm">{t('sl.invoice')}<select bind:value={apply.invoice} required class="mt-1 block w-64 rounded border px-2 py-1"><option value="">—</option>{#each (iq.data?.invoices ?? []).filter((i) => i.customer_id === (q.data?.receipts ?? []).find((x) => x.id === apply!.receipt)?.customer_id && i.outstanding !== '0.00') as i (i.id)}<option value={i.id}>{i.number} · {fmtMoney(i.outstanding)}</option>{/each}</select></label>
+			<label class="text-sm">{t('sl.invoice')}<select bind:value={apply.invoice} required class="mt-1 block w-64 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each (iq.data?.invoices ?? []).filter((i) => i.customer_id === (q.data?.receipts ?? []).find((x) => x.id === apply!.receipt)?.customer_id && i.outstanding !== '0.00') as i (i.id)}<option value={i.id}>{i.number} · {fmtMoney(i.outstanding)}</option>{/each}</select></label>
 			<label class="text-sm">{t('sl.amount')}<input bind:value={apply.amount} inputmode="decimal" class="mt-1 block w-32 rounded border px-2 py-1 text-right" /></label>
 			<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white">{t('sl.applyAdvance')}</button>
 			<button type="button" class="rounded border px-3 py-2 text-sm" onclick={() => (apply = null)}>{t('common.cancel')}</button>
@@ -80,9 +81,9 @@
 			<div class="flex flex-wrap items-end gap-3">
 				<label class="text-sm">{t('sl.kind')}<select bind:value={kind} class="mt-1 block rounded border px-2 py-1"><option value="payment">{t('sl.rkPayment')}</option><option value="no_invoice">{t('sl.rkNoInvoice')}</option></select></label>
 				<label class="text-sm">{t('jr.date')}<input type="date" bind:value={date} required class="mt-1 block rounded border px-2 py-1" /></label>
-				<label class="text-sm">{t('sl.customer')}<select bind:value={customer} required={kind === 'payment'} class="mt-1 block w-56 rounded border px-2 py-1"><option value="">—</option>{#each customers as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
-				<label class="text-sm">{t('sl.cashAccount')}<select bind:value={cashAcc} required class="mt-1 block w-48 rounded border px-2 py-1"><option value="">—</option>{#each cash as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
-				{#if kind === 'no_invoice'}<label class="text-sm">{t('sl.counterAccount')}<select bind:value={counter} required class="mt-1 block w-48 rounded border px-2 py-1"><option value="">—</option>{#each counters as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>{/if}
+				<label class="text-sm">{t('sl.customer')}<select bind:value={customer} required={kind === 'payment'} class="mt-1 block w-56 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each customers as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
+				<label class="text-sm">{t('sl.cashAccount')}<select bind:value={cashAcc} required class="mt-1 block w-48 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={cash} /></select></label>
+				{#if kind === 'no_invoice'}<label class="text-sm">{t('sl.counterAccount')}<select bind:value={counter} required class="mt-1 block w-48 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={counters} /></select></label>{/if}
 				<label class="text-sm">{t('fx.currency')}<select bind:value={cur} class="mt-1 block rounded border px-2 py-1"><option value="IDR">IDR</option>{#each currencies.filter((c) => c.code !== 'IDR') as c (c.code)}<option value={c.code}>{c.code}</option>{/each}</select></label>
 				{#if cur !== 'IDR'}
 					<label class="text-sm">{t('fx.rate')}<input bind:value={fxRate} inputmode="decimal" class="mt-1 block w-36 rounded border px-2 py-1 text-right font-mono" /></label>

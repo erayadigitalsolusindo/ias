@@ -223,13 +223,30 @@ func TestLedgerFlow(t *testing.T) {
 		_, err := svc.CreateJournal(ctx, a, JournalInput{Date: today, Lines: []Line{line(kas.ID, 1, 0), line(pend.ID, 0, 1)}})
 		must(err)
 	}
-	p1, next, err := svc.ListJournals(ctx, a, "", "", 2)
+	p1, next, err := svc.ListJournals(ctx, a, JournalFilter{Limit: 2})
 	must(err)
-	p2, _, err := svc.ListJournals(ctx, a, "", next, 2)
+	p2, _, err := svc.ListJournals(ctx, a, JournalFilter{Cursor: next, Limit: 2})
 	must(err)
 	if len(p1) != 2 || next == "" || len(p2) != 2 || p1[1].ID == p2[0].ID {
 		t.Fatalf("pagination p1=%d p2=%d next=%q", len(p1), len(p2), next)
 	}
+	// filter: kata kunci (% bukan wildcard) dan rentang tanggal inklusif
+	_, err = svc.CreateJournal(ctx, a, JournalInput{Date: today, Memo: "Sewa 50% kantor", Lines: []Line{line(kas.ID, 1, 0), line(pend.ID, 0, 1)}})
+	must(err)
+	for f, want := range map[JournalFilter]int{
+		{Q: "sewa 50%", From: today, To: today}: 1,
+		{Q: "sewa%kantor"}:                      0,
+		{Q: "sewa", From: "2999-01-01"}:         0,
+		{Q: "sewa", To: "2000-01-01"}:           0,
+	} {
+		l, _, err := svc.ListJournals(ctx, a, f)
+		must(err)
+		if len(l) != want {
+			t.Fatalf("filter %+v: got %d want %d", f, len(l), want)
+		}
+	}
+	_, _, err = svc.ListJournals(ctx, a, JournalFilter{From: "bukan-tanggal"})
+	is(err, ErrInvalid, "bad filter date")
 	// isolasi RLS: perusahaan B tidak melihat satu pun baris A; tanpa konteks perusahaan = kosong
 	for _, tbl := range []string{"gl_accounts", "accounting_periods", "doc_sequences", "journals", "journal_lines"} {
 		var own, other, none int

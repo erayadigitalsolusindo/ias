@@ -271,18 +271,38 @@ func (s *Service) GetJournal(ctx context.Context, cl auth.Claims, id uuid.UUID) 
 	return
 }
 
+// JournalFilter: semua opsional; Q mencari di nomor dan keterangan, From/To inklusif.
+type JournalFilter struct {
+	Status, Q, From, To, Cursor string
+	Limit                       int
+}
+
 // ListJournals pages by keyset (journal_date DESC, id DESC); cursor = "date|id".
-func (s *Service) ListJournals(ctx context.Context, cl auth.Claims, status, cursor string, limit int) (out []Journal, next string, err error) {
+func (s *Service) ListJournals(ctx context.Context, cl auth.Claims, f JournalFilter) (out []Journal, next string, err error) {
+	limit := f.Limit
 	if limit < 1 || limit > 100 {
 		limit = 25
 	}
-	if status != "" && status != "draft" && status != "posted" {
+	if f.Status != "" && f.Status != "draft" && f.Status != "posted" {
 		return nil, "", ErrInvalid
+	}
+	var from, to *time.Time
+	for _, x := range []struct {
+		in  string
+		out **time.Time
+	}{{f.From, &from}, {f.To, &to}} {
+		if x.in != "" {
+			d, err := parseDate(x.in)
+			if err != nil {
+				return nil, "", ErrInvalid
+			}
+			*x.out = &d
+		}
 	}
 	var cd *time.Time
 	var cid *uuid.UUID
-	if cursor != "" {
-		ds, is, _ := strings.Cut(cursor, "|")
+	if f.Cursor != "" {
+		ds, is, _ := strings.Cut(f.Cursor, "|")
 		d, e1 := parseDate(ds)
 		i, e2 := uuid.Parse(is)
 		if e1 != nil || e2 != nil {
@@ -295,7 +315,9 @@ func (s *Service) ListJournals(ctx context.Context, cl auth.Claims, status, curs
 			(COALESCE((SELECT sum(debit) FROM journal_lines WHERE journal_id = j.id),0)*100)::bigint,
 			j.kind, j.reverses_id, (SELECT r.id FROM journals r WHERE r.reverses_id = j.id)
 			FROM journals j WHERE ($1 = '' OR j.status = $1) AND ($2::date IS NULL OR (j.journal_date, j.id) < ($2::date, $3::uuid))
-			ORDER BY j.journal_date DESC, j.id DESC LIMIT $4`, status, cd, cid, limit+1)
+			AND ($5 = '' OR strpos(lower(concat_ws(' ', j.number, j.memo)), lower($5)) > 0)
+			AND ($6::date IS NULL OR j.journal_date >= $6) AND ($7::date IS NULL OR j.journal_date <= $7)
+			ORDER BY j.journal_date DESC, j.id DESC LIMIT $4`, f.Status, cd, cid, limit+1, strings.TrimSpace(f.Q), from, to)
 		if err != nil {
 			return err
 		}

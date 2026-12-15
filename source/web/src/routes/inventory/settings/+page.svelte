@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
@@ -43,7 +44,7 @@
 		</label>
 		<label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={neg} disabled={valuation !== 'average' || !can('settings', 'edit')} />{t('inv.allowNegative')}</label>
 		<label class="block text-sm">{t('inv.consignAccount')}
-			<select bind:value={consign} disabled={!can('settings', 'edit')} class="mt-1 block w-72 rounded border px-2 py-1"><option value="">—</option>{#each liab as a (a.id)}<option value={a.id}>{a.code} {a.name}</option>{/each}</select>
+			<select bind:value={consign} disabled={!can('settings', 'edit')} class="mt-1 block w-72 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={liab} /></select>
 		</label>
 		{#if can('settings', 'edit')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('common.save')}</button>{/if}
 	</form>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
 	import { ask } from '#lib/alerts.svelte.ts';
@@ -78,7 +79,7 @@
 				<tr class="border-t">
 					<td class="py-1.5 pr-2"><select bind:value={r.account_id} disabled={posted} class="w-full rounded border px-2 py-1">
 						<option value="">{t('jr.pick')}</option>
-						{#each bs as a}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></td>
+						<AcctOptions ok={bs} /></select></td>
 					<td class="pr-2"><input bind:value={r.debit} disabled={posted} inputmode="decimal" placeholder="0" class="w-full rounded border px-2 py-1 text-right" oninput={() => r.debit && (r.credit = '')} /></td>
 					<td class="pr-2"><input bind:value={r.credit} disabled={posted} inputmode="decimal" placeholder="0" class="w-full rounded border px-2 py-1 text-right" oninput={() => r.credit && (r.debit = '')} /></td>
 					<td>{#if !posted}<button class="text-slate-400 hover:text-red-600" aria-label={t('common.delete')} onclick={() => (rows = rows.filter((_, k) => k !== i))}>×</button>{/if}</td>
@@ -87,7 +88,7 @@
 		</tbody>
 		<tfoot>
 			<tr class="border-t font-medium">
-				<td class="py-2">{#if !posted}<button class="text-sm font-normal text-orange-700 hover:underline" onclick={() => (rows = [...rows, empty()])}>+ {t('jr.addline')}</button>{/if}</td>
+				<td class="py-2">{#if !posted}<button class="text-sm font-normal text-orange-700 hover:underline" onclick={() => (rows = [...rows, empty()])}><i class="icon-plus mr-1"></i>{t('jr.addline')}</button>{/if}</td>
 				<td class="text-right">{fmtCents(sum('debit'), loc)}</td><td class="text-right">{fmtCents(sum('credit'), loc)}</td><td></td></tr>
 			<tr><td></td><td colspan="2" class="text-right text-sm {diff === 0 && !bad ? 'text-green-700' : 'text-red-600'}">
 				{bad ? te('err.invalid_input') : diff === 0 ? t('jr.balanced') : `${t('jr.diff')}: ${fmtCents(Math.abs(diff), loc)}`}</td><td></td></tr>
@@ -98,7 +99,7 @@
 		<div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
 			<select bind:value={balanceTo} class="rounded border bg-white px-2 py-1.5">
 				<option value="">{t('op.balanceTo')}</option>
-				{#each equity as a}<option value={a.id}>{a.code} {a.name}</option>{/each}</select>
+				<AcctOptions ok={equity} /></select>
 			<button disabled={!balanceTo || diff === 0} class="rounded border bg-white px-3 py-1.5 hover:bg-slate-100 disabled:opacity-50" onclick={balance}>{t('op.balance')}</button>
 		</div>
 		<div class="mt-6 flex gap-2">

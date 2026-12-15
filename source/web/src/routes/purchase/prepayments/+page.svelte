@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AcctOptions from '#lib/AcctOptions.svelte';
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { ask } from '#lib/alerts.svelte.ts';
@@ -65,8 +66,8 @@
 			<label class="text-sm">{t('pp.start')}<input required type="date" bind:value={startOn} class={input} /></label>
 			<label class="text-sm">{t('pp.months')}<input required type="number" min="1" max="600" bind:value={months} class="{input} w-24" /></label>
 			<label class="text-sm">{t('pp.memo')}<input bind:value={memo} maxlength="500" class="{input} w-full" /></label>
-			<label class="text-sm">{t('pp.prepaidAccount')}<select required bind:value={prepaidId} class="{input} w-full"><option value=""></option>{#each prepaid as a}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
-			<label class="text-sm">{t('pp.expenseAccount')}<select required bind:value={expenseId} class="{input} w-full"><option value=""></option>{#each expense as a}<option value={a.id}>{a.code} {a.name}</option>{/each}</select></label>
+			<label class="text-sm">{t('pp.prepaidAccount')}<select required bind:value={prepaidId} class="{input} w-full"><option value="">{t('bank.choose')}</option><AcctOptions ok={prepaid} /></select></label>
+			<label class="text-sm">{t('pp.expenseAccount')}<select required bind:value={expenseId} class="{input} w-full"><option value="">{t('bank.choose')}</option><AcctOptions ok={expense} /></select></label>
 			<div class="flex items-end"><button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('common.save')}</button></div>
 		</form>
 		<form class="mt-4 flex flex-wrap items-end gap-3 rounded border bg-white p-4" onsubmit={run}>
