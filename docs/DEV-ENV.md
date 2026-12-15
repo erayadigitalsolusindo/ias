@@ -1,0 +1,30 @@
+# Dev environment
+
+| Layanan | Port |
+|---|---|
+| Web (Vite) | 5203 |
+| API (Go) | 8083 |
+| PostgreSQL 16 | 5440 (db `siak`, `siak_test`) |
+| Redis | 6390 |
+| Mailpit (email dev) | SMTP 1027, UI http://localhost:8027 |
+| SSO Eraya (di repo lain) | 5202 / 8082 |
+
+```powershell
+docker compose -f source/deploy/docker-compose.dev.yml up -d
+# sekali saja: DB test
+docker exec siak-postgres-1 psql -U siak -d siak -c "CREATE DATABASE siak_test OWNER siak" -c "GRANT CONNECT ON DATABASE siak_test TO siak_app"
+copy .env.example .env   # lalu isi SSO_*
+cd source/backend; go run ./cmd/api     # migration jalan saat start
+cd source/web; bun install; bun run dev
+powershell -File scripts/ci.ps1         # semua cek
+```
+Test RLS butuh `TEST_DATABASE_URL` & `TEST_DATABASE_OWNER_URL` (ada di `.env.example`); tanpa itu di-SKIP. Di PowerShell, muat `.env` ke environment sebelum `go test`.
+
+## Kurs (W19)
+- `FX_PROVIDER=freecurrencyapi` (dev/uji) atau `currencyapi` (produksi berbayar), `FX_API_KEY` wajib untuk pengambilan otomatis, `FX_BASE_URL` opsional.
+- Tanpa kunci provider: jadwal mati; isi kurs manual di `/settings/currency` atau per dokumen.
+
+## Auth (W2)
+- `.env` wajib `SECRET_KEY` (`openssl rand -base64 32`). Tanpanya API menolak start.
+- Web dan API satu origin lewat proxy Vite (`/api`, `/auth/eraya`); produksi: reverse proxy yang sama, cookie refresh `siak_rt` Path=/api/auth.
+- Eraya SSO butuh SSO lokal berjalan di :5202 dan `SSO_*` terisi.

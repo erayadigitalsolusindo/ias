@@ -1,0 +1,31 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: siak, POSTGRES_PASSWORD: siak_dev, POSTGRES_DB: siak_test, SIAK_APP_PASSWORD: siak_app_dev }
+        ports: ["5432:5432"]
+        volumes: ["${{ github.workspace }}/source/deploy/initdb:/docker-entrypoint-initdb.d:ro"]
+    env:
+      TEST_DATABASE_URL: postgres://siak_app:siak_app_dev@localhost:5432/siak_test?sslmode=disable
+      TEST_DATABASE_OWNER_URL: postgres://siak:siak_dev@localhost:5432/siak_test?sslmode=disable
+    defaults: { run: { working-directory: source/backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: source/backend/go.mod }
+      - run: go build ./...
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: source/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run build

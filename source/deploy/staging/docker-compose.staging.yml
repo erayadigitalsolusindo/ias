@@ -1,0 +1,97 @@
+# Staging. Dari root repo:
+#   copy source/deploy/staging/.env.staging.example source/deploy/staging/.env.staging   (isi nilainya)
+#   docker compose --env-file source/deploy/staging/.env.staging -f source/deploy/staging/docker-compose.staging.yml up -d --build
+name: siak-staging
+services:
+  walperms:   # volume WAL dimiliki root; beri ke user postgres (uid 70 di image alpine) sebelum postgres start
+    image: alpine:3.20
+    command: ["chown", "70:70", "/wal"]
+    volumes: [wal:/wal]
+  postgres:
+    depends_on:
+      walperms: { condition: service_completed_successfully }
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: siak
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}
+      POSTGRES_DB: siak
+      SIAK_APP_PASSWORD: ${SIAK_APP_PASSWORD:?isi SIAK_APP_PASSWORD}
+      ENABLE_REPLICATION_HBA: "1"
+    # Arsip WAL untuk pulih ke titik waktu (PITR) bersama base backup dari sidecar backup.
+    command: ["postgres", "-c", "wal_level=replica", "-c", "archive_mode=on", "-c", "archive_command=test ! -f /wal/%f && cp %p /wal/%f"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - wal:/wal
+      - ../initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U siak -d siak"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+  api:
+    build: { context: ../.., dockerfile: deploy/staging/Dockerfile.api }
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      HTTP_ADDR: ":8083"
+      DATABASE_URL: postgres://siak_app:${SIAK_APP_PASSWORD}@postgres:5432/siak?sslmode=disable
+      DATABASE_OWNER_URL: postgres://siak:${POSTGRES_PASSWORD}@postgres:5432/siak?sslmode=disable   # migration jalan sebelum API melayani
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:?isi SECRET_KEY}
+      WEB_BASE_URL: ${WEB_BASE_URL:?isi WEB_BASE_URL}
+      SMTP_ADDR: ${SMTP_ADDR:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SSO_ISSUER: ${SSO_ISSUER:-}
+      SSO_CLIENT_ID: ${SSO_CLIENT_ID:-}
+      SSO_CLIENT_SECRET: ${SSO_CLIENT_SECRET:-}
+      SSO_REDIRECT_URI: ${SSO_REDIRECT_URI:-}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/readyz"]
+      interval: 10s
+      retries: 6
+    restart: unless-stopped
+  web:
+    build: { context: ../.., dockerfile: deploy/staging/Dockerfile.web }
+    depends_on: [api]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports: ["8088:80", "443:443"]
+    volumes: [caddy:/data]
+    restart: unless-stopped
+  monitor:   # memantau /readyz dari dalam jaringan; peringatan ke webhook saat berubah gagal/pulih
+    image: alpine:3.20
+    depends_on: [api]
+    environment:
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    volumes: [./monitor.sh:/monitor.sh:ro]
+    entrypoint: ["sh", "/monitor.sh"]
+    restart: unless-stopped
+  backup:
+    image: postgres:16-alpine
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_UPLOAD_CMD: ${BACKUP_UPLOAD_CMD:-}
+      RCLONE_CONFIG_OFFSITE_TYPE: ${RCLONE_CONFIG_OFFSITE_TYPE:-}
+    volumes:
+      - backups:/backups
+      - wal:/wal
+      - ./backup.sh:/backup.sh:ro
+    entrypoint: ["sh", "/backup.sh"]
+    restart: unless-stopped
+volumes:
+  pgdata:
+  wal:
+  caddy:
+  backups:

@@ -1,0 +1,26 @@
+# Dev only. Run from repo root: docker compose -f source/deploy/docker-compose.dev.yml up -d
+name: siak
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: siak            # schema owner (migrations)
+      POSTGRES_PASSWORD: siak_dev
+      POSTGRES_DB: siak
+      SIAK_APP_PASSWORD: siak_app_dev
+    ports: ["127.0.0.1:5440:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U siak -d siak"]
+      interval: 5s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6390:6379"]
+  mailpit:   # SMTP dev: web UI http://localhost:8027
+    image: axllent/mailpit
+    ports: ["127.0.0.1:1027:1025", "127.0.0.1:8027:8025"]
+volumes:
+  pgdata:

@@ -1,0 +1,19 @@
+# Satu origin untuk web + API (cookie refresh siak_rt Path=/api/auth). SITE_ADDRESS: mis. staging.accounting.erayadigital.co.id (TLS otomatis) atau :80 untuk uji lokal.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+	@api path /api/* /auth/eraya/* /healthz
+	handle @api {
+		reverse_proxy api:8083
+	}
+	# /readyz sengaja tidak dibuka ke publik; pantau dari dalam jaringan compose.
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Frame-Options DENY
+	}
+}

@@ -1,0 +1,30 @@
+# SIAK Accounting — Agent Handoff
+
+> Pintu masuk ringkas. Bahasa komunikasi: **Indonesia**; identifier kode: Inggris. Produk **berdiri sendiri** (tanpa ketergantungan ke produk lain).
+
+## Peta dokumen
+| Berkas | Isi |
+|---|---|
+| `workspace/prd/PRD-SIAK-Accounting.md` | PRD induk (§5 model, §6 auth, §8 NFR) |
+| `workspace/prd/PRD-SIAK-Pajak.md` | Pajak (mulai R2) |
+| `workspace/prd/ROADMAP-SIAK.md` | Jadwal + centang; perbarui di akhir sesi |
+| `docs/DEV-ENV.md` | Menjalankan dev, port, test |
+| `workspace/prd/PROMPT-SESI-W19.md` | Prompt W19 (multi-mata uang + kurs) — **selesai**; lihat *Keputusan W19* di ROADMAP |
+| `workspace/prd/PROMPT-SESI-W21.md` | Prompt W21–22 (faktur pajak keluaran) — **selesai**; lihat *Keputusan W21–22* di ROADMAP |
+| `docs/AKUN-DEV.md` | Kredensial dev + langkah menjalankan (git-ignored) |
+
+## Keputusan terkunci
+- Stack: Go (chi, pgx/v5, goose, slog) · PostgreSQL 16 + **RLS per `company_id`** · Redis · SvelteKit SPA (adapter-static) + TanStack Query + Tailwind v4 + bits-ui + zod · UI acuan Dreams Core · i18n id (sumber)/en.
+- Model: Akun ─ Keanggotaan ─ Organisasi (langganan) ─ Perusahaan (satu set buku). NPWP opsional. Mata uang fungsional selalu IDR.
+- Login dua jalur: Eraya SSO (OIDC + PKCE S256; identitas `(issuer, sub)`) dan akun SIAK sendiri (email+password, MFA TOTP); ditautkan lewat email terverifikasi.
+
+## Konvensi
+- `company_id` & user dari token di server, bukan body. Akses data tenant hanya lewat `db.WithCompany`.
+- Uang `NUMERIC(18,2)`; satu use-case = satu transaksi; aturan bisnis di service Go, bukan trigger; jurnal posted immutable; log aktivitas append-only dalam transaksi yang sama.
+- Tabel bertenant: `company_id uuid NOT NULL`, `ENABLE ROW LEVEL SECURITY`, policy memakai `NULLIF(current_setting('app.company_id', true), '')::uuid` (tanpa NULLIF, koneksi pool yang pernah dipakai error cast).
+- Dua jenis tabel: **bertenant** (punya `company_id`, RLS, diakses lewat `db.WithCompany`/`company.Service.Do` yang juga memeriksa keanggotaan+izin) dan **direktori** (akun, organisasi, perusahaan, keanggotaan, undangan: tanpa RLS, dijaga service dengan filter akun/token). Perusahaan aktif ada di token (`cid`), diganti lewat `/api/session/company`.
+- Log aktivitas: `activity.Log` di tx yang sama; tabel hanya boleh INSERT/SELECT.
+- Aplikasi konek sebagai `siak_app` (non-pemilik); migration sebagai pemilik (`DATABASE_OWNER_URL`).
+- Teks UI hanya lewat kamus `src/lib/i18n` (id.ts sumber, en.ts wajib sama kuncinya). Import web: `#lib/...` (SvelteKit 3, bukan `$lib`).
+- Secret tidak boleh di repo/chat/log. `.env` git-ignored; contoh di `.env.example`.
+- Jangan sentuh `aciraba_newgen` / `sso_eraya` kecuali baca.

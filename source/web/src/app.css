@@ -1,0 +1,10 @@
+@import 'tailwindcss';
+
+@media print {
+	body.a1-printing .a1-root > :not(.a1-sheet) {
+		display: none !important;
+	}
+	aside {
+		display: none !important;
+	}
+}

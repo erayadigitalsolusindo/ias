@@ -1,0 +1,9 @@
+.env
+*.pem
+node_modules/
+source/web/build/
+source/web/.svelte-kit/
+source/backend/*.exe
+docs/AKUN-DEV.md
+backups/
+source/deploy/staging/.env.staging
