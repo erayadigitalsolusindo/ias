@@ -53,6 +53,9 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Route("/api/me", func(r chi.Router) {
 		r.Use(h.RequireAuth)
 		r.Get("/", h.me)
+		r.Patch("/", h.updateName)
+		r.Put("/avatar", h.setAvatar)
+		r.Delete("/avatar", h.removeAvatar)
 		r.Post("/password", h.changePassword)
 		r.Delete("/password", h.removePassword)
 		r.Get("/permissions", h.permissions)
@@ -244,6 +247,42 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, a)
+}
+
+func (h *Handler) updateName(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name string `json:"name"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := h.svc.UpdateName(r.Context(), AccountID(r.Context()), in.Name); err != nil {
+		h.mapErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) setAvatar(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Image []byte `json:"image"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := h.svc.SetAvatar(r.Context(), AccountID(r.Context()), in.Image); err != nil {
+		h.mapErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) removeAvatar(w http.ResponseWriter, r *http.Request) {
+	if err := h.svc.RemoveAvatar(r.Context(), AccountID(r.Context())); err != nil {
+		h.mapErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {

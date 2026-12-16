@@ -5195,6 +5195,60 @@
    ]
   },
   {
+   "method": "PATCH",
+   "path": "/api/me",
+   "auth": "bearer",
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ],
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    }
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/me/avatar",
+   "auth": "bearer",
+   "fields": [
+    {
+     "name": "image",
+     "type": "string"
+    }
+   ],
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    }
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/me/avatar",
+   "auth": "bearer",
+   "responses": [
+    {
+     "status": 204
+    }
+   ]
+  },
+  {
    "method": "DELETE",
    "path": "/api/me/eraya",
    "auth": "bearer",
@@ -15234,6 +15288,15 @@
    {
     "name": "mfa_enabled",
     "type": "boolean"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime"
+   },
+   {
+    "name": "avatar",
+    "type": "string",
+    "note": "JPEG base64; null = belum ada foto"
    }
   ],
   "AccountInput": [

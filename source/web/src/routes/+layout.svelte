@@ -6,7 +6,7 @@
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 	import { i18n, locales, localeNames, setLocale, t } from '#lib/i18n/index.svelte.ts';
 	import type { Key } from '#lib/i18n/index.svelte.ts';
-	import { auth, initAuth, logout } from '#lib/auth.svelte.ts';
+	import { auth, initAuth, loadMe, logout } from '#lib/auth.svelte.ts';
 	import { co, loadCompanies, resetCompanies, switchCompany } from '#lib/company.svelte.ts';
 	import { initTheme, theme, toggleTheme } from '#lib/theme.svelte.ts';
 	import { getToken } from '#lib/api.ts';
@@ -16,6 +16,7 @@
 	import DatePicker from '#lib/DatePicker.svelte';
 	import { startEnhance } from '#lib/enhance.ts';
 	import Alerts from '#lib/Alerts.svelte';
+	import Avatar from '#lib/Avatar.svelte';
 	import { ask, notify } from '#lib/alerts.svelte.ts';
 	import { enterFull } from '#lib/fullscreen.ts';
 	import { can, loadPerms, perms, resetPerms } from '#lib/permissions.svelte.ts';
@@ -29,6 +30,7 @@
 	type Mode = 'free' | 'one' | 'two' | 'oneTwo' | 'four';
 	const embedded = window.self !== window.top;
 	(window as any).__siakToken = getToken;
+	if (!embedded) (window as any).__siakMe = loadMe; // dipanggil jendela profil setelah nama/foto berubah
 	// Jendela tersemat diingat di peramban ini (hanya alamatnya) dan dibuka lagi saat halaman dimuat ulang.
 	const winItems = [...menu.flatMap((g) => g.items), { href: '/account/profile', icon: 'circle-user', label: 'nav.profile' as Key }, { href: '/account/security', icon: 'shield-check', label: 'nav.security' as Key }];
 	const pinned: string[] = (() => { try { const v = JSON.parse(localStorage.getItem('pinnedWins') ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } })();
@@ -146,7 +148,6 @@
 	if (!embedded) (window as any).__siakEsc = () => document.fullscreenElement && exitFull();
 	const hhmm = $derived(now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':'));
 	const tgl = $derived(now.toLocaleDateString(i18n.locale === 'en' ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric' }));
-	const initials = $derived((auth.account?.name ?? '').split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join(''));
 
 	onMount(() => {
 		initTheme();
@@ -262,7 +263,7 @@
 						</div>
 						<details class="relative">
 							<summary class="flex cursor-pointer list-none items-center gap-2 rounded-full bg-slate-100 py-1 pl-1 pr-3 hover:opacity-90">
-								<span class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-800 text-sm font-bold text-white">{initials}</span>
+								<Avatar class="h-10 w-10 text-sm" />
 								<span class="hidden max-w-48 text-left leading-tight sm:block"><span class="block truncate text-sm font-semibold">{auth.account?.name}</span><span class="block truncate text-xs capitalize text-slate-500">{perms.role}</span></span>
 								<i class="icon-chevron-down text-slate-500"></i>
 							</summary>

@@ -1,7 +1,10 @@
 package auth
 
 import (
+	"bytes"
 	"context"
+	"image"
+	"image/jpeg"
 	"os"
 	"regexp"
 	"testing"
@@ -79,6 +82,39 @@ func TestAccountFlows(t *testing.T) {
 	}
 	if _, err := s.Refresh(ctx, tk.Refresh); err != ErrInvalidToken {
 		t.Fatalf("old refresh still valid: %v", err)
+	}
+
+	// profil: nama dan foto (hanya JPEG persegi kecil)
+	if err := s.UpdateName(ctx, id, "  "); err != ErrInvalidInput {
+		t.Fatalf("empty name: %v", err)
+	}
+	if err := s.UpdateName(ctx, id, " Uji Baru "); err != nil {
+		t.Fatal(err)
+	}
+	pic := func(w, h int) []byte {
+		var b bytes.Buffer
+		if err := jpeg.Encode(&b, image.NewGray(image.Rect(0, 0, w, h)), nil); err != nil {
+			t.Fatal(err)
+		}
+		return b.Bytes()
+	}
+	good := pic(256, 256)
+	for n, bad := range map[string][]byte{"empty": nil, "not jpeg": []byte("<svg/>"), "not square": pic(256, 100), "too big": pic(1024, 1024), "truncated": good[:len(good)/2]} {
+		if err := s.SetAvatar(ctx, id, bad); err != ErrInvalidInput {
+			t.Fatalf("avatar %s: %v", n, err)
+		}
+	}
+	if err := s.SetAvatar(ctx, id, good); err != nil {
+		t.Fatal(err)
+	}
+	if a, err := s.Me(ctx, id); err != nil || a.Name != "Uji Baru" || !bytes.Equal(a.Avatar, good) {
+		t.Fatalf("profile: %v %q %d bytes", err, a.Name, len(a.Avatar))
+	}
+	if err := s.RemoveAvatar(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := s.Me(ctx, id); a.Avatar != nil {
+		t.Fatal("avatar not removed")
 	}
 
 	// MFA: setup -> enable -> login needs code -> recovery code is single-use

@@ -1,9 +1,12 @@
 package auth
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"image/jpeg"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -47,6 +50,42 @@ func (s *Service) Permissions(ctx context.Context, c Claims) (role string, perms
 		perms = append(perms, map[string]string{"module": p.Module, "action": p.Action})
 	}
 	return role, perms, err
+}
+
+func (s *Service) UpdateName(ctx context.Context, acct uuid.UUID, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > 120 {
+		return ErrInvalidInput
+	}
+	_, err := s.pool.Exec(ctx, `UPDATE accounts SET name = $2 WHERE id = $1`, acct, name)
+	return err
+}
+
+const (
+	avatarMaxPx    = 512
+	avatarMaxBytes = 200 << 10
+)
+
+// SetAvatar stores the profile photo: a square JPEG already cropped by the browser. It travels inside /api/me, so it must stay small.
+func (s *Service) SetAvatar(ctx context.Context, acct uuid.UUID, img []byte) error {
+	if len(img) > avatarMaxBytes {
+		return ErrInvalidInput
+	}
+	// Ukuran dibaca dari header dulu: gambar raksasa ditolak sebelum didekode.
+	c, err := jpeg.DecodeConfig(bytes.NewReader(img))
+	if err != nil || c.Width != c.Height || c.Width > avatarMaxPx {
+		return ErrInvalidInput
+	}
+	if _, err = jpeg.Decode(bytes.NewReader(img)); err != nil {
+		return ErrInvalidInput
+	}
+	_, err = s.pool.Exec(ctx, `UPDATE accounts SET avatar = $2 WHERE id = $1`, acct, img)
+	return err
+}
+
+func (s *Service) RemoveAvatar(ctx context.Context, acct uuid.UUID) error {
+	_, err := s.pool.Exec(ctx, `UPDATE accounts SET avatar = NULL WHERE id = $1`, acct)
+	return err
 }
 
 type linkClaim struct {

@@ -53,6 +53,8 @@ type Account struct {
 	HasPassword bool      `json:"has_password"`
 	ErayaLinked bool      `json:"eraya_linked"`
 	MFAEnabled  bool      `json:"mfa_enabled"`
+	CreatedAt   time.Time `json:"created_at"`
+	Avatar      []byte    `json:"avatar"` // JPEG base64; null = belum ada foto
 }
 
 func normEmail(e string) (string, error) {
@@ -333,8 +335,8 @@ func (s *Service) Logout(ctx context.Context, rt string) (method string) {
 func (s *Service) Me(ctx context.Context, id uuid.UUID) (Account, error) {
 	var a Account
 	err := s.pool.QueryRow(ctx, `SELECT id, email, name, password_hash IS NOT NULL,
-		EXISTS (SELECT 1 FROM account_identities WHERE account_id = accounts.id), totp_enabled_at IS NOT NULL
-		FROM accounts WHERE id = $1 AND status = 'active'`, id).Scan(&a.ID, &a.Email, &a.Name, &a.HasPassword, &a.ErayaLinked, &a.MFAEnabled)
+		EXISTS (SELECT 1 FROM account_identities WHERE account_id = accounts.id), totp_enabled_at IS NOT NULL, created_at, avatar
+		FROM accounts WHERE id = $1 AND status = 'active'`, id).Scan(&a.ID, &a.Email, &a.Name, &a.HasPassword, &a.ErayaLinked, &a.MFAEnabled, &a.CreatedAt, &a.Avatar)
 	return a, err
 }
 

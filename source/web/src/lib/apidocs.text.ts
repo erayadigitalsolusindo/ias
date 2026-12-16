@@ -201,7 +201,10 @@ export const DESC: Record<string, Text> = {
 	'POST /api/invitations/accept': ['Menerima undangan anggota. Email akun yang masuk harus sama dengan email yang diundang.', 'Accepts a member invitation. The signed-in account email must match the invited email.'],
 
 	// ---- Akun saya ----
-	'GET /api/me': ['Profil akun yang sedang masuk, termasuk status MFA dan tautan Eraya.', 'Profile of the signed-in account, including MFA and Eraya link status.'],
+	'GET /api/me': ['Profil akun yang sedang masuk, termasuk foto, status MFA, dan tautan Eraya.', 'Profile of the signed-in account, including photo, MFA and Eraya link status.'],
+	'PATCH /api/me': ['Mengganti nama akun, paling panjang 120 karakter.', 'Changes the account name, at most 120 characters.'],
+	'PUT /api/me/avatar': ['Menyimpan foto profil. Hanya JPEG persegi, sisi paling besar 512 piksel dan ukuran paling besar 200 KB.', 'Stores the profile photo. Square JPEG only, at most 512 pixels per side and 200 KB.'],
+	'DELETE /api/me/avatar': ['Menghapus foto profil.', 'Removes the profile photo.'],
 	'GET /api/me/permissions': ['Peran dan izin akun di perusahaan aktif: peta modul ke daftar aksi.', 'Role and permissions in the active company: a map of module to actions.'],
 	'POST /api/me/password': ['Mengganti kata sandi akun.', 'Changes the account password.'],
 	'DELETE /api/me/password': ['Melepas login kata sandi beserta MFA-nya. Ditolak bila belum ada Eraya SSO tertaut. Kata sandi dikirim di badan JSON.', 'Removes password login and its MFA. Refused while no Eraya SSO is linked. The password goes in the JSON body.'],
@@ -804,6 +807,8 @@ export const FIELDS: Record<string, Text> = {
 	note: ['Catatan.', 'Note.'],
 	active: ['true = aktif.', 'true = active.'],
 	created_at: ['Waktu dibuat.', 'Creation time.'],
+	avatar: ['Foto profil JPEG dalam base64; null bila belum ada.', 'Profile photo as base64 JPEG; null when not set.'],
+	image: ['Foto JPEG dalam base64, tanpa awalan data:.', 'JPEG photo in base64, without the data: prefix.'],
 	at: ['Waktu kejadian.', 'Time of the event.'],
 	error: ['Kode galat.', 'Error code.'],
 	lines: ['Baris dokumen.', 'Document lines.'],

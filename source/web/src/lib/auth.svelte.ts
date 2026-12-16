@@ -1,6 +1,6 @@
 import { api, clearToken, getToken, refreshToken, setToken } from '#lib/api.ts';
 
-export type Account = { id: string; email: string; name: string; has_password: boolean; eraya_linked: boolean; mfa_enabled: boolean };
+export type Account = { id: string; email: string; name: string; has_password: boolean; eraya_linked: boolean; mfa_enabled: boolean; created_at: string; avatar: string | null };
 
 export const auth = $state<{ account: Account | null; ready: boolean }>({ account: null, ready: false });
 

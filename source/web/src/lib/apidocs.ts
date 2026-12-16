@@ -34,7 +34,7 @@ export const REQUIRED: Record<string, string> = {
 	ReportConfig: 'from to group_by', TaxOutInput: 'sales_invoice_id date buyer_name', TaxInInput: 'purchase_bill_id nsfp', DepositInput: 'tax_kind period amount billing_code ntpn paid_date',
 	WithholdingInInput: 'number kind date dpp pph_amount', TaxSerialsInput: 'year numbers', CoretaxRow: 'number status', StatementFormat: 'delimiter date_format date_col desc_col',
 	'POST /api/auth/register': 'email name password', 'POST /api/auth/verify-email': 'token', 'POST /api/auth/login': 'email password', 'POST /api/auth/forgot-password': 'email', 'POST /api/auth/reset-password': 'token password',
-	'POST /api/session/company': 'company_id', 'DELETE /api/company': 'confirm_name', 'POST /api/invitations/accept': 'token', 'POST /api/me/password': 'old new', 'DELETE /api/me/password': 'password', 'POST /api/me/mfa/enable': 'code', 'POST /api/me/mfa/disable': 'password code',
+	'POST /api/session/company': 'company_id', 'DELETE /api/company': 'confirm_name', 'POST /api/invitations/accept': 'token', 'PATCH /api/me': 'name', 'PUT /api/me/avatar': 'image', 'POST /api/me/password': 'old new', 'DELETE /api/me/password': 'password', 'POST /api/me/mfa/enable': 'code', 'POST /api/me/mfa/disable': 'password code',
 	'POST /api/company/invitations': 'email role_id', 'PATCH /api/company/members/{id}': 'role_id', 'PUT /api/company/roles/{id}/permissions': 'permissions', 'POST /api/accounts/template': 'template',
 	'POST /api/journals/{id}/reverse': 'date', 'POST /api/journals/post-bulk': 'ids', 'POST /api/periods/{id}/reopen': 'reason', 'POST /api/financing/loans/{id}/pay': 'date cash_account_id',
 	'POST /api/sales/quotes/{id}/status': 'status', 'POST /api/sales/quotes/{id}/invoice': 'date', 'POST /api/sales/receipts/{id}/apply': 'invoice_id amount date', 'POST /api/purchase/orders/{id}/status': 'status',
@@ -105,7 +105,7 @@ const SAMPLE: Record<string, unknown> = {
 	'POST /api/accounts/template.template': 'jasa', 'POST /api/sales/quotes/{id}/status.status': 'sent', 'POST /api/purchase/orders/{id}/status.status': 'sent', 'POST /api/tax/coretax/import.kind': 'faktur',
 	'POST /api/operator/tax/{table}/{id}/verification.verification': 'verified', 'POST /api/fx/rates.rate': '16250', 'POST /api/fx/rates/import.content': '2026-01-31;USD;16250',
 	'POST /api/operator/fx/tax/import.content': 'USD;16250,00', 'PUT /api/settings/numbering.doc_type': 'sales_invoice', 'PUT /api/settings/journal-prefix.prefix': 'JU', 'POST /api/me/mfa/enable.code': '123456', 'POST /api/me/mfa/disable.code': '123456',
-	class: 'asset', name: 'Contoh', description: 'Jasa konsultasi', code: 'K-001', email: 'nama@contoh.id', password: '<kata sandi>', old: '<kata sandi lama>', new: '<kata sandi baru>', token: '<token>',
+	class: 'asset', name: 'Contoh', description: 'Jasa konsultasi', code: 'K-001', email: 'nama@contoh.id', password: '<kata sandi>', old: '<kata sandi lama>', new: '<kata sandi baru>', token: '<token>', image: '<JPEG base64>', avatar: '<JPEG base64>',
 	currency: 'IDR', year: 2026, reason: 'Koreksi', lender: 'Bank Contoh', recipient: 'Budi', signer_name: 'Siti', source: 'PMK 72/2023', prefix: 'INV'
 };
 const BY_TYPE: Record<string, unknown> = { uuid: U, money: M, integer: 1, number: 1, boolean: true, date: '2026-01-31', month: '2026-01', datetime: '2026-01-31T09:00:00Z', object: {}, any: null, string: '…' };
