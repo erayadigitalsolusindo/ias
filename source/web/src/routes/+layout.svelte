@@ -177,6 +177,10 @@
 
 	const isPublic = $derived(publicPaths.includes(page.url.pathname));
 	const shell = $derived(!!auth.account && co.ready && co.list.length > 0 && !isPublic && page.url.pathname !== '/accept-invite' && page.url.pathname !== '/company/new');
+	const title = $derived.by(() => {
+		const w = shell ? wins.find((x) => x.id === activeId && !x.min) : undefined;
+		return w ? `${t(w.label)} · ${t('app.name')}` : t('app.name');
+	});
 	// Masuk lewat SSO kembali tanpa aksi pengguna, jadi peramban menolak layar penuh otomatis: tawarkan sekali per sesi.
 	$effect(() => {
 		if (embedded || !shell || document.fullscreenElement || sessionStorage.getItem('fsHint')) return;
@@ -226,6 +230,9 @@
 	}
 	const flags = { id: 'id', en: 'gb', ja: 'jp', ko: 'kr', zh: 'cn' };
 </script>
+
+<!-- Alamat tidak berubah saat pindah jendela, jadi judul tab mengikuti jendela aktif. Halaman login punya judul sendiri. -->
+<svelte:head>{#if page.url.pathname !== '/login'}<title>{title}</title>{/if}</svelte:head>
 
 {#snippet langSwitch()}
 	<button class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 text-lg text-primary-900 hover:opacity-80" title={t('lang.title')} onclick={() => langEl?.showModal()}><i class="icon-languages"></i></button>
