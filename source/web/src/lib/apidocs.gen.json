@@ -228,7 +228,8 @@
    "path": "/api/accounts/templates/{id}/apply",
    "auth": "bearer",
    "perms": [
-    "coa.accounts:create"
+    "coa.accounts:create",
+    "coa.accounts:view"
    ],
    "responses": [
     {
@@ -16440,6 +16441,15 @@
    {
     "name": "created_at",
     "type": "datetime"
+   },
+   {
+    "name": "company_id",
+    "type": "uuid",
+    "note": "perusahaan asal"
+   },
+   {
+    "name": "company_name",
+    "type": "string"
    }
   ],
   "CalendarMonth": [

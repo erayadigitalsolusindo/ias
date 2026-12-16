@@ -102,7 +102,7 @@
 	}
 	const remove = async (a: Acct) => (await ask(t('coa.confirmDelete'), 'danger')) && run(() => api(`/api/accounts/${a.id}`, undefined, 'DELETE'));
 	// ---- templat: bawaan (jasa/dagang) dan simpanan perusahaan; keduanya hanya untuk COA kosong ----
-	type Tpl = { id: string; name: string; accounts: number; created_at: string };
+	type Tpl = { id: string; name: string; accounts: number; created_at: string; company_id: string; company_name: string };
 	const tq = createQuery(() => ({ queryKey: ['coa-templates', co.active], queryFn: () => api<{ templates: Tpl[] }>('/api/accounts/templates') }));
 	const templates = $derived(tq.data?.templates ?? []);
 	const grouped = $derived(co.list.find((c) => c.id === co.active)?.company_type === 'group');
@@ -156,9 +156,9 @@
 		{#each templates as x (x.id)}
 			<li class="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
 				<i class="icon-bookmark text-primary-700" aria-hidden="true"></i>
-				<span class="min-w-0 flex-1 break-words font-medium">{x.name} <span class="font-normal text-slate-500">· {x.accounts} {t('coa.count')}</span></span>
+				<span class="min-w-0 flex-1 break-words font-medium">{x.name} <span class="font-normal text-slate-500">· {x.accounts} {t('coa.count')}{#if x.company_id !== co.active} · {t('coa.tpl.from')} {x.company_name}{/if}</span></span>
 				{#if can('coa.accounts', 'create') && !list.length}<button type="button" class="rounded border px-3 py-1.5 text-xs hover:bg-slate-100" onclick={() => applyTpl(x)}><i class="icon-clipboard-paste mr-1"></i>{t('coa.tpl.apply')}</button>{/if}
-				{#if can('coa.accounts', 'delete')}<button type="button" class="ic text-red-600" title={t('common.delete')} aria-label="{t('common.delete')}: {x.name}" onclick={() => removeTpl(x)}><i class="icon-trash-2"></i></button>{/if}
+				{#if can('coa.accounts', 'delete') && x.company_id === co.active}<button type="button" class="ic text-red-600" title={t('common.delete')} aria-label="{t('common.delete')}: {x.name}" onclick={() => removeTpl(x)}><i class="icon-trash-2"></i></button>{/if}
 			</li>
 		{:else}<li class="px-3 py-3 text-sm text-slate-500">{t('coa.tpl.none')}</li>{/each}
 	</ul>

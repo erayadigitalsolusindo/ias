@@ -232,6 +232,36 @@ func TestClearModules(t *testing.T) {
 	if sa != sb {
 		t.Fatal("COA dari templat tidak sama dengan aslinya")
 	}
+	// Perusahaan lain dalam organisasi yang sama memakai templat A; menghapusnya hanya dari perusahaan asal.
+	_, access, err := cs.Create(ctx, a, company.CompanyInput{Name: "PT clra cabang"})
+	must(err)
+	c, _ := as.ParseAccess(access)
+	l, err := svc.COATemplates(ctx, c)
+	must(err)
+	if len(l) != 1 || l[0].ID != tpl || l[0].CompanyID != a.Company || l[0].CompanyName != "PT clra" {
+		t.Fatalf("templat organisasi: %+v", l)
+	}
+	if l, _ = svc.COATemplates(ctx, B.cl); len(l) != 0 {
+		t.Fatalf("templat organisasi lain terlihat: %+v", l)
+	}
+	is(svc.DeleteCOATemplate(ctx, c, tpl), ErrNotFound, "hapus templat dari perusahaan lain")
+	must(svc.ApplyCOATemplate(ctx, c, tpl))
+	var sc string
+	in(c, shape, &sc)
+	if sc != sa {
+		t.Fatal("COA salinan di perusahaan lain berbeda")
+	}
+	// Anggota cabang yang bukan anggota perusahaan asal tidak melihat templatnya.
+	out := login("clrout")
+	must(db.WithCompany(ctx, pool, c.Company, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `INSERT INTO company_members (company_id, account_id, role_id) SELECT $1, $2, id FROM roles WHERE key = 'admin'`, c.Company, out.Account)
+		return err
+	}))
+	out.Company = c.Company
+	if l, err = svc.COATemplates(ctx, out); err != nil || len(l) != 0 {
+		t.Fatalf("templat perusahaan yang tidak diikuti: %v %+v", err, l)
+	}
+	is(svc.ApplyCOATemplate(ctx, out, tpl), ErrNotFound, "terapkan templat perusahaan yang tidak diikuti")
 	must(svc.DeleteCOATemplate(ctx, a, tpl))
 	in(a, `SELECT count(*) FROM activity_log WHERE action = 'data.clear'`, &n)
 	if n != 6 {

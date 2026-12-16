@@ -217,10 +217,10 @@ export const DESC: Record<string, Text> = {
 	// ---- Perusahaan ----
 	'GET /api/company/clear': ['Danger Zone: jumlah data tiap modul dan penghalangnya. Hanya pemilik perusahaan, bukan kunci API.', 'Danger zone: data counts per module and what blocks clearing. Company owner only, not API keys.'],
 	'POST /api/company/clear/{module}': ['Menghapus permanen semua data satu modul beserta jurnalnya (tidak bisa dibatalkan). Hanya pemilik perusahaan. CLEAR_BLOCKED bila masih ada penghalang.', 'Permanently deletes all data of one module with its journals (cannot be undone). Company owner only. CLEAR_BLOCKED while something blocks it.'],
-	'GET /api/accounts/templates': ['Templat COA yang disimpan perusahaan ini.', 'COA templates saved by this company.'],
+	'GET /api/accounts/templates': ['Templat COA dari semua perusahaan dalam organisasi yang sama yang COA-nya boleh Anda lihat.', 'COA templates of every company in the same organization whose COA you may view.'],
 	'POST /api/accounts/templates': ['Menyimpan seluruh COA saat ini sebagai templat. Nama harus unik.', 'Saves the whole current COA as a template. The name must be unique.'],
-	'DELETE /api/accounts/templates/{id}': ['Menghapus templat COA tersimpan; akun yang sudah ada tidak berubah.', 'Deletes a saved COA template; existing accounts are unchanged.'],
-	'POST /api/accounts/templates/{id}/apply': ['Mengisi COA dari templat tersimpan. Hanya bila COA kosong. Tanpa badan permintaan.', 'Fills the COA from a saved template. Only when the COA is empty. No request body.'],
+	'DELETE /api/accounts/templates/{id}': ['Menghapus templat COA milik perusahaan aktif; akun yang sudah ada tidak berubah.', 'Deletes a COA template of the active company; existing accounts are unchanged.'],
+	'POST /api/accounts/templates/{id}/apply': ['Mengisi COA dari templat tersimpan, termasuk milik perusahaan lain dalam organisasi yang sama. Hanya bila COA kosong. Tanpa badan permintaan.', 'Fills the COA from a saved template, including one from another company in the same organization. Only when the COA is empty. No request body.'],
 	'GET /api/companies': ['Semua perusahaan tempat akun ini menjadi anggota, beserta perannya dan perusahaan yang sedang aktif.', 'Every company this account belongs to, with its role and the currently active company.'],
 	'POST /api/companies': ['Membuat perusahaan baru dan menjadikan pemanggil pemiliknya. Jawabannya memuat token untuk perusahaan itu.', 'Creates a company and makes the caller its owner. The reply holds a token for that company.'],
 	'GET /api/company': ['Profil perusahaan aktif dan daftar langkah awal (onboarding).', 'Active company profile and its onboarding steps.'],

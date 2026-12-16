@@ -11,28 +11,62 @@ import (
 
 	"siak/internal/activity"
 	"siak/internal/auth"
+	"siak/internal/company"
 )
 
-// Templat COA milik perusahaan: salinan COA yang bisa diterapkan lagi ke COA kosong (mis. setelah dibersihkan).
+// Templat COA: salinan COA milik satu perusahaan, bisa diterapkan ke COA kosong di perusahaan mana pun dalam organisasi yang sama
+// asalkan akunnya juga berhak melihat COA perusahaan asalnya.
 type COATemplate struct {
-	ID        uuid.UUID `json:"id"`
-	Name      string    `json:"name"`
-	Accounts  int       `json:"accounts"` // jumlah akun
-	CreatedAt time.Time `json:"created_at"`
+	ID          uuid.UUID `json:"id"`
+	Name        string    `json:"name"`
+	Accounts    int       `json:"accounts"` // jumlah akun
+	CreatedAt   time.Time `json:"created_at"`
+	CompanyID   uuid.UUID `json:"company_id"` // perusahaan asal
+	CompanyName string    `json:"company_name"`
 }
 
-func (s *Service) COATemplates(ctx context.Context, cl auth.Claims) (out []COATemplate, err error) {
-	err = s.co.Do(ctx, cl, "coa", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, name, jsonb_array_length(accounts), created_at FROM coa_templates ORDER BY name`)
+// eachOrgCompany menjalankan fn di tiap perusahaan seorganisasi yang COA-nya boleh dilihat akun ini, perusahaan aktif lebih dulu.
+// Tiap perusahaan diperiksa lewat Do (keanggotaan, izin, RLS); yang tidak berhak atau ditangguhkan dilewati.
+func (s *Service) eachOrgCompany(ctx context.Context, cl auth.Claims, fn func(tx pgx.Tx, id uuid.UUID, name string) error) error {
+	type org struct {
+		ID   uuid.UUID
+		Name string
+	}
+	var list []org
+	err := s.co.Do(ctx, cl, "coa", "view", func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT c.id, c.name FROM companies c WHERE c.organization_id = (SELECT organization_id FROM companies WHERE id = $1)
+			AND (c.id = $1 OR EXISTS (SELECT 1 FROM company_members m WHERE m.company_id = c.id AND m.account_id = $2)) ORDER BY c.id <> $1, c.name`, cl.Company, cl.Account)
 		if err != nil {
 			return err
 		}
-		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[COATemplate])
+		list, err = pgx.CollectRows(rows, pgx.RowToStructByPos[org])
 		return err
 	})
-	if out == nil {
-		out = []COATemplate{}
+	if err != nil {
+		return err
 	}
+	for _, c := range list {
+		at := cl
+		at.Company = c.ID
+		err := s.co.Do(ctx, at, "coa", "view", func(tx pgx.Tx) error { return fn(tx, c.ID, c.Name) })
+		if err != nil && !errors.Is(err, company.ErrForbidden) && !errors.Is(err, company.ErrSuspended) {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Service) COATemplates(ctx context.Context, cl auth.Claims) (out []COATemplate, err error) {
+	out = []COATemplate{}
+	err = s.eachOrgCompany(ctx, cl, func(tx pgx.Tx, id uuid.UUID, name string) error {
+		rows, err := tx.Query(ctx, `SELECT id, name, jsonb_array_length(accounts), created_at, $1::uuid, $2::text FROM coa_templates ORDER BY name`, id, name)
+		if err != nil {
+			return err
+		}
+		l, err := pgx.CollectRows(rows, pgx.RowToStructByPos[COATemplate])
+		out = append(out, l...)
+		return err
+	})
 	return
 }
 
@@ -71,21 +105,30 @@ func (s *Service) DeleteCOATemplate(ctx context.Context, cl auth.Claims, id uuid
 
 // ApplyCOATemplate mengisi COA kosong dari templat tersimpan; aturannya sama dengan templat bawaan.
 func (s *Service) ApplyCOATemplate(ctx context.Context, cl auth.Claims, id uuid.UUID) error {
-	return s.co.Do(ctx, cl, "coa", "create", func(tx pgx.Tx) error {
-		var name string
-		if err := tx.QueryRow(ctx, `SELECT name FROM coa_templates WHERE id = $1`, id).Scan(&name); errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		} else if err != nil {
-			return err
+	var name, accounts string
+	var from uuid.UUID
+	err := s.eachOrgCompany(ctx, cl, func(tx pgx.Tx, _ uuid.UUID, _ string) error {
+		err := tx.QueryRow(ctx, `SELECT name, accounts::text, company_id FROM coa_templates WHERE id = $1`, id).Scan(&name, &accounts, &from)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
 		}
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if name == "" {
+		return ErrNotFound
+	}
+	return s.co.Do(ctx, cl, "coa", "create", func(tx pgx.Tx) error {
 		locked, err := emptyCOA(ctx, tx, cl.Company)
 		if err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `INSERT INTO gl_accounts (company_id, code, name, class, is_group, is_cash_bank, active, currency, pl_section, is_contra, must_have, sys_key, subledger, depr_method, locked)
 			SELECT $1, x.code, x.name, x.class, x.is_group, x.is_cash_bank, x.active, x.currency, x.pl_section, x.is_contra, x.must_have, x.sys_key, x.subledger, x.depr_method, $3
-			FROM coa_templates t, jsonb_to_recordset(t.accounts) AS x(code text, name text, class text, is_group bool, is_cash_bank bool, active bool, currency text, pl_section text,
-				is_contra bool, must_have bool, sys_key text, subledger text, depr_method text) WHERE t.id = $2 RETURNING currency`, cl.Company, id, locked)
+			FROM jsonb_to_recordset($2::jsonb) AS x(code text, name text, class text, is_group bool, is_cash_bank bool, active bool, currency text, pl_section text,
+				is_contra bool, must_have bool, sys_key text, subledger text, depr_method text) RETURNING currency`, cl.Company, accounts, locked)
 		if err != nil {
 			return err
 		}
@@ -98,14 +141,14 @@ func (s *Service) ApplyCOATemplate(ctx context.Context, cl auth.Claims, id uuid.
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, `UPDATE gl_accounts a SET parent_id = p.id FROM coa_templates t, jsonb_to_recordset(t.accounts) AS x(code text, parent text), gl_accounts p
-			WHERE t.id = $1 AND a.code = x.code AND p.code = x.parent`, id); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE gl_accounts a SET parent_id = p.id FROM jsonb_to_recordset($1::jsonb) AS x(code text, parent text), gl_accounts p
+			WHERE a.code = x.code AND p.code = x.parent`, accounts); err != nil {
 			return err
 		}
 		if err := markCOA(ctx, tx, cl.Company); err != nil {
 			return err
 		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "coa.template", "coa", name, map[string]any{"id": id, "accounts": len(curs)})
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "coa.template", "coa", name, map[string]any{"id": id, "accounts": len(curs), "from_company": from})
 	})
 }
 
