@@ -21,11 +21,16 @@ powershell -File scripts/ci.ps1         # semua cek
 Test RLS butuh `TEST_DATABASE_URL` & `TEST_DATABASE_OWNER_URL` (ada di `.env.example`); tanpa itu di-SKIP. Di PowerShell, muat `.env` ke environment sebelum `go test`.
 
 ## Data contoh
-Mengisi satu perusahaan contoh lengkap (semua modul, setahun 2026) dan satu cabang lewat API. Hanya ke localhost; berhenti bila sudah ada; perusahaan lain tidak disentuh.
+Mengisi satu perusahaan contoh lengkap (semua modul, setahun 2026) dan satu cabang lewat API. Berhenti bila sudah ada; perusahaan lain tidak disentuh.
 ```powershell
 $env:SEED_EMAIL='<email akun dev>'; $env:SEED_PASSWORD='<sandi>'; bun scripts/seed-demo.mjs
 ```
 Bila batas paket uji coba tercapai, skrip menaikkan langganan akun itu ke paket Konsultan lewat pembayaran sandbox.
+
+Mengisi perusahaan yang **sudah ada dan masih kosong** (boleh server https): tambahkan `SEED_API` dan `SEED_COMPANY`. Tanpa `SEED_CONFIRM=ya` skrip hanya memeriksa. Kurs (tabel bersama semua perusahaan), undangan email, tagihan paket, cabang, dan penutupan periode dilewati. Menghapusnya: Danger Zone di pengaturan perusahaan.
+```powershell
+$env:SEED_API='https://<domain>'; $env:SEED_COMPANY='<nama perusahaan>'; bun scripts/seed-demo.mjs
+```
 
 ## Referensi API
 Halaman `/settings/api` → Referensi API memuat semua endpoint. Setelah menambah/mengubah rute, parameter, atau tipe badan/respons:

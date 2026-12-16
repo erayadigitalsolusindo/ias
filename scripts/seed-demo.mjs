@@ -1,11 +1,16 @@
 // Data contoh lengkap untuk satu perusahaan (plus cabang untuk laporan grup), dibuat lewat API
-// supaya jurnal, stok, dan pajaknya mengikuti aturan aplikasi. Hanya untuk dev lokal.
+// supaya jurnal, stok, dan pajaknya mengikuti aturan aplikasi.
 //
 //   SEED_EMAIL=... SEED_PASSWORD=... bun scripts/seed-demo.mjs
 //
 // Aman diulang: berhenti bila perusahaan contoh sudah ada. Data perusahaan lain tidak disentuh.
-const BASE = process.env.SEED_API ?? 'http://localhost:8083';
-if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE).hostname)) throw new Error('Hanya boleh dijalankan ke localhost.');
+//
+// Perusahaan yang SUDAH ADA (boleh server https): SEED_API=https://... SEED_COMPANY='<nama>'. Tanpa SEED_CONFIRM=ya hanya memeriksa.
+// Ditolak bila perusahaan itu sudah berisi data. Yang berdampak ke luar perusahaan dilewati: kurs (tabel bersama semua
+// tenant), undangan email, tagihan paket, cabang baru. Periode dibiarkan terbuka supaya bisa dibersihkan lewat Danger Zone.
+const BASE = process.env.SEED_API ?? 'http://localhost:8083', TARGET = process.env.SEED_COMPANY?.trim();
+const LOCAL = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(BASE).hostname);
+if (!LOCAL && !(TARGET && BASE.startsWith('https://'))) throw new Error('Selain localhost wajib https dan SEED_COMPANY.');
 const { SEED_EMAIL: email, SEED_PASSWORD: password } = process.env;
 if (!email || !password) throw new Error('Isi SEED_EMAIL dan SEED_PASSWORD.');
 
@@ -57,12 +62,53 @@ async function makeCompany(body) {
 	}
 }
 
+// Akun templat dagang yang dipakai skrip ini; digit pertama menentukan golongannya.
+const BASE_CODES = '1101 1201 1301 1401 1402 1403 1413 1501 1502 1503 2101 2201 2301 2302 3101 3103 4101 4102 4201 5101 5102 5105 5201 5202 5203 5204 5205 5206 5207 5301'.split(' ');
+const CLASS = { 1: 'asset', 2: 'liability', 3: 'equity', 4: 'revenue', 5: 'expense' };
+
+const EXTRA = [
+	['1103', 'Bank BCA', 'asset', '1100', { is_cash_bank: true }], ['1104', 'Bank Mandiri', 'asset', '1100', { is_cash_bank: true }],
+	['1105', 'Bank BCA USD', 'asset', '1100', { is_cash_bank: true, currency: 'USD' }],
+	['1404', 'Kendaraan', 'asset', '1400'], ['1414', 'Akumulasi Penyusutan Kendaraan', 'asset', '1400', { is_contra: true }],
+	['2203', 'Utang PPh 21', 'liability', '2200'], ['2204', 'Utang PPh 23 & 4(2)', 'liability', '2200'], ['2305', 'Utang Konsinyasi', 'liability', '2300'],
+	['4203', 'Laba Selisih Kurs', 'revenue', '4200'], ['4204', 'Laba Penjualan Aset', 'revenue', '4200'],
+	['5208', 'Beban Transportasi & Pengiriman', 'expense', '5200'], ['5209', 'Beban Jasa Profesional', 'expense', '5200'], ['5303', 'Rugi Selisih Kurs', 'expense', '5300']
+];
+
+// Pindah ke perusahaan yang sudah ada dan pastikan masih kosong. Mengembalikan null bila belum dikonfirmasi.
+async function useCompany(companies, extra) {
+	const hit = companies.filter((c) => c.name.toLowerCase().includes(TARGET.toLowerCase()));
+	if (hit.length !== 1) throw new Error(`"${TARGET}" cocok dengan ${hit.length} perusahaan. Yang ada: ${companies.map((c) => c.name).join(', ')}`);
+	const co = hit[0];
+	token = (await call('POST', '/api/session/company', { company_id: co.id })).access_token;
+	const stop = [];
+	if (co.role !== 'owner') stop.push('akun ini bukan pemilik');
+	if (!co.npwp || !co.is_pkp) stop.push('NPWP dan status PKP belum diisi (laporan pajak akan kosong)');
+	if (co.fiscal_year_start_month !== 1) stop.push('tahun buku tidak mulai Januari');
+	const rows = (r) => (Array.isArray(r) ? r : Object.values(r ?? {}).find(Array.isArray)) ?? [];
+	for (const p of ['journals', 'partners', 'items', 'assets', 'warehouses', 'payroll/employees', 'sales/quotes', 'purchase/orders', 'financing/loans', 'cost-centers', 'units', 'item-categories']) {
+		const n = rows(await get(`/api/${p}`)).length;
+		if (n) stop.push(`/api/${p} sudah berisi ${n}+ baris`);
+	}
+	const accounts = (await get('/api/accounts')).accounts;
+	if (accounts.length) for (const code of [...BASE_CODES, ...extra.map((e) => e[0])]) {
+		const a = accounts.find((x) => x.code === code);
+		if (!a) { if (BASE_CODES.includes(code)) stop.push(`akun ${code} tidak ada di COA`); }
+		else if (a.is_group || a.class !== CLASS[code[0]]) stop.push(`akun ${code} ${a.name} bukan akun ${CLASS[code[0]]} biasa`);
+		else console.log(`  ${code} ${a.name}`);
+	}
+	console.log(`Perusahaan: ${co.name} (${accounts.length ? 'COA yang ada, periksa nama akun di atas' : 'COA kosong, diisi templat dagang'})`);
+	if (stop.length) throw new Error(`Tidak ada yang ditulis:\n - ${stop.join('\n - ')}`);
+	if (process.env.SEED_CONFIRM !== 'ya') { console.log('Pemeriksaan lolos, belum ada yang ditulis. Isi SEED_CONFIRM=ya untuk mengisi.'); return null; }
+	return co;
+}
+
 // Akun per kode, dengan pembuatan akun tambahan.
 async function chart(extra) {
-	await post('/api/accounts/template', { template: 'dagang' });
 	let list = (await get('/api/accounts')).accounts;
+	if (!list.length) { await post('/api/accounts/template', { template: 'dagang' }); list = (await get('/api/accounts')).accounts; }
 	const parent = (code) => list.find((a) => a.code === code)?.id;
-	for (const [code, name, cls, up, more] of extra) await post('/api/accounts', { code, name, class: cls, parent_id: parent(up), ...more });
+	for (const [code, name, cls, up, more] of extra) if (!parent(code)) await post('/api/accounts', { code, name, class: cls, parent_id: parent(up), ...more });
 	list = (await get('/api/accounts')).accounts;
 	return (code) => { const a = list.find((x) => x.code === code); if (!a) throw new Error(`Akun ${code} tidak ada`); return a.id; };
 }
@@ -77,36 +123,48 @@ async function postDrafts() {
 	}
 }
 
+async function groupAccounts() {
+	const gl = (await get('/api/accounts')).accounts.filter((a) => !a.is_group);
+	for (const a of gl) await post('/api/group/accounts', { code: a.code, name: a.name, class: a.class, pl_section: a.pl_section ?? '' });
+	return gl;
+}
+
+// Laporan grup: hanya akun perusahaan ini yang dipetakan (auto-map menyentuh semua perusahaan seorganisasi).
+async function finishTarget(co) {
+	const accounts = (await get('/api/group/accounts')).accounts ?? [];
+	if (accounts.length) console.log('Akun grup sudah ada: pemetaan laporan grup dilewati.');
+	else {
+		const gl = await groupAccounts(), by = Object.fromEntries((await get('/api/group/accounts')).accounts.map((a) => [a.code, a.id]));
+		for (const a of gl) await put('/api/group/map', { company_id: co.id, account_id: a.id, group_account_id: by[a.code] });
+	}
+	console.log(`\nSelesai: "${co.name}".`);
+}
+
 async function main() {
 	await login();
 	const { companies } = await get('/api/companies');
-	if (companies.some((c) => c.name === NAME)) { console.log(`"${NAME}" sudah ada. Tidak ada yang diubah.`); return; }
+	const target = TARGET ? await useCompany(companies, EXTRA) : null;
+	if (TARGET && !target) return;
+	if (!target && companies.some((c) => c.name === NAME)) { console.log(`"${NAME}" sudah ada. Tidak ada yang diubah.`); return; }
 
 	console.log('Perusahaan, akun, dan pengaturan…');
-	await makeCompany({ name: NAME, npwp: '0012345678901000', is_pkp: true, fiscal_year_start_month: 1, company_type: 'single', group_company_name: '' });
-	const A = await chart([
-		['1103', 'Bank BCA', 'asset', '1100', { is_cash_bank: true }], ['1104', 'Bank Mandiri', 'asset', '1100', { is_cash_bank: true }],
-		['1105', 'Bank BCA USD', 'asset', '1100', { is_cash_bank: true, currency: 'USD' }],
-		['1404', 'Kendaraan', 'asset', '1400'], ['1414', 'Akumulasi Penyusutan Kendaraan', 'asset', '1400', { is_contra: true }],
-		['2203', 'Utang PPh 21', 'liability', '2200'], ['2204', 'Utang PPh 23 & 4(2)', 'liability', '2200'], ['2305', 'Utang Konsinyasi', 'liability', '2300'],
-		['4203', 'Laba Selisih Kurs', 'revenue', '4200'], ['4204', 'Laba Penjualan Aset', 'revenue', '4200'],
-		['5208', 'Beban Transportasi & Pengiriman', 'expense', '5200'], ['5209', 'Beban Jasa Profesional', 'expense', '5200'], ['5303', 'Rugi Selisih Kurs', 'expense', '5300']
-	]);
+	if (!target) await makeCompany({ name: NAME, npwp: '0012345678901000', is_pkp: true, fiscal_year_start_month: 1, company_type: 'single', group_company_name: '' });
+	const A = await chart(EXTRA);
 	const bca = A('1103'), mandiri = A('1104'), kas = A('1101'), usd = A('1105');
-	await put('/api/tax/profile', { nitku: '0012345678901000000000', tax_address: 'Jl. Gatot Subroto Kav. 21, Jakarta Selatan', pkp_since: '2020-01-02' });
+	if (!target) await put('/api/tax/profile', { nitku: '0012345678901000000000', tax_address: 'Jl. Gatot Subroto Kav. 21, Jakarta Selatan', pkp_since: '2020-01-02' });
 	await put('/api/sales/settings', { ar_account_id: A('1201'), revenue_account_id: A('4102'), tax_account_id: A('2201'), advance_account_id: A('2302'), term_days: 30 });
 	await put('/api/purchase/settings', { ap_account_id: A('2101'), expense_account_id: A('5102'), tax_account_id: A('1503'), advance_account_id: A('1502'), cash_account_id: bca, pph_account_id: A('2204'), term_days: 30 });
 	await put('/api/inventory/settings', { valuation: 'average', allow_negative: false, consign_account_id: A('2305') });
 	await put('/api/assets/settings', { asset_account_id: A('1403'), accum_account_id: A('1413'), depr_expense_account_id: A('5205'), gain_loss_account_id: A('4204') });
 	await put('/api/payroll/settings', { salary_account_id: A('5201'), pph21_account_id: A('2203'), cash_account_id: bca });
 	for (const [c, bank, no] of [[bca, 'Bank Central Asia', '0351234567'], [mandiri, 'Bank Mandiri', '1270009876543'], [usd, 'Bank Central Asia', '0359876543']])
-		await put(`/api/bank-accounts/${c}`, { bank_name: bank, account_number: no, account_name: NAME });
+		await put(`/api/bank-accounts/${c}`, { bank_name: bank, account_number: no, account_name: target?.name ?? NAME });
 
 	// Kurs contoh (angka karangan, bukan kurs resmi).
 	const rate = (m) => 16100 + m * 35;
 	await put('/api/fx/currencies/USD', { active: true });
-	await put('/api/fx/settings', { gain_account_id: A('4203'), loss_account_id: A('5303'), auto_fetch: false });
-	for (let m = 1; m <= LAST; m++) for (const d of [1, 10, 15, 20, 28]) if (`${Y}-${pad(m)}-${pad(d)}` <= TODAY) await post('/api/fx/rates', { currency: 'USD', date: day(m, d), rate: String(rate(m) + d), note: 'Data contoh' });
+	await put('/api/fx/settings', { gain_account_id: A('4203'), loss_account_id: A('5303'), auto_fetch: target ? (await get('/api/fx/settings')).auto_fetch : false });
+	if (!target) for (let m = 1; m <= LAST; m++) for (const d of [1, 10, 15, 20, 28]) if (`${Y}-${pad(m)}-${pad(d)}` <= TODAY) await post('/api/fx/rates', { currency: 'USD', date: day(m, d), rate: String(rate(m) + d), note: 'Data contoh' });
 
 	console.log('Data master…');
 	const id = async (p, b) => (await post(p, b))?.id;
@@ -311,6 +369,7 @@ async function main() {
 		const asOf = new Date(Date.UTC(Y, m, 0)).toISOString().slice(0, 10), r = await get(`/api/banking/reconcile?account_id=${bca}&as_of=${asOf}`), rows = r.lines;
 		await post('/api/banking/reconcile', { account_id: bca, as_of: asOf, statement_balance: r.book_balance, note: `Rekening koran ${pad(m)}/${Y}`, marked: rows.filter((x) => !x.matched).map((x) => x.journal_id) });
 	}
+	if (target) return finishTarget(target);
 	for (const p of (await get('/api/periods')).periods.filter((p) => (p.start_date ?? p.starts_on ?? p.start) < `${Y}-07-01`)) await post(`/api/periods/${p.id}/close`);
 	const role = (await get('/api/company/roles')).roles?.find((r) => r.key === 'accountant' || r.key === 'staff' || r.key !== 'owner');
 	if (role) for (const e of ['akuntan@example.test', 'kasir@example.test']) await post('/api/company/invitations', { email: e, role_id: role.id });
@@ -326,8 +385,7 @@ async function main() {
 		await post('/api/banking/payment', { date: day(m, 13), memo: 'Pembelian barang', amount: rp(int(22, 30) * 1e6), cash_account_id: B('1102'), account_id: B('5102') });
 		await post('/api/banking/payment', { date: day(m, 14), memo: 'Gaji & operasional', amount: rp(int(9, 13) * 1e6), cash_account_id: B('1102'), account_id: B('5201') });
 	}
-	const gl = (await get('/api/accounts')).accounts.filter((a) => !a.is_group);
-	for (const a of gl) await post('/api/group/accounts', { code: a.code, name: a.name, class: a.class, pl_section: a.pl_section ?? '' });
+	await groupAccounts();
 	await post('/api/group/auto-map', {});
 	token = (await call('POST', '/api/session/company', { company_id: mainId })).access_token;
 
