@@ -45,7 +45,7 @@
 		<label>{t('rpt.from')}<input type="date" bind:value={from} class="mt-1 block rounded border bg-white px-2 py-1" /></label>
 		<label>{t('rpt.to')}<input type="date" bind:value={to} class="mt-1 block rounded border bg-white px-2 py-1" /></label>
 		<button class="rounded bg-orange-600 px-3 py-2 text-white hover:bg-orange-700">{t('rpt.show')}</button>
-		<button type="button" class="rounded border bg-white px-3 py-2 hover:bg-slate-100" onclick={() => q.data && downloadCsv(`neraca-saldo-${applied.to}.csv`, ['Kode', 'Nama akun', 'Saldo awal', 'Debit', 'Kredit', 'Saldo akhir'], q.data.rows.map((r) => [r.code, r.name, r.opening, r.debit, r.credit, r.closing]))}>{t('exp.csv')}</button>
+		<button type="button" class="rounded border bg-white px-3 py-2 hover:bg-slate-100" onclick={() => q.data && downloadCsv(`neraca-saldo-${applied.to}.csv`, [t('coa.code'), t('coa.name'), t('rpt.opening'), t('jr.debit'), t('jr.credit'), t('rpt.closing')], q.data.rows.map((r) => [r.code, r.name, r.opening, r.debit, r.credit, r.closing]))}>{t('exp.csv')}</button>
 		<button type="button" class="rounded border bg-white px-3 py-2 hover:bg-slate-100" onclick={printPage}>{t('exp.print')}</button>
 	</form>
 	{#if q.isError}<p class="mt-4 text-red-600">{te(errKey(q.error))}</p>{/if}

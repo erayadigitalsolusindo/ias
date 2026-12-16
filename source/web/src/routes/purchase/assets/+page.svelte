@@ -112,11 +112,11 @@
 	}
 	const methodLabel = (m: string) => (m === 'declining_balance' ? t('as.declining') : m === 'double_declining' ? t('as.ddb') : m === 'sum_of_years' ? t('as.syd') : t('as.straight'));
 	function exportSchedule() {
-		downloadCsv(`jadwal-penyusutan-${year}.csv`, ['number', 'name', 'period', 'amount', 'accum_after', 'book_after', 'posted'],
+		downloadCsv(`jadwal-penyusutan-${year}.csv`, [t('as.number'), t('as.name'), t('as.period'), t('as.deprAmount'), t('as.accum'), t('as.book'), t('jr.posted')],
 			(sched.data ?? []).map((r) => [r.number, r.name, r.period, r.amount, r.accum_after, r.book_after, r.posted ? 1 : 0]));
 	}
 	function exportRegister() {
-		downloadCsv(`daftar-aset-${asOf}.csv`, ['number', 'name', 'category', 'acquired_on', 'cost', 'accum', 'book'],
+		downloadCsv(`daftar-aset-${asOf}.csv`, [t('as.number'), t('as.name'), t('as.category'), t('as.acquiredOn'), t('as.cost'), t('as.accum'), t('as.book')],
 			(reg.data?.assets ?? []).map((a) => [a.number, a.name, a.category, a.acquired_on, a.cost, a.accum, a.book]));
 	}
 	const cell = 'text-right font-mono';

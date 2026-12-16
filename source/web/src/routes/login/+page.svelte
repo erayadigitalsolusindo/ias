@@ -111,7 +111,7 @@
 					<div class="relative mt-1.5">
 						<i class="icon-lock absolute top-1/2 -translate-y-1/2 start-3 text-[14px] text-tertiary"></i>
 						<input id="password" type={show ? 'text' : 'password'} bind:value={password} placeholder="••••••••" autocomplete="current-password" class="w-full ps-9 pe-9 py-2.5 rounded-lg text-[12.5px] outline-none bg-sunken-bordered" />
-						<button type="button" class="absolute top-1/2 -translate-y-1/2 end-3 text-tertiary" aria-label="toggle password" onclick={() => (show = !show)}>
+						<button type="button" class="absolute top-1/2 -translate-y-1/2 end-3 text-tertiary" aria-label={t('ui.showPass')} onclick={() => (show = !show)}>
 							<i class={show ? 'icon-eye-off text-[14px]' : 'icon-eye text-[14px]'}></i>
 						</button>
 					</div>

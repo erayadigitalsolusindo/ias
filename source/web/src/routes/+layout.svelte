@@ -4,7 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
-	import { i18n, locales, localeNames, setLocale, t } from '#lib/i18n/index.svelte.ts';
+	import { i18n, locales, localeNames, setLocale, t, te } from '#lib/i18n/index.svelte.ts';
 	import type { Key } from '#lib/i18n/index.svelte.ts';
 	import { auth, initAuth, loadMe, logout } from '#lib/auth.svelte.ts';
 	import { co, loadCompanies, resetCompanies, switchCompany } from '#lib/company.svelte.ts';
@@ -147,7 +147,7 @@
 	}
 	if (!embedded) (window as any).__siakEsc = () => document.fullscreenElement && exitFull();
 	const hhmm = $derived(now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':'));
-	const tgl = $derived(now.toLocaleDateString(i18n.locale === 'en' ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'short', year: 'numeric' }));
+	const tgl = $derived(now.toLocaleDateString(i18n.locale === 'en' ? 'en-GB' : i18n.locale, { day: 'numeric', month: 'short', year: 'numeric' }));
 
 	onMount(() => {
 		initTheme();
@@ -249,7 +249,7 @@
 {/snippet}
 
 {#snippet themeBtn()}
-	<button class="flex h-10 w-10 items-center justify-center rounded-full text-lg {theme.dark ? 'bg-indigo-100 text-indigo-600' : 'bg-amber-100 text-amber-600'} hover:opacity-80" title={theme.dark ? 'Light' : 'Dark'} onclick={toggleTheme}><i class="{theme.dark ? 'icon-moon' : 'icon-sun'}"></i></button>
+	<button class="flex h-10 w-10 items-center justify-center rounded-full text-lg {theme.dark ? 'bg-indigo-100 text-indigo-600' : 'bg-amber-100 text-amber-600'} hover:opacity-80" title={t(theme.dark ? 'ui.light' : 'ui.dark')} onclick={toggleTheme}><i class="{theme.dark ? 'icon-moon' : 'icon-sun'}"></i></button>
 {/snippet}
 
 <QueryClientProvider {client}>
@@ -266,12 +266,12 @@
 						<div class="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 p-1 shadow-sm">
 							<button class="flex h-10 w-10 items-center justify-center rounded-full text-lg {menuOpen ? 'bg-primary-800 text-white' : 'bg-primary-100 text-primary-900'} hover:opacity-80" title={t('win.menu')} onclick={() => (menuOpen = !menuOpen)}><i class="icon-{menuOpen ? 'x' : 'layout-grid'}"></i></button>
 							{@render langSwitch()}
-							<button class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-lg text-slate-600 hover:opacity-80" title="Fullscreen" onclick={toggleFull}><i class="{full ? 'icon-minimize' : 'icon-maximize'}"></i></button>
+							<button class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-lg text-slate-600 hover:opacity-80" title={t('fs.enter')} onclick={toggleFull}><i class="{full ? 'icon-minimize' : 'icon-maximize'}"></i></button>
 						</div>
 						<details class="relative">
 							<summary class="flex cursor-pointer list-none items-center gap-2 rounded-full bg-slate-100 py-1 pl-1 pr-3 hover:opacity-90">
 								<Avatar class="h-10 w-10 text-sm" />
-								<span class="hidden max-w-48 text-left leading-tight sm:block"><span class="block truncate text-sm font-semibold">{auth.account?.name}</span><span class="block truncate text-xs capitalize text-slate-500">{perms.role}</span></span>
+								<span class="hidden max-w-48 text-left leading-tight sm:block"><span class="block truncate text-sm font-semibold">{auth.account?.name}</span><span class="block truncate text-xs capitalize text-slate-500">{te(`role.${perms.role}`)}</span></span>
 								<i class="icon-chevron-down text-slate-500"></i>
 							</summary>
 							<div class="absolute right-0 z-50 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">

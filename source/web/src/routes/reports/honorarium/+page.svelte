@@ -27,11 +27,11 @@
 	] : []);
 	function csv() {
 		if (!v) return;
-		downloadCsv(`honorarium-pph26-${year}.csv`, ['Bagian', 'Tanggal', 'Penerima', 'Jenis/Negara', 'NPWP', 'Bruto', 'DPP', 'Tarif %', 'Pajak', 'Keterangan'], [
+		downloadCsv(`honorarium-pph26-${year}.csv`, [t('ui.part'), t('pr.date'), t('ro.hon.recipient'), `${t('ro.hon.kind')}/${t('ro.hon.country')}`, 'NPWP', t('ro.gross'), 'DPP', `${t('tax.rate')} %`, t('company.new.tax'), t('ro.hon.note')], [
 			...v.honoraria.map((h) => ['PPh 21', h.date, h.recipient, kind(h.kind), excelText(h.npwp), h.gross, h.dpp, '', h.pph21, h.note]),
-			['PPh 21 - Total', '', '', '', '', v.honor_gross, '', '', v.honor_pph21, ''],
+			[`PPh 21 - ${t('ro.total')}`, '', '', '', '', v.honor_gross, '', '', v.honor_pph21, ''],
 			...v.foreign.map((f) => ['PPh 26', f.date, f.recipient, f.country, '', f.gross, f.gross, f.rate, f.pph26, f.note]),
-			['PPh 26 - Total', '', '', '', '', v.foreign_gross, '', '', v.foreign_pph26, '']
+			[`PPh 26 - ${t('ro.total')}`, '', '', '', '', v.foreign_gross, '', '', v.foreign_pph26, '']
 		]);
 	}
 </script>

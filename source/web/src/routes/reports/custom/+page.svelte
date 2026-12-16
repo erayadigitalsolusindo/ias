@@ -46,7 +46,7 @@
 	}
 	function exportCsv() {
 		const c = shown.length ? shown : cols;
-		downloadCsv('laporan-kustom.csv', ['key', 'label', ...c], (result?.rows ?? []).map((r) => [r.key, r.label, ...c.map((k) => r[k as 'debit'])]));
+		downloadCsv('laporan-kustom.csv', [t('coa.code'), t(`cr.g.${result?.config.group_by}` as Key), ...c.map((k) => t(`cr.c.${k}` as Key))], (result?.rows ?? []).map((r) => [r.key, r.label, ...c.map((k) => r[k as 'debit'])]));
 	}
 	const num = 'text-right font-mono';
 </script>

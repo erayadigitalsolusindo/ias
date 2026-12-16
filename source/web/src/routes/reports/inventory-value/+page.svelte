@@ -16,7 +16,7 @@
 	const n = (x: number) => x.toLocaleString('id-ID', { maximumFractionDigits: 4 });
 	const cell = 'text-right font-mono';
 	function csv() {
-		if (v) downloadCsv(`nilai-persediaan-${asOf}.csv`, ['Kode', 'Barang', 'Gudang', 'Qty', 'Biaya rata-rata', 'Nilai'], v.rows.map((r) => [r.code, r.name, r.warehouse_code, r.qty, r.avg_cost, r.value]));
+		if (v) downloadCsv(`nilai-persediaan-${asOf}.csv`, [t('mst.code'), t('sl.item'), t('inv.warehouse'), t('sl.qty'), t('inv.avgCost'), t('inv.value')], v.rows.map((r) => [r.code, r.name, r.warehouse_code, r.qty, r.avg_cost, r.value]));
 	}
 </script>
 

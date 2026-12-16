@@ -21,8 +21,8 @@
 	const n = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 4 });
 	const cell = 'text-right font-mono';
 	function csv() {
-		if (c) downloadCsv(`kartu-stok-${c.code}.csv`, ['Tanggal', 'Dokumen', 'Jenis', 'Gudang', 'Qty', 'Nilai', 'Saldo qty', 'Saldo nilai', 'Pemilik sah', 'Penanggung biaya', 'Penerima manfaat'],
-			c.rows.map((r) => [r.date, r.ref, r.kind, r.warehouse, r.qty, r.value, r.bal_qty, r.bal_value, r.legal_owner ?? '', r.financial_party ?? '', r.beneficiary ?? '']));
+		if (c) downloadCsv(`kartu-stok-${c.code}.csv`, [t('jr.date'), t('inv.doc'), t('inv.docKind'), t('inv.warehouse'), t('sl.qty'), t('inv.value'), t('inv.balQty'), t('inv.balValue'), t('inv.legalOwner'), t('inv.financialParty'), t('inv.beneficiary')],
+			c.rows.map((r) => [r.date, r.ref, t(`inv.move.${r.kind}` as Key), r.warehouse, r.qty, r.value, r.bal_qty, r.bal_value, r.legal_owner ?? '', r.financial_party ?? '', r.beneficiary ?? '']));
 	}
 </script>
 

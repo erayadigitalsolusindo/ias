@@ -50,7 +50,7 @@
 	] : []);
 	const span = (r: { from: string; to: string }) => `${shortDate(r.from)} – ${shortDate(r.to)}`;
 	const plain = (c?: number) => (c === undefined ? '' : (c / 100).toFixed(2));
-	const csv = () => downloadCsv(`laba-rugi-${from}-${to}.csv`, ['Kode', 'Keterangan', `${from} s/d ${to}`, ...(past ? [`${past.from} s/d ${past.to}`, 'Perubahan'] : [])],
+	const csv = () => downloadCsv(`laba-rugi-${from}-${to}.csv`, [t('coa.code'), t('st.desc'), `${from} – ${to}`, ...(past ? [`${past.from} – ${past.to}`, t('st.change')] : [])],
 		lines.map((l) => [l.code ?? '', l.label, plain(l.amt), ...(past ? [plain(l.prev), l.amt === undefined ? '' : plain(l.amt - (l.prev ?? 0))] : [])]));
 </script>
 

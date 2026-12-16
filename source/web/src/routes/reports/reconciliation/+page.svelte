@@ -16,7 +16,7 @@
 	const cell = 'text-right font-mono';
 	const label = (k: string) => (k === 'ar' ? t('rc.ar') : k === 'ap' ? t('rc.ap') : t('rc.inventory'));
 	function csv() {
-		if (v) downloadCsv(`rekonsiliasi-${asOf}.csv`, ['Buku pembantu', 'Akun', 'Buku besar', 'Buku pembantu', 'Selisih'], v.rows.map((r) => [label(r.key), `${r.code} ${r.name}`, r.gl, r.sub, r.diff]));
+		if (v) downloadCsv(`rekonsiliasi-${asOf}.csv`, [t('rc.ledger'), t('rpt.account'), t('rc.gl'), t('rc.sub'), t('rc.diff')], v.rows.map((r) => [label(r.key), `${r.code} ${r.name}`, r.gl, r.sub, r.diff]));
 	}
 </script>
 

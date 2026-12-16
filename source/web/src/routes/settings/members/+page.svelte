@@ -173,7 +173,7 @@
 								<tr class="border-t bg-slate-50/70 font-medium">
 									<td class="px-3 py-2">
 										<div class="flex items-center gap-2">
-											{#if !single(g)}<button class="grid h-5 w-5 place-items-center rounded hover:bg-slate-200" data-noicon aria-label="toggle" onclick={() => toggleOpen(g.module)}><i class="icon-chevron-down transition {collapsed.has(g.module) ? '-rotate-90' : ''}"></i></button>{:else}<span class="w-5"></span>{/if}
+											{#if !single(g)}<button class="grid h-5 w-5 place-items-center rounded hover:bg-slate-200" data-noicon aria-label={t('ui.toggle')} onclick={() => toggleOpen(g.module)}><i class="icon-chevron-down transition {collapsed.has(g.module) ? '-rotate-90' : ''}"></i></button>{:else}<span class="w-5"></span>{/if}
 											{te(`mod.${g.module}`)}
 											<span class="rounded-full bg-white px-2 text-[10px] font-normal text-slate-500 ring-1 ring-slate-200">{all.filter((k) => sel(cur).has(k)).length}/{all.length}</span>
 										</div>

@@ -20,15 +20,15 @@
 	function csv() {
 		if (!v) return;
 		const rows: (string | number)[][] = [];
-		for (const [side, s] of [['PPN keluaran', v.output], ['PPN masukan', v.input]] as [string, Section][]) {
+		for (const [side, s] of [[t('txr.output'), v.output], [t('txr.input'), v.input]] as [string, Section][]) {
 			for (const l of s.lines) rows.push([side, l.code, l.name, pct(l.rate), l.count, l.dpp, l.tax]);
-			rows.push([side, 'Total', '', '', '', s.dpp, s.tax]);
-			rows.push([side, 'Buku besar', s.account_code, s.account_name, '', s.gl, '']);
-			rows.push([side, 'Selisih', '', '', '', s.diff, '']);
+			rows.push([side, t('ro.total'), '', '', '', s.dpp, s.tax]);
+			rows.push([side, t('rc.gl'), s.account_code, s.account_name, '', s.gl, '']);
+			rows.push([side, t('rc.diff'), '', '', '', s.diff, '']);
 		}
-		for (const l of v.pph.lines) rows.push(['PPh dipotong', l.code, l.name, pct(l.rate), l.count, l.dpp, l.tax]);
-		if (Number(v.input.non_creditable)) rows.push(['PPN masukan tak kreditabel', '', '', '', '', '', v.input.non_creditable]);
-		downloadCsv(`rekap-pajak-${from}-${to}.csv`, ['Bagian', 'Kode', 'Nama', 'Tarif', 'Dokumen', 'DPP', 'PPN'], rows);
+		for (const l of v.pph.lines) rows.push([t('txr.pph'), l.code, l.name, pct(l.rate), l.count, l.dpp, l.tax]);
+		if (Number(v.input.non_creditable)) rows.push([t('txr.nonCreditable'), '', '', '', '', '', v.input.non_creditable]);
+		downloadCsv(`rekap-pajak-${from}-${to}.csv`, [t('ui.part'), t('txr.code'), t('mst.name'), t('tax.rate'), t('txr.docs'), 'DPP', t('sl.ppn')], rows);
 	}
 </script>
 

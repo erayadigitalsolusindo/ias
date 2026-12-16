@@ -132,7 +132,7 @@
 				<thead><tr class="text-left text-slate-500"><th class="py-1">{t('fx.date')}</th><th class="text-right">{t('fx.rate')}</th><th>{t('fx.source')}</th><th>{t('fx.note')}</th></tr></thead>
 				<tbody>
 					{#each rates.data?.rates ?? [] as r (r.id)}
-						<tr class="border-t"><td class="py-1">{r.date}</td><td class="text-right font-mono">{Number(r.rate).toLocaleString('id-ID', { maximumFractionDigits: 10 })}</td><td>{r.source}</td><td>{r.note}</td></tr>
+						<tr class="border-t"><td class="py-1">{r.date}</td><td class="text-right font-mono">{Number(r.rate).toLocaleString('id-ID', { maximumFractionDigits: 10 })}</td><td>{te(`fx.src.${r.source}`)}</td><td>{r.note}</td></tr>
 					{:else}
 						<tr><td colspan="4" class="py-3 text-slate-500">{t('mst.none')}</td></tr>
 					{/each}

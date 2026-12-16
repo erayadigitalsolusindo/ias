@@ -21,10 +21,11 @@
 	const err = $derived((view === 'aging' ? aging : view === 'card' ? card : sales).error);
 	const ag = $derived(aging.data), cd = $derived(card.data), sl = $derived(sales.data);
 
+	const kindName = (e: { kind: string }) => t(e.kind === 'bill' ? 'pu.bill' : e.kind === 'debit_note' ? 'pu.debitNote' : 'nav.purchasePayments');
 	function csv() {
-		if (view === 'aging' && ag) downloadCsv(`umur-hutang-${asOf}.csv`, ['Pemasok', 'Belum JT', '1-30', '31-60', '61-90', '>90', 'Total'], [...ag.rows, ag.totals].map((r) => [r.customer_name ?? 'Total', r.current, r.d1_30, r.d31_60, r.d61_90, r.over90, r.total]));
-		if (view === 'card' && cd) downloadCsv(`kartu-hutang.csv`, ['Tanggal', 'Referensi', 'Jenis', 'Debit', 'Kredit', 'Saldo'], cd.entries.map((e) => [e.date, e.ref, e.kind, e.debit, e.credit, e.balance]));
-		if (view === 'report' && sl) downloadCsv(`pembelian-${from}-${to}.csv`, ['Tanggal', 'Nomor', 'Jenis', 'Pemasok', 'DPP', 'PPN', 'Total'], sl.rows.map((r) => [r.date, r.number, r.kind, r.customer_name, r.net, r.tax, r.total]));
+		if (view === 'aging' && ag) downloadCsv(`umur-hutang-${asOf}.csv`, [t('pu.supplier'), t('sl.notDue'), '1-30', '31-60', '61-90', '>90', t('sl.total')], [...ag.rows, ag.totals].map((r) => [r.customer_name || t('sl.total'), r.current, r.d1_30, r.d31_60, r.d61_90, r.over90, r.total]));
+		if (view === 'card' && cd) downloadCsv(`kartu-hutang.csv`, [t('jr.date'), t('sl.ref'), t('sl.kind'), t('sl.debit'), t('sl.credit'), t('sl.balance')], cd.entries.map((e) => [e.date, e.ref, kindName(e), e.debit, e.credit, e.balance]));
+		if (view === 'report' && sl) downloadCsv(`pembelian-${from}-${to}.csv`, [t('jr.date'), t('sl.number'), t('sl.kind'), t('pu.supplier'), 'DPP', t('sl.ppn'), t('sl.total')], sl.rows.map((r) => [r.date, r.number, kindName(r), r.customer_name, r.net, r.tax, r.total]));
 	}
 	const cell = 'text-right font-mono';
 </script>

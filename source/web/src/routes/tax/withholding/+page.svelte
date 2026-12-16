@@ -71,6 +71,7 @@
 		error = '';
 		try { await api(`/api/tax/withholding/in/${r.id}`, {}, 'DELETE'); await refresh(); } catch (x) { error = errKey(x); }
 	}
+	const KINDS: Record<string, string> = { ppn: 'PPN', pph23: 'PPh 23', pph4_2: 'PPh 4(2)', pph_final: 'PPh final' };
 	const cell = 'text-right font-mono';
 </script>
 
@@ -119,7 +120,7 @@
 			<label class="text-sm">{t('wh.taxKind')}
 				<select bind:value={dKind} class="mt-1 block rounded border px-2 py-1">
 					<option value="ppn">PPN</option><option value="pph23">PPh 23</option><option value="pph4_2">PPh 4(2)</option>
-					<option value="pph_final">PPh final</option><option value="other">Lain</option>
+					<option value="pph_final">PPh final</option><option value="other">{t('fn.other')}</option>
 				</select>
 			</label>
 			<label class="text-sm">{t('wh.period')}<input type="month" bind:value={dPeriod} class="mt-1 block rounded border px-2 py-1" /></label>
@@ -144,8 +145,8 @@
 			<thead><tr class="text-left text-slate-500"><th class="py-1">{t('wh.taxKind')}</th><th>{t('wh.period')}</th><th>{t('wh.date')}</th><th>{t('wh.billing')}</th><th>NTPN</th><th class="text-right">{t('wh.amount')}</th><th></th></tr></thead>
 			<tbody>
 				{#each deposits.data ?? [] as d (d.id)}
-					<tr class="border-t"><td class="py-1">{d.tax_kind}</td><td>{d.period}</td><td>{d.paid_date}</td>
-						<td class="font-mono text-xs">{d.billing_code}</td><td class="font-mono text-xs">{d.ntpn}</td><td class={cell}>{fmtMoney(d.amount)}<div class="text-xs text-slate-500">{d.slips} slip · {fmtMoney(d.covered)}</div></td>
+					<tr class="border-t"><td class="py-1">{KINDS[d.tax_kind] ?? t('fn.other')}</td><td>{d.period}</td><td>{d.paid_date}</td>
+						<td class="font-mono text-xs">{d.billing_code}</td><td class="font-mono text-xs">{d.ntpn}</td><td class={cell}>{fmtMoney(d.amount)}<div class="text-xs text-slate-500">{d.slips} {t('ro.wh.unit')} · {fmtMoney(d.covered)}</div></td>
 						<td class="text-right">{#if can('purchase.tax', 'delete')}<button class="rounded border px-2 py-1 text-xs text-red-700" onclick={() => removeDeposit(d)}>{t('common.delete')}</button>{/if}</td></tr>
 				{:else}<tr><td colspan="7" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}
 			</tbody>

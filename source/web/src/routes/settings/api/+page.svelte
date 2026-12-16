@@ -41,7 +41,7 @@
 		try { await fn(); await refresh(); } catch (x) { error = errKey(x); }
 	}
 	const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
-	const fmt = (s: string | null) => (s ? new Date(s).toLocaleString() : t('api.never'));
+	const fmt = (s: string | null) => (s ? new Date(s).toLocaleString(i18n.locale) : t('api.never'));
 	async function copy(text: string, id: string) { await navigator.clipboard?.writeText(text); copied = id; setTimeout(() => (copied = ''), 1500); }
 
 	function newKey() { editKey = ''; name = ''; scopes = ['journal:write']; ips = ''; rate = 120; showKeyForm = true; }
@@ -164,7 +164,7 @@
 								<td class="px-3 py-2"><span class="inline-flex items-center gap-1 font-mono text-xs">{k.key_id}<button class="ic-btn" style="width:1.4rem;height:1.4rem" title={t('api.copy')} aria-label={t('api.copy')} onclick={() => copy(k.key_id, k.id)}><i class={copied === k.id ? 'icon-check' : 'icon-copy'}></i></button></span></td>
 								<td class="px-3 py-2"><div class="flex max-w-56 flex-wrap gap-1">{#each k.scopes as sc}<span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px]">{sc}</span>{/each}</div></td>
 								<td class="px-3 py-2 text-xs">{#if k.allowed_ips.length}<span class="font-mono">{k.allowed_ips.join(', ')}</span>{:else}<span class="rounded bg-amber-50 px-1.5 py-0.5 text-amber-700">{t('api.anyIp')}</span>{/if}</td>
-								<td class="px-3 py-2 text-xs">{k.rate_per_min}/min</td>
+								<td class="px-3 py-2 text-xs">{k.rate_per_min} {t('ui.perMin')}</td>
 								<td class="px-3 py-2 text-xs text-slate-500">{fmt(k.last_used_at)}</td>
 								<td class="whitespace-nowrap px-3 py-2 text-right">{#if !k.revoked_at && mayEdit}{@render act(t('common.edit'), 'icon-pencil', () => startEditKey(k))}{@render act(t('api.revoke'), 'icon-ban', () => run(() => api(`/api/settings/api-keys/${k.id}`, {}, 'DELETE')), true)}{/if}</td>
 							</tr>

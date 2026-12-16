@@ -65,7 +65,7 @@
 		];
 	});
 	const plain = (c?: number) => (c === undefined ? '' : (c / 100).toFixed(2));
-	const csv = () => downloadCsv(`neraca-${asOf}.csv`, ['Kode', 'Keterangan', asOf, ...(past ? [past, 'Perubahan'] : [])],
+	const csv = () => downloadCsv(`neraca-${asOf}.csv`, [t('coa.code'), t('st.desc'), asOf, ...(past ? [past, t('st.change')] : [])],
 		lines.map((l) => [l.code ?? '', l.note ? `${l.label} (${l.note})` : l.label, plain(l.amt), ...(past ? [plain(l.prev), l.amt === undefined ? '' : plain(l.amt - (l.prev ?? 0))] : [])]));
 </script>
 

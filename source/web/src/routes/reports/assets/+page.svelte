@@ -46,9 +46,9 @@
 	const plain = (c: number) => (c / 100).toFixed(2);
 	function csv() {
 		if (!v) return;
-		downloadCsv(`daftar-aset-penyusutan-${asOf}.csv`, ['Nomor', 'Nama', 'Kategori', 'Diperoleh', 'Umur (bulan)', 'Harga perolehan', `Penyusutan ${year}`, 'Akumulasi', 'Nilai buku'], [
+		downloadCsv(`daftar-aset-penyusutan-${asOf}.csv`, [t('as.number'), t('as.name'), t('ro.as.category'), t('ro.as.acquired'), t('ro.as.life'), t('ro.as.cost'), `${t('ro.as.year')} ${year}`, t('ro.as.accum'), t('ro.as.book')], [
 			...v.assets.map((a) => [a.number, a.name, a.category, a.acquired_on, a.life_months, a.cost, plain(dep[a.id] ?? 0), a.accum, a.book]),
-			['Total', '', '', '', '', v.total_cost, plain(totalDep), v.total_accum, v.total_book]
+			[t('ro.total'), '', '', '', '', v.total_cost, plain(totalDep), v.total_accum, v.total_book]
 		]);
 	}
 </script>

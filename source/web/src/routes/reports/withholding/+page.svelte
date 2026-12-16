@@ -26,9 +26,9 @@
 	] : []);
 	function csv() {
 		if (!v) return;
-		downloadCsv(`rekap-bukti-potong-${year}.csv`, ['Nomor', 'Tanggal', 'Masa', 'Pemasok', 'NPWP', 'Kode PPh', 'Tarif %', 'DPP', 'PPh', 'Status', 'NTPN', 'Tanggal setor'], [
+		downloadCsv(`rekap-bukti-potong-${year}.csv`, [t('wh.number'), t('wh.date'), t('ro.month'), t('pu.supplier'), 'NPWP', t('ro.wh.code'), `${t('tax.rate')} %`, 'DPP', 'PPh', t('ct.status'), 'NTPN', t('ro.wh.paid')], [
 			...v.slips.map((s) => [s.number, s.date, s.period, s.partner_name, excelText(s.partner_npwp), s.pph_code, Number(s.pph_rate), s.dpp, s.pph_amount, s.ntpn ? t('ro.wh.deposited') : t('ro.wh.outstanding'), excelText(s.ntpn), s.paid_date]),
-			['Total', '', '', '', '', '', '', v.total.dpp, v.total.withheld, '', '', '']
+			[t('ro.total'), '', '', '', '', '', '', v.total.dpp, v.total.withheld, '', '', '']
 		]);
 	}
 </script>

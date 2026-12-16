@@ -26,6 +26,6 @@
 - Dua jenis tabel: **bertenant** (punya `company_id`, RLS, diakses lewat `db.WithCompany`/`company.Service.Do` yang juga memeriksa keanggotaan+izin) dan **direktori** (akun, organisasi, perusahaan, keanggotaan, undangan: tanpa RLS, dijaga service dengan filter akun/token). Perusahaan aktif ada di token (`cid`), diganti lewat `/api/session/company`.
 - Log aktivitas: `activity.Log` di tx yang sama; tabel hanya boleh INSERT/SELECT.
 - Aplikasi konek sebagai `siak_app` (non-pemilik); migration sebagai pemilik (`DATABASE_OWNER_URL`).
-- Teks UI hanya lewat kamus `src/lib/i18n` (id.ts sumber, en.ts wajib sama kuncinya). Import web: `#lib/...` (SvelteKit 3, bukan `$lib`).
+- Teks UI hanya lewat kamus `src/lib/i18n` (id.ts sumber). **Setiap teks baru wajib langsung diisi di lima bahasa** (id, en, ja, ko, zh), termasuk judul kolom CSV; kunci yang kurang atau teks yang ditulis langsung di halaman menggagalkan `bun run check` dan `i18n.test.ts`. Tanggal diformat dengan `i18n.locale`. Import web: `#lib/...` (SvelteKit 3, bukan `$lib`).
 - Secret tidak boleh di repo/chat/log. `.env` git-ignored; contoh di `.env.example`.
 - Jangan sentuh `aciraba_newgen` / `sso_eraya` kecuali baca.

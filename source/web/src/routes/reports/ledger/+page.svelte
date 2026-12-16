@@ -62,7 +62,7 @@
 			type="button"
 			class="rounded border bg-white px-3 py-2 hover:bg-slate-100"
 			onclick={() =>
-				downloadCsv(`buku-besar-${applied.from}-${applied.to}.csv`, ['Tanggal', 'Nomor', 'Keterangan', 'Debit', 'Kredit', 'Saldo'], rows.map((r) => [r.date, r.number ?? '', r.memo, r.debit, r.credit, r.balance]))}>{t('exp.csv')}</button
+				downloadCsv(`buku-besar-${applied.from}-${applied.to}.csv`, [t('jr.date'), t('jr.number'), t('jr.memo'), t('jr.debit'), t('jr.credit'), t('rpt.balance')], rows.map((r) => [r.date, r.number ?? '', r.memo, r.debit, r.credit, r.balance]))}>{t('exp.csv')}</button
 		>
 		<button type="button" class="rounded border bg-white px-3 py-2 hover:bg-slate-100" onclick={printPage}>{t('exp.print')}</button>
 	</form>

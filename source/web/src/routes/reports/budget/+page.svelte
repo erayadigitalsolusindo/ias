@@ -42,7 +42,7 @@
 		} catch (x) { error = errKey(x); }
 	}
 	function exportCsv() {
-		downloadCsv(`anggaran-${year}-${through}.csv`, ['code', 'name', 'budget', 'actual', 'variance', 'annual_budget'],
+		downloadCsv(`anggaran-${year}-${through}.csv`, [t('coa.code'), t('coa.name'), t('bd.budget'), t('bd.actual'), t('bd.variance'), t('bd.annualBudget')],
 			(variance.data?.rows ?? []).map((r) => [r.code, r.name, r.budget, r.actual, r.variance, r.annual_budget]));
 	}
 	const num = 'text-right font-mono';

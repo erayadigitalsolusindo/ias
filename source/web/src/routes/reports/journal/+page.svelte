@@ -47,7 +47,7 @@
 							onclick={() => {
 				const out: (string | number)[][] = [];
 				for (const j of rows) for (const l of j.lines) out.push([j.date, j.number ?? '', j.memo, l.account_code, l.account_name, l.debit, l.credit]);
-				downloadCsv(`jurnal-umum-${applied.from}-${applied.to}.csv`, ['Tanggal', 'Nomor', 'Keterangan', 'Kode', 'Akun', 'Debit', 'Kredit'], out);
+				downloadCsv(`jurnal-umum-${applied.from}-${applied.to}.csv`, [t('jr.date'), t('jr.number'), t('jr.memo'), t('coa.code'), t('jr.account'), t('jr.debit'), t('jr.credit')], out);
 			}}>{t('exp.csv')}</button
 		>
 		<button type="button" class="rounded border bg-white px-3 py-2 hover:bg-slate-100" onclick={printPage}>{t('exp.print')}</button>

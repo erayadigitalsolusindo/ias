@@ -41,9 +41,9 @@
 
 	const c = (s?: string) => toCents(s ?? '0');
 	const money = (v: number) => fmtCents(v, loc);
-	const compact = (v: number) => (v / 100).toLocaleString(loc, { notation: 'compact', maximumFractionDigits: 1 });
+	const compact = (v: number) => (v / 100).toLocaleString(i18n.locale, { notation: 'compact', maximumFractionDigits: 1 });
 
-	const trend = $derived((trendQ.data ?? []).map((d, i) => ({ label: months[i].m.toLocaleDateString(loc, { month: 'short' }), rev: c(d.total_revenue), exp: c(d.total_cogs) + c(d.total_expense), net: c(d.net_profit) })));
+	const trend = $derived((trendQ.data ?? []).map((d, i) => ({ label: months[i].m.toLocaleDateString(i18n.locale, { month: 'short' }), rev: c(d.total_revenue), exp: c(d.total_cogs) + c(d.total_expense), net: c(d.net_profit) })));
 	const cur = $derived(trend[5]), prev = $derived(trend[4]);
 	const delta = $derived(cur && prev && prev.net !== 0 ? ((cur.net - prev.net) / Math.abs(prev.net)) * 100 : null);
 	const cashAccts = $derived((cashQ.data?.accounts ?? []).map((a) => ({ name: a.name, v: c(a.balance) })).sort((a, b) => b.v - a.v).slice(0, 6));
@@ -97,7 +97,7 @@
 	<div class="flex flex-wrap items-end justify-between gap-2">
 		<div>
 			<h1 class="text-2xl font-semibold">{t('home.welcome')}, {auth.account?.name}</h1>
-			{#if q.data}<p class="text-slate-500">{q.data.company.name} · {new Date().toLocaleDateString(loc, { dateStyle: 'long' })}</p>{/if}
+			{#if q.data}<p class="text-slate-500">{q.data.company.name} · {new Date().toLocaleDateString(i18n.locale, { dateStyle: 'long' })}</p>{/if}
 		</div>
 		<div class="flex flex-wrap gap-2">
 			{#if can('journal', 'create')}<a href="/journals/new" class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('jr.new')}</a>{/if}
@@ -122,10 +122,10 @@
 			<a href="/reports/income" class="rounded-xl border bg-white p-4 hover:bg-slate-50"><p class="text-sm text-slate-500">{t('dash.revenueMonth')}</p><p class="mt-1 text-xl font-semibold tabular-nums">{cur ? money(cur.rev) : '—'}</p><p class="mt-1 text-xs text-slate-400">{t('dash.expenseMonth')}: {cur ? money(cur.exp) : '—'}</p></a>
 		{/if}
 		{#if can('sales') && can('reports')}
-			<a href="/reports/receivables-aging" class="rounded-xl border bg-white p-4 hover:bg-slate-50"><p class="text-sm text-slate-500">{t('dash.receivable')}</p><p class="mt-1 text-xl font-semibold tabular-nums">{money(c(arQ.data?.totals.total))}</p><p class="mt-1 text-xs text-rose-600">{t('dash.b4')}: {money(c(arQ.data?.totals.over90))}</p></a>
+			<a href="/reports/receivables" class="rounded-xl border bg-white p-4 hover:bg-slate-50"><p class="text-sm text-slate-500">{t('dash.receivable')}</p><p class="mt-1 text-xl font-semibold tabular-nums">{money(c(arQ.data?.totals.total))}</p><p class="mt-1 text-xs text-rose-600">{t('dash.b4')}: {money(c(arQ.data?.totals.over90))}</p></a>
 		{/if}
 		{#if can('purchase') && can('reports')}
-			<a href="/reports/payables-aging" class="rounded-xl border bg-white p-4 hover:bg-slate-50"><p class="text-sm text-slate-500">{t('dash.payable')}</p><p class="mt-1 text-xl font-semibold tabular-nums">{money(c(apQ.data?.totals.total))}</p><p class="mt-1 text-xs text-rose-600">{t('dash.b4')}: {money(c(apQ.data?.totals.over90))}</p></a>
+			<a href="/reports/payables" class="rounded-xl border bg-white p-4 hover:bg-slate-50"><p class="text-sm text-slate-500">{t('dash.payable')}</p><p class="mt-1 text-xl font-semibold tabular-nums">{money(c(apQ.data?.totals.total))}</p><p class="mt-1 text-xs text-rose-600">{t('dash.b4')}: {money(c(apQ.data?.totals.over90))}</p></a>
 		{/if}
 	</div>
 
@@ -221,7 +221,7 @@
 				<div class="flex items-center justify-between"><h2 class="font-semibold">{t('dash.recent')}</h2><a href="/journals" class="text-xs text-orange-700 hover:underline">{t('dash.viewAll')}</a></div>
 				<ul class="mt-2 divide-y text-sm">
 					{#each jrQ.data?.journals ?? [] as j (j.id)}
-						<li><a href="/journals/{j.id}" class="flex items-center gap-3 py-2 hover:bg-slate-50"><span class="w-20 shrink-0 text-xs text-slate-400">{j.date}</span><span class="min-w-0 flex-1 truncate">{j.memo || j.number || '—'}</span><span class="tabular-nums text-xs">{money(c(j.total))}</span><span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {j.status === 'posted' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">{j.status}</span></a></li>
+						<li><a href="/journals/{j.id}" class="flex items-center gap-3 py-2 hover:bg-slate-50"><span class="w-20 shrink-0 text-xs text-slate-400">{j.date}</span><span class="min-w-0 flex-1 truncate">{j.memo || j.number || '—'}</span><span class="tabular-nums text-xs">{money(c(j.total))}</span><span class="rounded-full px-2 py-0.5 text-[10px] font-semibold {j.status === 'posted' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">{t(j.status === 'posted' ? 'jr.posted' : 'jr.draft')}</span></a></li>
 					{:else}<li class="py-6 text-center text-sm text-slate-400">{t('dash.noData')}</li>{/each}
 				</ul>
 			</section>

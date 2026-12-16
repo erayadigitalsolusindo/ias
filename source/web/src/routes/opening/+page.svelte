@@ -64,7 +64,7 @@
 		error = info = ''; busy = true;
 		try {
 			const lines = rows.filter((r) => r.account_id || r.debit || r.credit);
-			const { id } = await api<{ id: string }>('/api/opening', { date: first?.start_date, memo: `Saldo awal ${year}`, lines }, 'PUT');
+			const { id } = await api<{ id: string }>('/api/opening', { date: first?.start_date, memo: `${t('op.title')} ${year}`, lines }, 'PUT');
 			if (post) {
 				if (!(await ask(t('jr.confirmPost')))) { qc.invalidateQueries({ queryKey: ['opening'] }); return; }
 				await api(`/api/journals/${id}/post`, {});

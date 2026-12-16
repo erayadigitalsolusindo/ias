@@ -33,15 +33,15 @@
 	] : []);
 	function csv() {
 		if (!v) return;
-		if (view === 'month') return downloadCsv(`rekap-gaji-bulanan-${year}.csv`, ['Masa', 'Karyawan', 'Bruto', 'PPh 21', 'PPh 21 DTP', 'Setelah PPh 21', 'Jurnal'],
-			[...v.months.map((m) => [m.period, m.employees, m.gross, m.pph21, m.dtp_amount, m.net, status(m.journal_status)]), ['Total', '', v.gross, v.pph21, v.dtp_amount, v.net, '']]);
+		if (view === 'month') return downloadCsv(`rekap-gaji-bulanan-${year}.csv`, [t('ro.month'), t('ro.pay.emp'), t('ro.gross'), 'PPh 21', t('ro.dtp'), t('ro.net'), t('ro.pay.journal')],
+			[...v.months.map((m) => [m.period, m.employees, m.gross, m.pph21, m.dtp_amount, m.net, status(m.journal_status)]), [t('ro.total'), '', v.gross, v.pph21, v.dtp_amount, v.net, '']]);
 		if (view === 'detail') {
-			if (d.data) downloadCsv(`rincian-gaji-${period}.csv`, ['Kode', 'Nama', 'PTKP', 'Kategori TER', 'Tarif', 'Bruto', 'PPh 21', 'PPh 21 DTP'],
-				[...d.data.lines.map((l) => [l.code, l.name, l.ptkp_status, l.ter_category, rate(l.rate), l.gross, l.pph21, l.dtp_amount]), ['Total', '', '', '', '', d.data.gross, d.data.pph21, d.data.dtp_amount]]);
+			if (d.data) downloadCsv(`rincian-gaji-${period}.csv`, [t('mst.code'), t('mst.name'), 'PTKP', t('pr.category'), t('tax.rate'), t('ro.gross'), 'PPh 21', t('ro.dtp')],
+				[...d.data.lines.map((l) => [l.code, l.name, l.ptkp_status, l.ter_category, rate(l.rate), l.gross, l.pph21, l.dtp_amount]), [t('ro.total'), '', '', '', '', d.data.gross, d.data.pph21, d.data.dtp_amount]]);
 			return;
 		}
-		downloadCsv(`rekap-gaji-karyawan-${year}.csv`, ['Kode', 'Nama', 'NPWP', 'NIK', 'PTKP', 'Jumlah masa', 'Bruto', 'PPh 21', 'PPh 21 DTP', 'Setelah PPh 21'],
-			[...v.employees.map((e) => [e.code, e.name, excelText(e.npwp), excelText(e.nik), e.ptkp_status, e.months, e.gross, e.pph21, e.dtp_amount, e.net]), ['Total', '', '', '', '', '', v.gross, v.pph21, v.dtp_amount, v.net]]);
+		downloadCsv(`rekap-gaji-karyawan-${year}.csv`, [t('mst.code'), t('mst.name'), 'NPWP', 'NIK', 'PTKP', t('ro.pay.months'), t('ro.gross'), 'PPh 21', t('ro.dtp'), t('ro.net')],
+			[...v.employees.map((e) => [e.code, e.name, excelText(e.npwp), excelText(e.nik), e.ptkp_status, e.months, e.gross, e.pph21, e.dtp_amount, e.net]), [t('ro.total'), '', '', '', '', '', v.gross, v.pph21, v.dtp_amount, v.net]]);
 	}
 </script>
 

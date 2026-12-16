@@ -40,7 +40,7 @@
 		const rows: string[][] = [];
 		for (const p of parts) {
 			for (const l of p.s?.lines ?? []) rows.push([p.title, l.date, excelText(l.number), l.partner, excelText(l.npwp), l.dpp, l.ppn, '']);
-			rows.push([`${p.title} - Total`, '', '', '', '', p.s?.dpp ?? '0.00', p.s?.ppn ?? '0.00', '']);
+			rows.push([`${p.title} - ${t('ro.total')}`, '', '', '', '', p.s?.dpp ?? '0.00', p.s?.ppn ?? '0.00', '']);
 		}
 		const value = (label: string, v: string) => rows.push([label, '', '', '', '', '', '', v]);
 		value(t('spt.output'), r.output_ppn);
@@ -55,7 +55,7 @@
 			value(`${name} - ${t('spt.tax')}`, g.tax);
 			value(`${name} - ${t('wh.diff')}`, g.diff);
 		}
-		downloadCsv(`rekap-spt-${r.period}.csv`, ['Bagian', 'Tanggal', 'Nomor', 'Pihak', 'NPWP', 'DPP', 'PPN', 'Nilai'], rows);
+		downloadCsv(`rekap-spt-${r.period}.csv`, [t('ui.part'), t('spt.date'), t('spt.number'), t('spt.partner'), 'NPWP', 'DPP', 'PPN', t('inv.value')], rows);
 	}
 </script>
 

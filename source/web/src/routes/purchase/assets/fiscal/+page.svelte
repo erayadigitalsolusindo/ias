@@ -40,7 +40,7 @@
 		try { await api(`/api/assets/${a.id}/fiscal`, { group, method: group ? method || 'straight_line' : '' }, 'PUT'); await refresh(); } catch (x) { error = errKey(x); }
 	}
 	function exportCsv() {
-		downloadCsv(`penyusutan-fiskal-${year}.csv`, ['number', 'name', 'group', 'method', 'commercial', 'fiscal', 'diff', 'comm_accum', 'fisc_accum', 'temp_diff'],
+		downloadCsv(`penyusutan-fiskal-${year}.csv`, [t('as.number'), t('as.name'), t('fx2.group'), t('as.method'), t('fx2.commercial'), t('fx2.fiscal'), t('fx2.diff'), `${t('as.accum')} (${t('fx2.commercial')})`, `${t('as.accum')} (${t('fx2.fiscal')})`, t('fx2.tempDiff')],
 			(rep.data?.rows ?? []).map((r) => [r.number, r.name, r.group, r.method, r.commercial, r.fiscal, r.diff, r.comm_accum, r.fisc_accum, r.temp_diff]));
 	}
 	const cell = 'text-right font-mono';

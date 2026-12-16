@@ -71,7 +71,7 @@
 					for (const r of s.sec.rows) rows.push([te(s.k), r.code, r.name, r.amount]);
 				}
 				rows.push([t('rpt.netChange'), '', '', d.net_change], [t('rpt.closingCash'), '', '', d.closing_cash]);
-				downloadCsv(`arus-kas-${applied.to}.csv`, ['Kelompok', 'Kode', 'Nama', 'Jumlah'], rows);
+				downloadCsv(`arus-kas-${applied.to}.csv`, [t('op.group'), t('coa.code'), t('coa.name'), t('bank.amount')], rows);
 			}}>{t('exp.csv')}</button
 		>
 		<button type="button" class="rounded border bg-white px-3 py-2 hover:bg-slate-100" onclick={printPage}>{t('exp.print')}</button>

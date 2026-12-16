@@ -16,7 +16,7 @@
 	const v = $derived(q.data);
 	const cell = 'text-right font-mono';
 	function csv() {
-		if (v) downloadCsv(`saldo-valas-${asOf}.csv`, ['Mata uang', 'Dokumen', 'Piutang valas', 'Hutang valas', 'Piutang (Rp)', 'Hutang (Rp)', 'Lewat jatuh tempo (Rp)'], v.rows.map((r) => [r.currency, r.count, r.receivable, r.payable, r.receivable_idr, r.payable_idr, r.overdue_idr]));
+		if (v) downloadCsv(`saldo-valas-${asOf}.csv`, [t('fx.currency'), t('txr.docs'), t('fx.recv'), t('fx.pay'), t('fx.recvIdr'), t('fx.payIdr'), t('fx.overdue')], v.rows.map((r) => [r.currency, r.count, r.receivable, r.payable, r.receivable_idr, r.payable_idr, r.overdue_idr]));
 	}
 </script>
 

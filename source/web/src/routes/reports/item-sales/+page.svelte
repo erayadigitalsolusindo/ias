@@ -29,9 +29,9 @@
 	function csv() {
 		if (!v) return;
 		const p = (n: number | null) => (n === null ? '' : n.toFixed(2));
-		downloadCsv(`laba-per-barang-${from}-${to}.csv`, ['Kode', 'Barang', 'Satuan', 'Dokumen', 'Jumlah', 'Penjualan', 'Porsi %', 'HPP', 'Laba kotor', 'Margin %'], [
+		downloadCsv(`laba-per-barang-${from}-${to}.csv`, [t('mst.code'), t('sl.item'), t('mst.unit'), t('ro.item.docs'), t('ro.item.qty'), t('ro.item.revenue'), `${t('ro.share')} %`, t('ro.item.cost'), t('ro.item.margin'), `${t('ro.item.pct')} %`], [
 			...v.rows.map((r) => [r.code, name(r), r.unit, r.docs, r.qty, r.revenue, p(ratio(r.revenue, v.revenue)), r.costed ? r.cost : '', r.costed ? r.margin : '', r.costed ? p(ratio(r.margin, r.revenue)) : '']),
-			['Total', '', '', '', '', v.revenue, '', v.cost, v.margin, p(ratio(v.margin, v.costed_revenue))]
+			[t('ro.total'), '', '', '', '', v.revenue, '', v.cost, v.margin, p(ratio(v.margin, v.costed_revenue))]
 		]);
 	}
 </script>

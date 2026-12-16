@@ -570,3 +570,8 @@ P6 templat Coretax ────────────────────�
 - Menu Saldo Awal dihapus dari Akuntansi; halaman `/opening` tetap ada dan dibuka dari Profil Perusahaan (atau tautan di Bagan Akun). Izinnya tetap `journal.opening`.
 - `GET /api/company` memuat `created_at` (tanggal registrasi) dan `books_start` (awal periode akuntansi pertama) untuk kartu Informasi Awal.
 - Saldo awal terkunci = jurnal pembuka sudah diposting. Bagan akun hanya bertanda terkunci untuk akun bawaan perusahaan grup.
+
+*Keputusan lima bahasa (2026-12-16):*
+- Kamus ja/ko/zh dilengkapi (397 teks per bahasa) dan bertipe lengkap, bukan lagi `Partial`. `i18n.test.ts` menolak kunci yang kurang dan teks yang ditulis langsung di halaman.
+- Judul kolom unduhan CSV mengikuti bahasa aktif, kecuali 1721-A1 dan log aktivitas (nama kolom teknis).
+- Belum lima bahasa: Referensi API (id/en), email sistem, dan kalimat hasil pemeriksaan pajak dari server (validasi Coretax, kepatuhan data).

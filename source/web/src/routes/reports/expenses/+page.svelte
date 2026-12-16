@@ -36,9 +36,9 @@
 	function csv() {
 		if (!v) return;
 		const names = v.months.map((_, i) => month(i));
-		downloadCsv(`rekap-biaya-${year}.csv`, ['Bagian', 'Kode', 'Nama', ...names, 'Total', 'Porsi %'], [
+		downloadCsv(`rekap-biaya-${year}.csv`, [t('ui.part'), t('coa.code'), t('mst.name'), ...names, t('ro.total'), `${t('ro.share')} %`], [
 			...v.rows.map((r) => [section(r.section), r.code, r.name, ...r.months, r.total, share(r.total).toFixed(2)]),
-			['Total', '', '', ...v.months, v.total, ''],
+			[t('ro.total'), '', '', ...v.months, v.total, ''],
 			...v.suppliers.map((s) => [t('ro.ex.bySupplier'), '', s.name || t('ro.ex.noSupplier'), ...names.map(() => ''), s.total, share(s.total).toFixed(2)])
 		]);
 	}

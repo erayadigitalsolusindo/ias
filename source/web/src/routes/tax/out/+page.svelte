@@ -170,7 +170,7 @@
 		<section class="mt-8">
 			<h2 class="font-medium">{t('txi.docs')}</h2>
 			<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
-				<thead><tr class="text-left text-slate-500"><th class="py-1">{t('txi.docDate')}</th><th>{t('txi.invoice')}</th><th>{t('txi.buyerName')}</th><th>{t('txi.txCode')}</th><th class="text-right">DPP</th><th class="text-right">DPP lain</th><th class="text-right">{t('txi.ppn')}</th><th>{t('txi.serialNumber')}</th><th>{t('txi.status')}</th><th></th></tr></thead>
+				<thead><tr class="text-left text-slate-500"><th class="py-1">{t('txi.docDate')}</th><th>{t('txi.invoice')}</th><th>{t('txi.buyerName')}</th><th>{t('txi.txCode')}</th><th class="text-right">DPP</th><th class="text-right">{t('txi.dppOther')}</th><th class="text-right">{t('txi.ppn')}</th><th>{t('txi.serialNumber')}</th><th>{t('txi.status')}</th><th></th></tr></thead>
 				<tbody>
 					{#each docs.data ?? [] as d (d.id)}
 						<tr class="border-t align-top">

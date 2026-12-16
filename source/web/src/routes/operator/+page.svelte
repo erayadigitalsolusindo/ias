@@ -54,7 +54,7 @@
 		} catch (x) { error = errKey(x); }
 	}
 	const loc = $derived(i18n.locale === 'en' ? 'en-US' : 'id-ID');
-	const fmt = (s: string | null) => (s ? new Date(s).toLocaleString(loc) : '—');
+	const fmt = (s: string | null) => (s ? new Date(s).toLocaleString(i18n.locale) : '—');
 	let error = $state(''), info = $state('');
 	let form = $state<Form | null>(null);
 
@@ -240,10 +240,10 @@
 			</form>
 			<div class="mt-3 overflow-x-auto">
 				<table class="w-full bg-white text-sm">
-					<thead><tr class="text-left text-slate-500"><th class="py-1">{t('op.panel.when')}</th><th>Slot</th><th>{t('op.panel.status')}</th><th>Pesan</th><th class="text-right">Request</th></tr></thead>
+					<thead><tr class="text-left text-slate-500"><th class="py-1">{t('op.panel.when')}</th><th>{t('op.fx.slot')}</th><th>{t('op.panel.status')}</th><th>{t('ct.message')}</th><th class="text-right">{t('op.fx.requests')}</th></tr></thead>
 					<tbody>
 						{#each fxq.data.log as l (l.id)}
-							<tr class="border-t"><td class="py-1">{l.at}</td><td>{l.slot}</td><td class={l.ok ? 'text-green-700' : 'text-red-600'}>{l.ok ? 'OK' : 'GAGAL'}</td><td class="text-xs">{l.message}</td><td class="text-right">{l.requests}</td></tr>
+							<tr class="border-t"><td class="py-1">{l.at}</td><td>{l.slot}</td><td class={l.ok ? 'text-green-700' : 'text-red-600'}>{l.ok ? 'OK' : t('ui.failed')}</td><td class="text-xs">{l.message}</td><td class="text-right">{l.requests}</td></tr>
 						{/each}
 					</tbody>
 				</table>

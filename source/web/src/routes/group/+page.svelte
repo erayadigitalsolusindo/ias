@@ -65,11 +65,13 @@
 		} catch (x) { error = errKey(x); }
 		for (const k of ['group-accounts', 'group-company-accounts', 'group-report']) await qc.invalidateQueries({ queryKey: [k] });
 	}
+	// Baris tanpa akun grup dinamai server dalam bahasa Indonesia; kodenya selalu "—".
+	const rowName = (r: { code: string; name: string; class: string }) => (r.code === '—' ? `${t('grp.notMapped')} (${te(`cls.${r.class}`)})` : r.name);
 	function exportCsv() {
 		const d = rep.data;
 		if (!d) return;
-		downloadCsv(`neraca-saldo-gabungan-${to}.csv`, ['Kode', 'Nama akun grup', 'Kelas', 'Saldo (debit-kredit)', ...d.companies.map((c) => c.name)],
-			d.trial_balance.map((r) => [r.code, r.name, r.class, r.amount, ...d.companies.map((c) => r.by_company?.find((b) => b.company_id === c.id)?.amount ?? '0.00')]));
+		downloadCsv(`neraca-saldo-gabungan-${to}.csv`, [t('coa.code'), t('grp.groupAccount'), t('coa.class'), t('grp.amount'), ...d.companies.map((c) => c.name)],
+			d.trial_balance.map((r) => [r.code, rowName(r), te(`cls.${r.class}`), r.amount, ...d.companies.map((c) => r.by_company?.find((b) => b.company_id === c.id)?.amount ?? '0.00')]));
 	}
 	async function setMap(a: CA, gid: string) {
 		error = '';
@@ -128,7 +130,7 @@
 			<table class="mt-2 w-full bg-white text-sm">
 				<thead><tr class="text-left text-slate-500"><th class="py-1">{t('coa.code')}</th><th>{t('coa.name')}</th><th>{t('coa.class')}</th><th class="text-right">{t('grp.amount')}</th></tr></thead>
 				<tbody>
-					{#each d.trial_balance as r}<tr class="border-t"><td class="py-1 font-mono text-xs">{r.code}</td><td>{r.name}</td><td>{r.class}</td><td class="text-right">{fmtMoney(r.amount, loc)}</td></tr>{/each}
+					{#each d.trial_balance as r}<tr class="border-t"><td class="py-1 font-mono text-xs">{r.code}</td><td>{rowName(r)}</td><td>{te(`cls.${r.class}`)}</td><td class="text-right">{fmtMoney(r.amount, loc)}</td></tr>{/each}
 					<tr class="border-t font-medium"><td colspan="3" class="py-1">{t('grp.total')}</td><td class="text-right">{fmtMoney(d.total_debit, loc)} / {fmtMoney(d.total_credit, loc)}</td></tr>
 				</tbody>
 			</table>
@@ -142,7 +144,7 @@
 				</div>
 				<div class="rounded border bg-white p-4 text-sm">
 					<h2 class="font-medium">{t('grp.income')}</h2>
-					{#each d.income as r}<p class="mt-1 flex justify-between"><span>{r.name}</span><span>{fmtMoney(r.amount, loc)}</span></p>{/each}
+					{#each d.income as r}<p class="mt-1 flex justify-between"><span>{rowName(r)}</span><span>{fmtMoney(r.amount, loc)}</span></p>{/each}
 					<p class="mt-2 flex justify-between border-t pt-1 font-medium"><span>{t('grp.net')}</span><span>{fmtMoney(d.net_profit, loc)}</span></p>
 				</div>
 			</div>
@@ -169,12 +171,12 @@
 		<form class="mt-2 flex flex-wrap items-end gap-2 rounded border bg-white p-4" onsubmit={addGroup}>
 			<label class="text-sm">{t('coa.code')}<input bind:value={code} maxlength="20" required class="mt-1 block w-24 rounded border px-2 py-1" /></label>
 			<label class="text-sm">{t('coa.name')}<input bind:value={name} maxlength="150" required class="mt-1 block w-56 rounded border px-2 py-1" /></label>
-			<label class="text-sm">{t('coa.class')}<select bind:value={cls} class="mt-1 block rounded border px-2 py-1">{#each classes as c}<option value={c}>{c}</option>{/each}</select></label>
+			<label class="text-sm">{t('coa.class')}<select bind:value={cls} class="mt-1 block rounded border px-2 py-1">{#each classes as c}<option value={c}>{te(`cls.${c}`)}</option>{/each}</select></label>
 			<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('grp.addGroup')}</button>
 		</form>
 		{#if groupList.length > 0}
 			<ul class="mt-3 flex flex-wrap gap-2 text-sm">
-				{#each groupList as g (g.id)}<li class="rounded border bg-white px-2 py-1"><span class="font-mono text-xs">{g.code}</span> {g.name} <span class="text-slate-400">({g.class})</span> <button class="ml-1 text-red-600 hover:underline" onclick={() => delGroup(g)}>{t('grp.deleteGroup')}</button></li>{/each}
+				{#each groupList as g (g.id)}<li class="rounded border bg-white px-2 py-1"><span class="font-mono text-xs">{g.code}</span> {g.name} <span class="text-slate-400">({te(`cls.${g.class}`)})</span> <button class="ml-1 text-red-600 hover:underline" onclick={() => delGroup(g)}>{t('grp.deleteGroup')}</button></li>{/each}
 			</ul>
 		{/if}
 		<div class="mt-3 flex items-center gap-4 text-sm">
@@ -188,7 +190,7 @@
 			<thead><tr class="text-left text-slate-500"><th class="py-1">{t('grp.company')}</th><th>{t('coa.code')}</th><th>{t('coa.name')}</th><th>{t('coa.class')}</th><th>{t('grp.groupAccount')}</th></tr></thead>
 			<tbody>
 				{#each shownAccounts as a (a.id)}
-					<tr class="border-t {a.group_account_id ? '' : 'bg-amber-50'}"><td class="py-1">{a.company_name}</td><td class="font-mono text-xs">{a.code}</td><td>{a.name}</td><td>{a.class}</td>
+					<tr class="border-t {a.group_account_id ? '' : 'bg-amber-50'}"><td class="py-1">{a.company_name}</td><td class="font-mono text-xs">{a.code}</td><td>{a.name}</td><td>{te(`cls.${a.class}`)}</td>
 						<td><select class="rounded border px-1 py-0.5" value={a.group_account_id ?? ''} onchange={(e) => setMap(a, e.currentTarget.value)}>
 							<option value="">{t('bank.choose')}</option>
 							{#each groupList.filter((g) => g.class === a.class) as g (g.id)}<option value={g.id}>{g.code} {g.name}</option>{/each}

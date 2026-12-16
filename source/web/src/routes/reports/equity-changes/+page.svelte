@@ -16,7 +16,7 @@
 	const q = createQuery(() => ({ queryKey: ['rpt-equity-changes', co.active, applied.from, applied.to], queryFn: () => api<Rep>(`/api/reports/equity-changes?from=${applied.from}&to=${applied.to}`) }));
 	const num = 'text-right font-mono';
 	function exportCsv() {
-		downloadCsv(`perubahan-ekuitas-${applied.from}-${applied.to}.csv`, ['code', 'name', 'opening', 'movement', 'closing'],
+		downloadCsv(`perubahan-ekuitas-${applied.from}-${applied.to}.csv`, [t('coa.code'), t('coa.name'), t('ec.opening'), t('ec.movement'), t('ec.closing')],
 			(q.data?.accounts ?? []).map((a) => [a.code, a.code ? a.name : t('ec.earnings'), a.opening, a.movement, a.closing]));
 	}
 </script>
