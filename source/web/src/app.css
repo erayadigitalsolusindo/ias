@@ -213,6 +213,7 @@ p.text-sm:is(.text-red-600, .text-green-700, .text-blue-700) {
 label.fl { position: relative; display: block; }
 label.fl > .fl-t { position: absolute; left: .6rem; top: 50%; z-index: 1; max-width: calc(100% - 1.2rem); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; transform: translateY(-50%); transform-origin: left center; color: var(--color-slate-500); font-weight: 400; transition: top .12s, transform .12s, color .12s; }
 label.fl.fl-ta > .fl-t { top: .9rem; }
+label.fl.fl-hint > .fl-t { top: 1.2rem; } /* ada petunjuk di bawah kolom: tengah label bukan tengah kolom */
 label.fl > :is(input, select, textarea) { margin-top: 0 !important; }
 label.fl:focus-within > .fl-t, label.fl.fl-up > .fl-t, label.fl:has(:is(input, textarea):not(:placeholder-shown)) > .fl-t { top: 0; transform: translateY(-50%) scale(.8); padding: 0 .3rem; margin-left: -.15rem; background: var(--color-white); border-radius: 3px; color: var(--color-slate-600); }
 label.fl:focus-within > .fl-t { color: var(--color-primary-600); }

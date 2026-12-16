@@ -69,6 +69,9 @@ function floatLabels() {
 		const c = ctl[0];
 		const lead = [...l.childNodes].find((n) => !(n instanceof Element && (n.matches(TEXTUAL) || n.tagName === 'BR')) && (n.textContent ?? '').trim());
 		if (!lead || lead.contains(c) || (lead.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) === 0) continue;
+		// Isi lain di antara label dan kolom (mis. nama yang harus diketik) akan tertimpa label: biarkan label biasa di atas kolom.
+		const others = [...l.childNodes].filter((n) => n !== lead && n !== c && n.nodeType !== Node.COMMENT_NODE && (n.textContent ?? '').trim());
+		if (others.some((n) => n.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING && !n.contains(c))) continue;
 		let el: HTMLElement;
 		if (lead instanceof Element) el = lead as HTMLElement;
 		else { el = document.createElement('span'); lead.replaceWith(el); el.append(lead); }
@@ -76,6 +79,7 @@ function floatLabels() {
 		l.classList.add('fl');
 		l.setAttribute('data-fl', '');
 		if (c.tagName === 'TEXTAREA') l.classList.add('fl-ta');
+		else if (others.length) l.classList.add('fl-hint');
 		if (c.tagName === 'SELECT' || ALWAYS_UP.has((c as HTMLInputElement).type)) l.classList.add('fl-up');
 		else if (!c.placeholder) c.placeholder = ' ';
 	}
@@ -115,9 +119,10 @@ function floatPlaceholders() {
 		const visible = c.offsetParent !== null && c.offsetHeight > 0;
 		sp.style.display = visible ? '' : 'none';
 		if (!visible) continue;
-		sp.style.left = `${c.offsetLeft + 10}px`;
+		const pad = Math.max(10, parseFloat(getComputedStyle(c).paddingLeft)); // kolom berikon punya padding kiri lebih lebar
+		sp.style.left = `${c.offsetLeft + pad}px`;
 		sp.style.top = `${c.offsetTop + (c.tagName === 'TEXTAREA' ? 16 : c.offsetHeight / 2)}px`;
-		sp.style.maxWidth = `${Math.max(20, c.offsetWidth - 20)}px`;
+		sp.style.maxWidth = `${Math.max(20, c.offsetWidth - pad - 10)}px`;
 		sp.style.setProperty('--h', `${c.tagName === 'TEXTAREA' ? 16 : c.offsetHeight / 2}px`);
 	}
 }

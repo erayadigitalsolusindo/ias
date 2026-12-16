@@ -52,7 +52,7 @@
 		<form class="max-w-xl space-y-3 rounded border border-red-300 bg-white p-4" onsubmit={remove}>
 			<h2 class="font-semibold text-red-700">{t('company.delete.title')}</h2>
 			<p class="text-sm text-slate-600">{t('company.delete.warn')}</p>
-			<label class="block text-sm">{t('company.delete.confirm')}: <b>{me.name}</b><input bind:value={confirmName} autocomplete="off" class="h-10 w-full border px-3" /></label>
+			<label class="block text-sm">{t('company.delete.confirm')}: <b>{me.name}</b><input bind:value={confirmName} autocomplete="off" class="mt-1.5 h-10 w-full border px-3" /></label>
 			{#if delError}<p class="text-sm text-red-600" role="alert">{te(delError)}</p>{/if}
 			{#if canForce}<label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={force} />{t('company.delete.force')}</label>{/if}
 			<button disabled={delBusy || confirmName.trim() !== me.name} class="h-9 rounded bg-red-600 px-4 text-sm text-white hover:bg-red-700 disabled:opacity-50">{t('company.delete.button')}</button>
