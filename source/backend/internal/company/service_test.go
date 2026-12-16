@@ -103,8 +103,8 @@ func TestCompanyIsolationAndAccess(t *testing.T) {
 	if a1.Company == b2.Company {
 		t.Fatal("same company id")
 	}
-	if _, _, err = e.svc.Get(ctx, a1); err != nil {
-		t.Fatal(err)
+	if c, _, err := e.svc.Get(ctx, a1); err != nil || c.CreatedAt == nil || c.BooksStart == nil || !strings.HasSuffix(*c.BooksStart, "-01-01") {
+		t.Fatalf("profile setup info: %+v (%v)", c, err)
 	}
 	// kode: bawaan inisial, bisa diubah, tidak hilang bila tidak dikirim, format diperiksa
 	for _, x := range []struct{ in, want string }{{"", "PA"}, {"ab-1", "AB-1"}, {"", "AB-1"}} {

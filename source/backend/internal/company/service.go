@@ -63,6 +63,9 @@ type Company struct {
 	OrganizationID       uuid.UUID `json:"organization_id"`
 	CompanyType          string    `json:"company_type"` // single | group
 	GroupCompanyName     *string   `json:"group_company_name"`
+	// Hanya diisi Get (halaman profil).
+	CreatedAt  *time.Time `json:"created_at,omitempty"`
+	BooksStart *string    `json:"books_start,omitempty"` // awal periode akuntansi pertama
 }
 
 type CompanyInput struct {
@@ -313,8 +316,9 @@ var availableSteps = map[string]bool{"business": true, "coa": true, "bank": true
 
 func (s *Service) Get(ctx context.Context, cl auth.Claims) (c Company, steps []Step, err error) {
 	err = s.Do(ctx, cl, "company", "view", func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, `SELECT id, name, code, npwp, is_pkp, fiscal_year_start_month, company_type, group_company_name FROM companies WHERE id = $1`, cl.Company).
-			Scan(&c.ID, &c.Name, &c.Code, &c.NPWP, &c.IsPKP, &c.FiscalYearStartMonth, &c.CompanyType, &c.GroupCompanyName); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT id, name, code, npwp, is_pkp, fiscal_year_start_month, company_type, group_company_name, created_at,
+			(SELECT to_char(min(start_date), 'YYYY-MM-DD') FROM accounting_periods WHERE company_id = $1) FROM companies WHERE id = $1`, cl.Company).
+			Scan(&c.ID, &c.Name, &c.Code, &c.NPWP, &c.IsPKP, &c.FiscalYearStartMonth, &c.CompanyType, &c.GroupCompanyName, &c.CreatedAt, &c.BooksStart); err != nil {
 			return err
 		}
 		c.TaxEnabled = c.NPWP != nil

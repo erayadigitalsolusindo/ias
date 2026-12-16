@@ -15,7 +15,6 @@ export const menu: { icon: string; label: Key; items: MenuItem[] }[] = [
 			{ href: '/master/partners', icon: 'users', label: 'nav.customers', module: 'sales.customers' },
 			{ href: '/master/partners?kind=supplier', icon: 'truck', label: 'nav.suppliers', module: 'purchase.suppliers' },
 			{ href: '/journals', icon: 'notebook-pen', label: 'nav.journals', module: 'journal.entries' },
-			{ href: '/opening', icon: 'flag', label: 'nav.opening', module: 'journal.opening' },
 			{ href: '/banking', icon: 'wallet', label: 'nav.bank', module: 'banking.transactions' },
 			{ href: '/banking/accounts', icon: 'landmark', label: 'nav.bankAccounts', module: 'banking.accounts' },
 			{ href: '/equity', icon: 'gem', label: 'nav.equity', module: 'journal.equity' },

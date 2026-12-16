@@ -16952,6 +16952,17 @@
     "name": "group_company_name",
     "type": "string",
     "opt": true
+   },
+   {
+    "name": "created_at",
+    "type": "datetime",
+    "opt": true
+   },
+   {
+    "name": "books_start",
+    "type": "string",
+    "opt": true,
+    "note": "awal periode akuntansi pertama"
    }
   ],
   "CompanyAccount": [

@@ -565,3 +565,8 @@ P6 templat Coretax ────────────────────�
 - Neraca dipisah lancar/tidak lancar dan jangka pendek/panjang (`statement.go`): aset tidak lancar = akun aset tetap dan kelompoknya; kewajiban jangka panjang = pokok pinjaman pembiayaan yang jatuh tempo lebih dari 12 bulan. Akun lain lancar kecuali ditandai `gl_accounts.noncurrent` (migration 00045; pada folder berlaku untuk isinya); akun berjadwal pinjaman tetap mengikuti jadwal.
 - Laba rugi menampilkan laba usaha (`operating_profit`). Beban pajak penghasilan belum dipisah karena bagan akun belum punya bagiannya.
 - Pembanding dan persen (FR-RP-02) dihitung di klien dengan memanggil endpoint yang sama dua kali. Isian baru di API v1 hanya tambahan. Lembarnya `StatementSheet.svelte`, penyusun baris `statement.ts`.
+
+*Keputusan profil perusahaan dan saldo awal (2026-12-16):*
+- Menu Saldo Awal dihapus dari Akuntansi; halaman `/opening` tetap ada dan dibuka dari Profil Perusahaan (atau tautan di Bagan Akun). Izinnya tetap `journal.opening`.
+- `GET /api/company` memuat `created_at` (tanggal registrasi) dan `books_start` (awal periode akuntansi pertama) untuk kartu Informasi Awal.
+- Saldo awal terkunci = jurnal pembuka sudah diposting. Bagan akun hanya bertanda terkunci untuk akun bawaan perusahaan grup.
