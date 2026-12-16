@@ -11,6 +11,7 @@ export const ja: Record<keyof typeof id, string> = {
 	'win.four': '4ウィンドウ（2×2）',
 	'win.layout': 'ウィンドウレイアウト',
 	'win.max': '最大化 / 元に戻す',
+	'win.reload': 'ウィンドウを再読み込み',
 	'win.min': '最小化',
 	'win.close': '閉じる',
 	'win.menu': 'メニュー',

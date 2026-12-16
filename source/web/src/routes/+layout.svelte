@@ -19,6 +19,7 @@
 	import Avatar from '#lib/Avatar.svelte';
 	import { ask, notify } from '#lib/alerts.svelte.ts';
 	import { enterFull } from '#lib/fullscreen.ts';
+	import { restoreWins, type Mode, type Win } from '#lib/wins.ts';
 	import { can, loadPerms, perms, resetPerms } from '#lib/permissions.svelte.ts';
 
 	let { children } = $props();
@@ -26,20 +27,32 @@
 	const publicPaths = ['/login', '/register', '/verify-email', '/forgot-password', '/reset-password'];
 
 	// ---- Jendela: tiap menu dibuka sebagai jendela (iframe halaman yang sama) + tab di bawah ----
-	type Win = { id: number; href: string; label: Key; icon: string; min: boolean; max: boolean; pin: boolean; x: number; y: number; z: number };
-	type Mode = 'free' | 'one' | 'two' | 'oneTwo' | 'four';
 	const embedded = window.self !== window.top;
 	(window as any).__siakToken = getToken;
 	if (!embedded) (window as any).__siakMe = loadMe; // dipanggil jendela profil setelah nama/foto berubah
 	// Jendela tersemat diingat di peramban ini (hanya alamatnya) dan dibuka lagi saat halaman dimuat ulang.
 	const winItems = [...menu.flatMap((g) => g.items), { href: '/account/profile', icon: 'circle-user', label: 'nav.profile' as Key }, { href: '/account/security', icon: 'shield-check', label: 'nav.security' as Key }];
 	const pinned: string[] = (() => { try { const v = JSON.parse(localStorage.getItem('pinnedWins') ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } })();
-	let wins = $state<Win[]>(winItems.filter((i) => i.href === '/' || pinned.includes(i.href)).filter((i, n, all) => all.findIndex((x) => x.href === i.href) === n)
+	// Muat ulang di tab peramban yang sama: semua jendela, tata letak, dan halaman di dalamnya kembali seperti semula.
+	const saved = embedded ? null : restoreWins(sessionStorage.getItem('wins'), winItems);
+	function saveWins() {
+		if (embedded || !shell || !perms.ready) return;
+		const list = wins.map((w) => {
+			let src = w.src;
+			try {
+				const l = document.querySelector<HTMLIFrameElement>(`iframe[data-win="${w.id}"]`)!.contentWindow!.location;
+				if (l.pathname.startsWith('/') && !publicPaths.includes(l.pathname)) src = l.pathname + l.search;
+			} catch { /* jendela sedang di situs lain (SSO): pakai alamat terakhir */ }
+			return { ...w, src };
+		});
+		sessionStorage.setItem('wins', JSON.stringify({ cid: co.active, activeId, mode, wins: list }));
+	}
+	let wins = $state<Win[]>(saved?.wins ?? winItems.filter((i) => i.href === '/' || pinned.includes(i.href)).filter((i, n, all) => all.findIndex((x) => x.href === i.href) === n)
 		.map((i, id) => ({ id, href: i.href, label: i.label, icon: i.icon, min: false, max: true, pin: pinned.includes(i.href), x: 0.015 * (id % 4), y: 0.035 * (id % 4), z: i.href === '/' ? 1 : 0 })));
 	$effect(() => { if (!embedded) localStorage.setItem('pinnedWins', JSON.stringify(wins.filter((w) => w.pin).map((w) => w.href))); });
 	const tabs = $derived([...wins].sort((a, b) => +b.pin - +a.pin));
-	let activeId = $state(0);
-	let mode = $state<Mode>('free');
+	let activeId = $state(saved?.activeId ?? 0);
+	let mode = $state<Mode>(saved?.mode ?? 'free');
 	let layoutOpen = $state(false);
 	let menuOpen = $state(false);
 	let q = $state('');
@@ -55,7 +68,7 @@
 		if (!s) return allowed.filter((g) => !cat || g.label === cat);
 		return allowed.map((g) => ({ ...g, items: g.items.filter((i) => `${t(i.label)} ${t(`d.${i.label}` as Key)}`.toLowerCase().includes(s)) })).filter((g) => g.items.length);
 	});
-	let seq = winItems.length;
+	let seq = Math.max(winItems.length, ...(saved?.wins ?? []).map((w) => w.id));
 	const modes: { k: Mode; n: number; cells: string[] }[] = [
 		{ k: 'free', n: 1, cells: ['inset-0'] },
 		{ k: 'one', n: 1, cells: ['inset-0'] },
@@ -63,7 +76,7 @@
 		{ k: 'oneTwo', n: 3, cells: ['left-0 top-0 h-full w-1/2', 'right-0 top-0 h-1/2 w-1/2', 'right-0 bottom-0 h-1/2 w-1/2'] },
 		{ k: 'four', n: 4, cells: ['left-0 top-0 h-1/2 w-1/2', 'right-0 top-0 h-1/2 w-1/2', 'left-0 bottom-0 h-1/2 w-1/2', 'right-0 bottom-0 h-1/2 w-1/2'] }
 	];
-	let top = 1;
+	let top = Math.max(1, ...(saved?.wins ?? []).map((w) => w.z));
 	function focusWin(w: Win) { w.min = false; activeId = w.id; if (w.z !== top) w.z = ++top; }
 	const focusFront = () => { const w = wins.filter((x) => !x.min).sort((a, b) => b.z - a.z)[0]; if (w) focusWin(w); else activeId = -1; };
 	function openWin(href: string, label: Key, icon: string) {
@@ -226,12 +239,14 @@
 		client.clear();
 		resetCompanies();
 		resetPerms();
+		sessionStorage.removeItem('wins');
 		goto('/login');
 	}
 	const flags = { id: 'id', en: 'gb', ja: 'jp', ko: 'kr', zh: 'cn' };
 </script>
 
 <!-- Alamat tidak berubah saat pindah jendela, jadi judul tab mengikuti jendela aktif. Halaman login punya judul sendiri. -->
+<svelte:window onpagehide={saveWins} />
 <svelte:head>{#if page.url.pathname !== '/login'}<title>{title}</title>{/if}</svelte:head>
 
 {#snippet langSwitch()}
@@ -296,11 +311,12 @@
 									<span class="flex h-6 w-6 items-center justify-center rounded-md bg-primary-800 text-sm text-white"><i class="icon-{w.icon}"></i></span>
 									<span class="flex-1 truncate text-sm font-semibold {w.id === activeId ? '' : 'opacity-50'}">{t(w.label)}</span>
 									<button class="rounded px-1 {w.pin ? 'bg-primary-100 text-primary-800' : 'text-slate-500 hover:text-slate-900'}" title={t(w.pin ? 'win.unpin' : 'win.pin')} aria-pressed={w.pin} onclick={() => (w.pin = !w.pin)}><i class="icon-pin"></i></button>
+									<button class="px-1 text-slate-500 hover:text-slate-900" title={t('win.reload')} onclick={(e) => e.currentTarget.closest('section')?.querySelector('iframe')?.contentWindow?.location.reload()}><i class="icon-refresh-cw"></i></button>
 									<button class="px-1 text-slate-500 hover:text-slate-900" title={t('win.min')} onclick={() => { w.min = true; focusFront(); }}><i class="icon-minus"></i></button>
 									{#if mode === 'free'}<button class="px-1 text-slate-500 hover:text-slate-900" title={t('win.max')} onclick={() => (w.max = !w.max)}><i class="{w.max ? 'icon-minimize-2' : 'icon-maximize-2'}"></i></button>{/if}
 									<button class="px-1 text-slate-500 hover:text-slate-900" title={t('win.close')} onclick={() => closeWin(w.id)}><i class="icon-x"></i></button>
 								</div>
-								<iframe title={t(w.label)} src={w.href} class="min-h-0 w-full flex-1 border-0 bg-slate-50"></iframe>
+								<iframe data-win={w.id} title={t(w.label)} src={(saved?.cid === co.active && w.src) || w.href} class="min-h-0 w-full flex-1 border-0 bg-slate-50"></iframe>
 								<!-- Klik di dalam iframe tidak sampai ke induk; lapisan ini menangkap klik pertama untuk membawa jendela ke depan. -->
 								{#if mode === 'free' && w.id !== activeId}<div class="absolute inset-x-0 bottom-0 top-10"></div>{/if}
 							</section>

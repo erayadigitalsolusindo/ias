@@ -11,6 +11,7 @@ export const en: Record<keyof typeof id, string> = {
 	'win.four': 'Four windows (2×2)',
 	'win.layout': 'Window layout',
 	'win.max': 'Maximize / restore',
+	'win.reload': 'Reload window',
 	'win.min': 'Minimize',
 	'win.close': 'Close',
 	'win.menu': 'Menu',

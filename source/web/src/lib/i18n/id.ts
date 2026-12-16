@@ -10,6 +10,7 @@ export const id = {
 	'win.four': 'Empat jendela (2×2)',
 	'win.layout': 'Tata letak jendela',
 	'win.max': 'Perbesar / kecilkan',
+	'win.reload': 'Muat ulang jendela',
 	'win.min': 'Kecilkan ke bilah bawah',
 	'win.close': 'Tutup',
 	'win.menu': 'Menu',

@@ -11,6 +11,7 @@ export const zh: Record<keyof typeof id, string> = {
 	'win.four': '四窗口 (2×2)',
 	'win.layout': '窗口布局',
 	'win.max': '最大化 / 还原',
+	'win.reload': '重新加载窗口',
 	'win.min': '最小化',
 	'win.close': '关闭',
 	'win.menu': '菜单',

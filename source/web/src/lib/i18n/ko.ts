@@ -11,6 +11,7 @@ export const ko: Record<keyof typeof id, string> = {
 	'win.four': '창 4개 (2×2)',
 	'win.layout': '창 레이아웃',
 	'win.max': '확대 / 축소',
+	'win.reload': '창 새로 고침',
 	'win.min': '최소화',
 	'win.close': '닫기',
 	'win.menu': '메뉴',
