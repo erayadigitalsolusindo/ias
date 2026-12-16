@@ -32,3 +32,7 @@ $env:LOADTEST_PASSWORD='...'; cd source/backend; go run ./cmd/loadtest -base htt
 Sembilan endpoint baca digilir (akun, daftar jurnal, neraca saldo, laba rugi, neraca, anggaran, perubahan ekuitas, daftar aset, laporan kustom).
 
 Hasil 2026-12-15 (API lokal + salinan DB dev, **perusahaan kecil** dengan beberapa jurnal, 20 pengguna bersamaan, 20 dtk): ±25.500 permintaan, **0 galat**, p50 11–15 ms, p95 32–37 ms, maks ±1,1 dtk (permintaan pertama tiap pengguna, pembukaan koneksi). Ini membuktikan pool koneksi, RLS per transaksi, dan tidak ada kunci yang saling menahan di jalur baca; **bukan** ukuran kapasitas pada data besar — untuk itu pakai angka di atas (2 juta baris: 1–3 dtk per laporan agregat), dan beban bersamaan pada perusahaan sebesar itu belum diukur.
+
+## Daftar dokumen berkursor (2026-12-16)
+
+200.000 faktur dan 500 pelanggan dalam satu perusahaan (`siak_test`, role `siak_app`, satu kali ukur): halaman tengah berisi 101 faktur **0,6 ms**, lewat `sales_invoices_list_idx`. Bila hampir semua faktur milik satu pelanggan, perencana memilih indeks pelanggan lalu menyortir (±40 ms). Daftar lain memakai pola indeks yang sama tetapi tidak diukur.

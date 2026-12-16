@@ -62,11 +62,15 @@ const EXTRA: Record<string, Record<string, string>> = {
 export const OPTIONAL_QUERY: Record<string, string> = {
 	'GET /api/assets': 'status', 'GET /api/assets/schedule': 'asset', 'GET /api/company/activity': 'q user action entity limit before from to', 'GET /api/equity/ledger': 'as_of',
 	'GET /api/fx/balances': 'as_of', 'GET /api/fx/rate': 'date', 'GET /api/fx/rates': 'from to', 'GET /api/fx/tax-rates': 'weeks currency', 'GET /api/group/reports': 'companies', 'GET /api/group/reports/owners': 'companies',
-	'GET /api/journals': 'limit status q from to cursor', 'GET /api/v1/journals': 'limit status q from to cursor', 'GET /api/partners': 'kind', 'GET /api/v1/partners': 'kind', 'GET /api/payroll/ter': 'category',
-	'GET /api/purchase/bills': 'supplier_id kind', 'GET /api/v1/purchase/bills': 'supplier_id kind', 'GET /api/sales/invoices': 'customer_id kind', 'GET /api/v1/invoices': 'customer_id kind', 'GET /api/stock/docs': 'kind',
+	'GET /api/journals': 'limit status q from to cursor', 'GET /api/v1/journals': 'limit status q from to cursor', 'GET /api/partners': 'kind id active limit cursor q', 'GET /api/v1/partners': 'kind id active limit cursor q', 'GET /api/payroll/ter': 'category',
+	'GET /api/purchase/bills': 'supplier_id kind limit cursor q only', 'GET /api/v1/purchase/bills': 'supplier_id kind limit cursor q only', 'GET /api/sales/invoices': 'customer_id kind limit cursor q only', 'GET /api/v1/invoices': 'customer_id kind limit cursor q only', 'GET /api/stock/docs': 'kind limit cursor q',
 	'GET /api/reports/consignment': 'as_of', 'GET /api/reports/subledger-recon': 'as_of', 'GET /api/reports/inventory-value': 'as_of group_by', 'GET /api/reports/journal': 'cursor', 'GET /api/reports/ledger': 'cursor',
-	'GET /api/reports/saved/{id}/run': 'from to', 'GET /api/reports/stock-card': 'warehouse_id scope', 'GET /api/tax/out': 'status', 'GET /api/tax/serials': 'year', 'GET /api/tax/withholding/slips': 'period',
-	'GET /api/tax/withholding/payments': 'period', 'GET /api/tax/withholding/deposits': 'period', 'GET /api/tax/withholding/in': 'period', 'GET /auth/eraya/start': 'link metode', 'GET /auth/eraya/callback': 'error'
+	'GET /api/reports/saved/{id}/run': 'from to', 'GET /api/reports/stock-card': 'warehouse_id scope limit cursor', 'GET /api/tax/out': 'status limit cursor q', 'GET /api/tax/serials': 'year limit cursor q status', 'GET /api/tax/withholding/slips': 'period limit cursor q',
+	'GET /api/tax/withholding/payments': 'period limit cursor q', 'GET /api/tax/withholding/deposits': 'period limit cursor q', 'GET /api/tax/withholding/in': 'period limit cursor q', 'GET /auth/eraya/start': 'link metode', 'GET /auth/eraya/callback': 'error',
+	'GET /api/sales/quotes': 'limit cursor q', 'GET /api/sales/receipts': 'limit cursor q', 'GET /api/purchase/orders': 'limit cursor q', 'GET /api/purchase/payments': 'limit cursor q', 'GET /api/purchase/expenses': 'limit cursor q',
+	'GET /api/stock/consign-payments': 'limit cursor q', 'GET /api/tax/in': 'limit cursor q', 'GET /api/tax/returns': 'limit cursor q', 'GET /api/v1/receipts': 'limit cursor q', 'GET /api/v1/quotes': 'limit cursor q',
+	'GET /api/v1/purchase/orders': 'limit cursor q',
+	'GET /api/items': 'id active track limit cursor q', 'GET /api/v1/items': 'id active track limit cursor q'
 };
 
 const has = (list: string | undefined, name: string) => (list ?? '').split(' ').includes(name);

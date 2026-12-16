@@ -98,25 +98,23 @@ func slipKind(code string) string {
 	return "bppu"
 }
 
-func (s *Service) WithholdingSlips(ctx context.Context, cl auth.Claims, period string) (out []WithholdingSlip, err error) {
+func (s *Service) WithholdingSlips(ctx context.Context, cl auth.Claims, period string, pg *Page) (out []WithholdingSlip, err error) {
 	if period != "" && !periodRe.MatchString(period) {
 		return nil, ErrInvalid
 	}
 	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT w.id, w.purchase_payment_id, p.number, w.number, w.kind, w.partner_id, w.partner_name,
+		out, err = listPage(ctx, tx, pg, `SELECT w.id, w.purchase_payment_id, p.number, w.number, w.kind, w.partner_id, w.partner_name,
 			COALESCE(w.partner_npwp,''), to_char(w.doc_date,'YYYY-MM-DD'), w.period, w.pph_code, w.pph_rate::text,
 			(w.dpp*100)::bigint, (w.pph_amount*100)::bigint, w.deposit_id, COALESCE(w.note,'')
 			FROM tax_withholding_slips w JOIN purchase_payments p ON p.id = w.purchase_payment_id
-			WHERE ($1 = '' OR w.period = $1) ORDER BY w.period DESC, w.number DESC LIMIT 500`, period)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (WithholdingSlip, error) {
-			var v WithholdingSlip
-			e := r.Scan(&v.ID, &v.PaymentID, &v.PaymentNumber, &v.Number, &v.Kind, &v.PartnerID, &v.PartnerName,
-				&v.PartnerNPWP, &v.Date, &v.Period, &v.PPHCode, &v.PPHRate, &v.DPP, &v.PPHAmount, &v.DepositID, &v.Note)
-			return v, e
-		})
+			WHERE ($1 = '' OR w.period = $1)`,
+			"w.period, w.number, w.id", "w.number, w.partner_name, p.number", true, []any{period}, func(r pgx.CollectableRow) (WithholdingSlip, error) {
+				var v WithholdingSlip
+				e := r.Scan(&v.ID, &v.PaymentID, &v.PaymentNumber, &v.Number, &v.Kind, &v.PartnerID, &v.PartnerName,
+					&v.PartnerNPWP, &v.Date, &v.Period, &v.PPHCode, &v.PPHRate, &v.DPP, &v.PPHAmount, &v.DepositID, &v.Note)
+				return v, e
+			},
+			func(v WithholdingSlip) (string, string, uuid.UUID) { return v.Period, v.Number, v.ID })
 		return err
 	})
 	if out == nil {
@@ -126,24 +124,21 @@ func (s *Service) WithholdingSlips(ctx context.Context, cl auth.Claims, period s
 }
 
 // PaymentsWithholding = pembayaran ber-PPh yang belum punya bukti potong (untuk pilihan di layar).
-func (s *Service) PaymentsWithholding(ctx context.Context, cl auth.Claims, period string) (out []PayableWithholding, err error) {
+func (s *Service) PaymentsWithholding(ctx context.Context, cl auth.Claims, period string, pg *Page) (out []PayableWithholding, err error) {
 	if period != "" && !periodRe.MatchString(period) {
 		return nil, ErrInvalid
 	}
 	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT p.id, p.number, s.name, to_char(p.pay_date,'YYYY-MM-DD'), COALESCE(p.pph_code,''), (p.pph_amount*100)::bigint
+		out, err = listPage(ctx, tx, pg, `SELECT p.id, p.number, s.name, to_char(p.pay_date,'YYYY-MM-DD'), COALESCE(p.pph_code,''), (p.pph_amount*100)::bigint
 			FROM purchase_payments p JOIN partners s ON s.id = p.supplier_id
 			WHERE p.pph_amount > 0 AND ($1 = '' OR to_char(p.pay_date,'YYYY-MM') = $1)
-			AND NOT EXISTS (SELECT 1 FROM tax_withholding_slips w WHERE w.purchase_payment_id = p.id)
-			ORDER BY p.pay_date DESC LIMIT 500`, period)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (PayableWithholding, error) {
-			var v PayableWithholding
-			e := r.Scan(&v.PaymentID, &v.PaymentNumber, &v.SupplierName, &v.Date, &v.PPHCode, &v.PPHAmount)
-			return v, e
-		})
+			AND NOT EXISTS (SELECT 1 FROM tax_withholding_slips w WHERE w.purchase_payment_id = p.id)`,
+			"p.pay_date, p.number, p.id", "p.number, s.name", true, []any{period}, func(r pgx.CollectableRow) (PayableWithholding, error) {
+				var v PayableWithholding
+				e := r.Scan(&v.PaymentID, &v.PaymentNumber, &v.SupplierName, &v.Date, &v.PPHCode, &v.PPHAmount)
+				return v, e
+			},
+			func(v PayableWithholding) (string, string, uuid.UUID) { return v.Date, v.PaymentNumber, v.PaymentID })
 		return err
 	})
 	if out == nil {
@@ -235,25 +230,23 @@ func (s *Service) GenerateWithholdingSlips(ctx context.Context, cl auth.Claims, 
 	return
 }
 
-func (s *Service) TaxDeposits(ctx context.Context, cl auth.Claims, period string) (out []TaxDeposit, err error) {
+func (s *Service) TaxDeposits(ctx context.Context, cl auth.Claims, period string, pg *Page) (out []TaxDeposit, err error) {
 	if period != "" && !periodRe.MatchString(period) {
 		return nil, ErrInvalid
 	}
 	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT d.id, d.tax_kind, d.period, (d.amount*100)::bigint, d.billing_code, d.ntpn,
-			to_char(d.paid_date,'YYYY-MM-DD'), COALESCE(d.note,''), count(w.id),
-			COALESCE(SUM((w.pph_amount*100)::bigint),0)::bigint
-			FROM tax_deposits d LEFT JOIN tax_withholding_slips w ON w.deposit_id = d.id
-			WHERE ($1 = '' OR d.period = $1) GROUP BY d.id
-			ORDER BY d.period DESC, d.paid_date DESC LIMIT 500`, period)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (TaxDeposit, error) {
-			var v TaxDeposit
-			e := r.Scan(&v.ID, &v.TaxKind, &v.Period, &v.Amount, &v.BillingCode, &v.NTPN, &v.PaidDate, &v.Note, &v.Slips, &v.Covered)
-			return v, e
-		})
+		out, err = listPage(ctx, tx, pg, `SELECT d.id, d.tax_kind, d.period, (d.amount*100)::bigint, d.billing_code, d.ntpn,
+			to_char(d.paid_date,'YYYY-MM-DD'), COALESCE(d.note,''),
+			(SELECT count(*) FROM tax_withholding_slips w WHERE w.deposit_id = d.id),
+			(SELECT COALESCE(SUM((w.pph_amount*100)::bigint),0)::bigint FROM tax_withholding_slips w WHERE w.deposit_id = d.id)
+			FROM tax_deposits d
+			WHERE ($1 = '' OR d.period = $1)`,
+			"d.period, d.paid_date, d.id", "d.period, d.billing_code, d.ntpn", true, []any{period}, func(r pgx.CollectableRow) (TaxDeposit, error) {
+				var v TaxDeposit
+				e := r.Scan(&v.ID, &v.TaxKind, &v.Period, &v.Amount, &v.BillingCode, &v.NTPN, &v.PaidDate, &v.Note, &v.Slips, &v.Covered)
+				return v, e
+			},
+			func(v TaxDeposit) (string, string, uuid.UUID) { return v.Period, v.PaidDate, v.ID })
 		return err
 	})
 	if out == nil {
@@ -413,23 +406,21 @@ func (s *Service) DeleteTaxDeposit(ctx context.Context, cl auth.Claims, id uuid.
 	})
 }
 
-func (s *Service) WithholdingIns(ctx context.Context, cl auth.Claims, period string) (out []WithholdingIn, err error) {
+func (s *Service) WithholdingIns(ctx context.Context, cl auth.Claims, period string, pg *Page) (out []WithholdingIn, err error) {
 	if period != "" && !periodRe.MatchString(period) {
 		return nil, ErrInvalid
 	}
 	err = s.co.Do(ctx, cl, "sales", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT w.id, w.partner_id, COALESCE(p.name,''), w.number, w.kind, to_char(w.doc_date,'YYYY-MM-DD'),
+		out, err = listPage(ctx, tx, pg, `SELECT w.id, w.partner_id, COALESCE(p.name,''), w.number, w.kind, to_char(w.doc_date,'YYYY-MM-DD'),
 			w.period, (w.dpp*100)::bigint, (w.pph_amount*100)::bigint, COALESCE(w.pph_code,''), COALESCE(w.note,'')
 			FROM tax_withholding_in w LEFT JOIN partners p ON p.id = w.partner_id
-			WHERE ($1 = '' OR w.period = $1) ORDER BY w.period DESC, w.number DESC LIMIT 500`, period)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (WithholdingIn, error) {
-			var v WithholdingIn
-			e := r.Scan(&v.ID, &v.PartnerID, &v.PartnerName, &v.Number, &v.Kind, &v.Date, &v.Period, &v.DPP, &v.PPHAmount, &v.PPHCode, &v.Note)
-			return v, e
-		})
+			WHERE ($1 = '' OR w.period = $1)`,
+			"w.period, w.number, w.id", "w.number, p.name", true, []any{period}, func(r pgx.CollectableRow) (WithholdingIn, error) {
+				var v WithholdingIn
+				e := r.Scan(&v.ID, &v.PartnerID, &v.PartnerName, &v.Number, &v.Kind, &v.Date, &v.Period, &v.DPP, &v.PPHAmount, &v.PPHCode, &v.Note)
+				return v, e
+			},
+			func(v WithholdingIn) (string, string, uuid.UUID) { return v.Period, v.Number, v.ID })
 		return err
 	})
 	if out == nil {
@@ -553,21 +544,23 @@ func (h *Handler) w24Routes(r chi.Router) {
 }
 
 func (h *Handler) withholdingSlips(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.WithholdingSlips(r.Context(), claims(r), r.URL.Query().Get("period"))
+	pg := pageOf(r)
+	l, err := h.svc.WithholdingSlips(r.Context(), claims(r), r.URL.Query().Get("period"), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, l)
+	write(w, 200, map[string]any{"slips": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) withholdingPayments(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.PaymentsWithholding(r.Context(), claims(r), r.URL.Query().Get("period"))
+	pg := pageOf(r)
+	l, err := h.svc.PaymentsWithholding(r.Context(), claims(r), r.URL.Query().Get("period"), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, l)
+	write(w, 200, map[string]any{"payments": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) createWithholdingSlip(w http.ResponseWriter, r *http.Request) {
@@ -601,12 +594,13 @@ func (h *Handler) generateWithholdingSlips(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *Handler) taxDeposits(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.TaxDeposits(r.Context(), claims(r), r.URL.Query().Get("period"))
+	pg := pageOf(r)
+	l, err := h.svc.TaxDeposits(r.Context(), claims(r), r.URL.Query().Get("period"), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, l)
+	write(w, 200, map[string]any{"deposits": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) createTaxDeposit(w http.ResponseWriter, r *http.Request) {
@@ -658,12 +652,13 @@ func (h *Handler) unassignDepositSlip(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) withholdingIns(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.WithholdingIns(r.Context(), claims(r), r.URL.Query().Get("period"))
+	pg := pageOf(r)
+	l, err := h.svc.WithholdingIns(r.Context(), claims(r), r.URL.Query().Get("period"), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, l)
+	write(w, 200, map[string]any{"slips": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) createWithholdingIn(w http.ResponseWriter, r *http.Request) {

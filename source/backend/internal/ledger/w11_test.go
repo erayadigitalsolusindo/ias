@@ -80,12 +80,12 @@ func TestW11MasterTaxNumbering(t *testing.T) {
 	is(err, ErrInvalid, "negative price")
 	_, err = svc.SaveItem(ctx, b, nil, ItemInput{Code: "B-9", Name: "Intip", Kind: "goods", UnitID: &u})
 	is(err, ErrInvalid, "other tenant's unit")
-	l, err := svc.Items(ctx, a)
+	l, err := svc.Items(ctx, a, MasterFilter{}, &Page{})
 	must(err)
 	if len(l) != 1 || l[0].SalePrice != 1500050 || l[0].BuyPrice != 1000000 || l[0].UnitID == nil || *l[0].UnitID != u {
 		t.Fatalf("items: %+v", l)
 	}
-	if lb, _ := svc.Items(ctx, b); len(lb) != 0 {
+	if lb, _ := svc.Items(ctx, b, MasterFilter{}, &Page{}); len(lb) != 0 {
 		t.Fatal("tenant b sees tenant a items")
 	}
 	is(svc.DeleteUnit(ctx, a, u), ErrInUse, "unit in use")
@@ -93,7 +93,7 @@ func TestW11MasterTaxNumbering(t *testing.T) {
 	off := false
 	_, err = svc.SaveItem(ctx, a, &it, ItemInput{Code: "B-1", Name: "Kopi Bubuk", Kind: "goods", UnitID: &u, Active: &off})
 	must(err)
-	if l, _ = svc.Items(ctx, a); l[0].Name != "Kopi Bubuk" || l[0].Active || l[0].SalePrice != 0 {
+	if l, _ = svc.Items(ctx, a, MasterFilter{}, &Page{}); l[0].Name != "Kopi Bubuk" || l[0].Active || l[0].SalePrice != 0 {
 		t.Fatalf("item update: %+v", l[0])
 	}
 	_, err = svc.SaveItem(ctx, b, &it, ItemInput{Code: "B-1", Name: "Hack", Kind: "goods"})
@@ -111,7 +111,7 @@ func TestW11MasterTaxNumbering(t *testing.T) {
 			SELECT $1, $2, id FROM roles WHERE company_id = $1 AND key = 'viewer'`, a.Company, viewer.Account)
 		return err
 	}))
-	_, err = svc.Items(ctx, viewer)
+	_, err = svc.Items(ctx, viewer, MasterFilter{}, &Page{})
 	must(err)
 	_, err = svc.SaveItem(ctx, viewer, nil, ItemInput{Code: "V", Name: "V", Kind: "goods"})
 	is(err, company.ErrForbidden, "viewer writes item")

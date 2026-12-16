@@ -199,7 +199,7 @@ func TestW9Imports(t *testing.T) {
 	if n != 1 {
 		t.Fatalf("commit pelanggan: %d", n)
 	}
-	pl, err := svc.Partners(ctx, a, "customer")
+	pl, err := svc.Partners(ctx, a, "customer", MasterFilter{}, &Page{})
 	must(err)
 	if len(pl) != 1 || pl[0].Code != "C-001" || pl[0].Kind != "customer" {
 		t.Fatalf("pelanggan: %+v", pl)
@@ -209,7 +209,7 @@ func TestW9Imports(t *testing.T) {
 	if pv.Invalid != 1 || pv.Rows[0].Errors[0] != "IMPORT_DUP_CODE" {
 		t.Fatalf("duplikat pelanggan: %+v", pv)
 	}
-	if other, err := svc.Partners(ctx, b, "customer"); err != nil || len(other) != 0 {
+	if other, err := svc.Partners(ctx, b, "customer", MasterFilter{}, &Page{}); err != nil || len(other) != 0 {
 		t.Fatalf("RLS pelanggan: %+v %v", other, err)
 	}
 

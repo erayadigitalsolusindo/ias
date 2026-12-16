@@ -328,13 +328,11 @@ func scanQuote(r pgx.Row) (q Quote, err error) {
 	return
 }
 
-func (s *Service) Quotes(ctx context.Context, cl auth.Claims) (out []Quote, err error) {
+func (s *Service) Quotes(ctx context.Context, cl auth.Claims, pg *Page) (out []Quote, err error) {
 	err = s.co.Do(ctx, cl, "sales", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, quoteSelect+` ORDER BY q.quote_date DESC, q.number DESC LIMIT 500`)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Quote, error) { return scanQuote(r) })
+		out, err = listPage(ctx, tx, pg, quoteSelect+` WHERE true`,
+			"q.quote_date, q.number, q.id", "q.number, p.name, q.memo", true, nil, func(r pgx.CollectableRow) (Quote, error) { return scanQuote(r) },
+			func(v Quote) (string, string, uuid.UUID) { return v.Date, v.Number, v.ID })
 		return err
 	})
 	if out == nil {
@@ -750,16 +748,27 @@ func scanInvoice(r pgx.Row) (v Invoice, err error) {
 	return
 }
 
-func (s *Service) Invoices(ctx context.Context, cl auth.Claims, kind string, customer *uuid.UUID) (out []Invoice, err error) {
+// Saringan daftar untuk pilihan di layar: faktur yang belum lunas, dan dokumen ber-PPN yang belum punya faktur pajak/nota retur.
+var invoiceOnly = map[string]string{
+	"":     "",
+	"open": " AND i.kind = 'invoice' AND " + outstandingSQL + " > 0",
+	"untaxed": ` AND i.tax > 0 AND CASE WHEN i.kind = 'invoice'
+		THEN NOT EXISTS (SELECT 1 FROM tax_out_invoices x WHERE x.sales_invoice_id = i.id AND x.status <> 'canceled')
+		ELSE NOT EXISTS (SELECT 1 FROM tax_return_notes x WHERE x.sales_invoice_id = i.id) END`,
+}
+
+func (s *Service) Invoices(ctx context.Context, cl auth.Claims, kind string, customer *uuid.UUID, only string, pg *Page) (out []Invoice, err error) {
 	if kind != "" && kind != "invoice" && kind != "credit_note" {
 		return nil, ErrInvalid
 	}
+	cond, ok := invoiceOnly[only]
+	if !ok {
+		return nil, ErrInvalid
+	}
 	err = s.co.Do(ctx, cl, "sales", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, invoiceSelect+` WHERE ($2 = '' OR i.kind = $2) AND ($3::uuid IS NULL OR i.customer_id = $3) ORDER BY i.doc_date DESC, i.number DESC LIMIT 500`, nil, kind, customer)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Invoice, error) { return scanInvoice(r) })
+		out, err = listPage(ctx, tx, pg, invoiceSelect+` WHERE ($2 = '' OR i.kind = $2) AND ($3::uuid IS NULL OR i.customer_id = $3)`+cond,
+			"i.doc_date, i.number, i.id", "i.number, p.name, i.memo", true, []any{nil, kind, customer}, func(r pgx.CollectableRow) (Invoice, error) { return scanInvoice(r) },
+			func(v Invoice) (string, string, uuid.UUID) { return v.Date, v.Number, v.ID })
 		return err
 	})
 	if out == nil {
@@ -1074,16 +1083,14 @@ func (s *Service) ApplyAdvance(ctx context.Context, cl auth.Claims, receiptID, i
 	})
 }
 
-func (s *Service) Receipts(ctx context.Context, cl auth.Claims) (out []Receipt, err error) {
+func (s *Service) Receipts(ctx context.Context, cl auth.Claims, pg *Page) (out []Receipt, err error) {
 	err = s.co.Do(ctx, cl, "sales", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT r.id, r.kind, r.number, r.customer_id, p.name, to_char(r.receipt_date,'YYYY-MM-DD'), (r.amount*100)::bigint, r.memo,
+		out, err = listPage(ctx, tx, pg, `SELECT r.id, r.kind, r.number, r.customer_id, p.name, to_char(r.receipt_date,'YYYY-MM-DD'), (r.amount*100)::bigint, r.memo,
 			CASE WHEN r.kind = 'payment' THEN (r.amount*100)::bigint - (COALESCE((SELECT sum(amount) FROM sales_allocations WHERE receipt_id=r.id),0)*100)::bigint ELSE 0 END,
 			r.currency, r.fx_rate::text, (r.amount_foreign*100)::bigint
-			FROM sales_receipts r LEFT JOIN partners p ON p.id = r.customer_id ORDER BY r.receipt_date DESC, r.number DESC LIMIT 500`)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Receipt])
+			FROM sales_receipts r LEFT JOIN partners p ON p.id = r.customer_id WHERE true`,
+			"r.receipt_date, r.number, r.id", "r.number, p.name, r.memo", true, nil, pgx.RowToStructByPos[Receipt],
+			func(v Receipt) (string, string, uuid.UUID) { return v.Date, v.Number, v.ID })
 		return err
 	})
 	if out == nil {

@@ -76,7 +76,7 @@ func TestW28Preflight(t *testing.T) {
 	nsfp := "01" + "00" + day("05")[2:4] + "00000000801"
 	_, err = svc.AddTaxSerials(ctx, a, TaxSerialsInput{Year: atoiYear(day("05")), Numbers: []string{nsfp}})
 	must(err)
-	serials, err := svc.TaxSerials(ctx, a, 0)
+	serials, err := svc.TaxSerials(ctx, a, 0, "", &Page{})
 	must(err)
 	docID, err := svc.CreateTaxOut(ctx, a, TaxOutInput{SalesInvoiceID: inv, BuyerName: "Pelanggan", BuyerNPWP: &buyerNPWP})
 	must(err)
@@ -91,7 +91,7 @@ func TestW28Preflight(t *testing.T) {
 	must(err)
 	slipNo, err := svc.CreateWithholdingSlip(ctx, a, pay)
 	must(err)
-	slips, err := svc.WithholdingSlips(ctx, a, period)
+	slips, err := svc.WithholdingSlips(ctx, a, period, &Page{})
 	must(err)
 	_, err = svc.CreateTaxDeposit(ctx, a, DepositInput{TaxKind: "pph23", Period: period, Amount: 2_00, BillingCode: "123456789012345", NTPN: "ABC1234567890123", PaidDate: day("10"), SlipIDs: []uuid.UUID{slips[0].ID}})
 	must(err)
@@ -155,7 +155,7 @@ func TestW28Preflight(t *testing.T) {
 
 func mustDepositID(t *testing.T, svc *Service, cl auth.Claims, period string) uuid.UUID {
 	t.Helper()
-	deps, err := svc.TaxDeposits(context.Background(), cl, period)
+	deps, err := svc.TaxDeposits(context.Background(), cl, period, &Page{})
 	if err != nil {
 		t.Fatal(err)
 	}

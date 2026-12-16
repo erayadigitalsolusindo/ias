@@ -142,15 +142,14 @@ type ItemInput struct {
 	Tracking   string     `json:"tracking"`
 }
 
-func (s *Service) Items(ctx context.Context, cl auth.Claims) (out []Item, err error) {
+func (s *Service) Items(ctx context.Context, cl auth.Claims, f MasterFilter, pg *Page) (out []Item, err error) {
 	err = s.co.Do(ctx, cl, "company", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, code, name, kind, unit_id, category_id,
+		out, err = listPage(ctx, tx, pg, `SELECT id, code, name, kind, unit_id, category_id,
 			(sale_price*100)::bigint, (buy_price*100)::bigint, active, track_stock, inventory_account_id, cogs_account_id, min_stock::float8, revenue_account_id, tracking,
-			COALESCE((SELECT jsonb_agg(jsonb_build_object('unit_id', u.unit_id, 'factor', u.factor::float8)) FROM item_units u WHERE u.item_id = items.id), '[]'::jsonb) FROM items ORDER BY code`)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Item])
+			COALESCE((SELECT jsonb_agg(jsonb_build_object('unit_id', u.unit_id, 'factor', u.factor::float8)) FROM item_units u WHERE u.item_id = items.id), '[]'::jsonb) FROM items
+			WHERE ($1::uuid IS NULL OR id = $1) AND (active OR NOT $2) AND (track_stock OR NOT $3)`,
+			"code, name, id", "code, name", false, []any{f.ID, f.Active, f.Track}, pgx.RowToStructByPos[Item],
+			func(v Item) (string, string, uuid.UUID) { return v.Code, v.Name, v.ID })
 		return err
 	})
 	if out == nil {

@@ -202,7 +202,7 @@ func TestW20Reconciliation(t *testing.T) {
 		return
 	}
 	eq(bal(pphAcct), -2_00, "utang PPh (kredit)")
-	pl, err := svc.Payments(ctx, a)
+	pl, err := svc.Payments(ctx, a, &Page{})
 	must(err)
 	var got *Payment
 	for i := range pl {

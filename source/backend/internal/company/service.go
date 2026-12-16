@@ -250,9 +250,19 @@ func (s *Service) listWithRoles(ctx context.Context, account uuid.UUID) ([]Compa
 
 // Do runs fn in a company transaction after checking the caller's membership and permission.
 // Company id comes from the token (never the request). Membership is re-checked on every call.
-func (s *Service) Do(ctx context.Context, cl auth.Claims, module, action string, fn func(tx pgx.Tx) error) error {
+func (s *Service) Do(ctx context.Context, cl auth.Claims, module, action string, fn func(tx pgx.Tx) error) (err error) {
 	if cl.Company == uuid.Nil {
 		return ErrNoCompany
+	}
+	if q, _ := ctx.Value(idemCtx{}).(*idemReq); q != nil && action != "view" && !q.done {
+		run := fn
+		fn = func(tx pgx.Tx) error {
+			if err := q.claim(ctx, tx, cl); err != nil {
+				return err
+			}
+			return run(tx)
+		}
+		defer func() { q.done = err == nil }()
 	}
 	if cl.Scopes != "" {
 		if !apiAllowed(cl.Scopes, module, action) {

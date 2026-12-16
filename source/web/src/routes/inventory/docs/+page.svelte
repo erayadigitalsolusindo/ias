@@ -4,6 +4,10 @@
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import type { Key } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
+	import MasterSelect from '#lib/MasterSelect.svelte';
+	import Search from '#lib/Search.svelte';
+	import { paged } from '#lib/paged.svelte.ts';
+	import More from '#lib/More.svelte';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
 	import { can } from '#lib/permissions.svelte.ts';
@@ -11,20 +15,14 @@
 	import { todayISO } from '#lib/dates.ts';
 
 	type D = { id: string; kind: string; number: string; date: string; warehouse: string; to_warehouse: string | null; memo: string; value: string };
-	type Item = { id: string; code: string; name: string; track_stock: boolean; active: boolean };
 	type Wh = { id: string; code: string; name: string; active: boolean };
 	type Acct = { id: string; code: string; name: string; class: string; is_group: boolean; active: boolean; is_cash_bank: boolean };
-	type Partner = { id: string; name: string; active: boolean };
 	const qc = useQueryClient();
-	const dq = createQuery(() => ({ queryKey: ['stock-docs', co.active], queryFn: () => api<{ docs: D[] }>('/api/stock/docs') }));
-	const iq = createQuery(() => ({ queryKey: ['items', co.active], queryFn: () => api<{ items: Item[] }>('/api/items') }));
+	const dq = paged<D>(() => ({ key: ['stock-docs', co.active], path: '/api/stock/docs', field: 'docs' }));
 	const wq = createQuery(() => ({ queryKey: ['warehouses', co.active], queryFn: () => api<{ warehouses: Wh[] }>('/api/warehouses') }));
 	const aq = createQuery(() => ({ queryKey: ['accounts', co.active], queryFn: () => api<{ accounts: Acct[] }>('/api/accounts') }));
-	const pq = createQuery(() => ({ queryKey: ['partners', co.active, 'supplier'], queryFn: () => api<{ partners: Partner[] }>('/api/partners?kind=supplier') }));
-	const items = $derived((iq.data?.items ?? []).filter((i) => i.track_stock && i.active));
 	const whs = $derived((wq.data?.warehouses ?? []).filter((x) => x.active));
 	const accts = $derived((aq.data?.accounts ?? []).filter((a) => !a.is_group && a.active && !a.is_cash_bank));
-	const partners = $derived((pq.data?.partners ?? []).filter((p) => p.active));
 
 	type L = { item_id: string; qty: string; unit_cost: string; batch_no: string; expiry: string };
 	type Kind = 'adjustment' | 'opname' | 'transfer' | 'assembly' | 'consign_in' | 'consign_return' | 'owner_receipt';
@@ -61,16 +59,18 @@
 	<h1 class="text-2xl font-semibold">{t('inv.docsTitle')}</h1>
 	<p class="mt-1 text-sm text-slate-500">{t('inv.docsHint')}</p>
 	{#if error}<p class="mt-3 text-sm text-red-600">{te(error)}</p>{/if}
-	<table class="mt-4 w-full bg-white text-sm">
+	<Search q={dq} />
+	<table data-nofilter={dq.partial || undefined} class="mt-4 w-full bg-white text-sm">
 		<thead><tr class="text-left text-slate-500"><th class="py-1">{t('sl.number')}</th><th>{t('jr.date')}</th><th>{t('inv.docKind')}</th><th>{t('inv.warehouse')}</th><th>{t('sl.memo')}</th><th class="text-right">{t('inv.value')}</th></tr></thead>
 		<tbody>
-			{#each dq.data?.docs ?? [] as d (d.id)}
+			{#each dq.rows as d (d.id)}
 				<tr class="border-t"><td class="py-1 font-mono text-xs">{d.number}</td><td>{d.date}</td><td>{t(`inv.kind.${d.kind}` as Key)}</td><td>{d.warehouse}{d.to_warehouse ? ` → ${d.to_warehouse}` : ''}</td><td>{d.memo}</td><td class="text-right font-mono">{d.kind === 'transfer' ? '—' : fmtMoney(d.value)}</td></tr>
 			{:else}
 				<tr><td colspan="6" class="py-3 text-slate-500">{t('mst.none')}</td></tr>
 			{/each}
 		</tbody>
 	</table>
+	<More q={dq} />
 	{#if can('purchase.stock', 'create')}
 		<form class="mt-4 space-y-3 rounded border bg-white p-4" onsubmit={save}>
 			<div class="flex flex-wrap items-end gap-3">
@@ -80,7 +80,7 @@
 				{#if kind === 'transfer'}
 					<label class="text-sm">{t('inv.to')}<select bind:value={to} required class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each whs.filter((x) => x.id !== wh) as x (x.id)}<option value={x.id}>{x.code} — {x.name}</option>{/each}</select></label>
 				{/if}
-				{#if needPartner}<label class="text-sm">{t('inv.owner')}<select bind:value={partner} required class="mt-1 block rounded border px-2 py-1"><option value="">{t('bank.choose')}</option>{#each partners as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>{/if}
+				{#if needPartner}<label class="text-sm">{t('inv.owner')}<MasterSelect bind:value={partner} src="supplier" required class="mt-1 block rounded border px-2 py-1" /></label>{/if}
 				{#if kind === 'owner_receipt'}<label class="text-sm">{t('inv.treatment')}<select bind:value={treatment} class="mt-1 block rounded border px-2 py-1"><option value="debt">{t('inv.treatDebt')}</option><option value="equity">{t('inv.treatEquity')}</option></select></label>{/if}
 				{#if needOffset}<label class="text-sm">{kind === 'owner_receipt' ? t('inv.creditAccount') : t('inv.offsetAccount')}<select bind:value={offset} required class="mt-1 block w-56 rounded border px-2 py-1"><option value="">{t('bank.choose')}</option><AcctOptions ok={offsetAccts} /></select></label>{/if}
 				<label class="text-sm">{t('sl.memo')}<input bind:value={memo} maxlength="500" class="mt-1 block w-56 rounded border px-2 py-1" /></label>
@@ -90,9 +90,9 @@
 				<div class="mt-2 flex flex-wrap gap-3">
 					{#each [[t('inv.legalOwner'), 'o'], [t('inv.financialParty'), 'f'], [t('inv.beneficiary'), 'b']] as [label, k] (k)}
 						<label class="text-sm">{label}
-							{#if k === 'o'}<select bind:value={owner} class="mt-1 block rounded border px-2 py-1"><option value="">{t('inv.own')}</option>{#each partners as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select>
-							{:else if k === 'f'}<select bind:value={fin} class="mt-1 block rounded border px-2 py-1"><option value="">{t('inv.own')}</option>{#each partners as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select>
-							{:else}<select bind:value={ben} class="mt-1 block rounded border px-2 py-1"><option value="">{t('inv.own')}</option>{#each partners as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select>{/if}
+							{#if k === 'o'}<MasterSelect bind:value={owner} src="supplier" blank={t('inv.own')} class="mt-1 block rounded border px-2 py-1" />
+							{:else if k === 'f'}<MasterSelect bind:value={fin} src="supplier" blank={t('inv.own')} class="mt-1 block rounded border px-2 py-1" />
+							{:else}<MasterSelect bind:value={ben} src="supplier" blank={t('inv.own')} class="mt-1 block rounded border px-2 py-1" />{/if}
 						</label>
 					{/each}
 				</div>
@@ -102,7 +102,7 @@
 				<tbody>
 					{#each lines as l, i (i)}
 						<tr>
-							<td><select bind:value={l.item_id} required class="w-64 rounded border px-1 py-1"><option value="">{t('bank.choose')}</option>{#each items as it (it.id)}<option value={it.id}>{it.code} — {it.name}</option>{/each}</select></td>
+							<td><MasterSelect bind:value={l.item_id} src="item" filter={{ active: 'true', track: 'true' }} required class="w-64 rounded border px-1 py-1" /></td>
 							<td><input bind:value={l.qty} inputmode="decimal" required class="w-full rounded border px-2 py-1 text-right" /></td>
 							{#if needCost}<td><input bind:value={l.unit_cost} inputmode="decimal" placeholder={kind === 'adjustment' ? t('inv.avgCost') : ''} class="w-full rounded border px-2 py-1 text-right" /></td>{/if}
 							<td><input bind:value={l.batch_no} maxlength="60" class="w-full rounded border px-2 py-1" /></td><td><input type="date" bind:value={l.expiry} class="w-full rounded border px-2 py-1" /></td>

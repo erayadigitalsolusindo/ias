@@ -2,6 +2,10 @@
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
+	import Search from '#lib/Search.svelte';
+	import { paged } from '#lib/paged.svelte.ts';
+	import More from '#lib/More.svelte';
+	import { findMaster } from '#lib/master.svelte.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
 	import { can } from '#lib/permissions.svelte.ts';
@@ -19,8 +23,7 @@
 		needs_review: boolean; seller_name: string; seller_npwp: string; seller_nitku: string;
 		seller_address: string; issued_at: string;
 	};
-	type Inv = { id: string; number: string; kind: string; customer_id: string; customer_name: string; doc_date: string; net: string; tax: string; total: string; tax_verification: string | null };
-	type Partner = { id: string; name: string; npwp: string | null };
+	type Inv = { id: string; number: string; kind: string; customer_id: string; customer_name: string; date: string; net: string; tax: string; total: string; tax_verification: string | null };
 	type Serial = { id: string; year: number; number: string; status: string; used_at: string; invoice_number: string | null };
 	type ReturnNote = { id: string; sales_invoice_id: string; credit_number: string; tax_out_invoice_id: string | null; serial_number: string; number: string; date: string; dpp: string; ppn: string };
 	type CodeOpt = { code: string; name: string };
@@ -28,21 +31,13 @@
 
 	const qc = useQueryClient();
 	const prof = createQuery(() => ({ queryKey: ['tax-profile', co.active], queryFn: () => api<Prof>('/api/tax/profile') }));
-	const docs = createQuery(() => ({ queryKey: ['tax-out', co.active], queryFn: () => api<Doc[]>('/api/tax/out') }));
-	const invs = createQuery(() => ({ queryKey: ['sales-invoices', co.active, 'invoice'], queryFn: () => api<{ invoices: Inv[] }>('/api/sales/invoices?kind=invoice'), enabled: prof.data?.tax_enabled === true }));
-	const partners = createQuery(() => ({ queryKey: ['partners', co.active, 'customer'], queryFn: () => api<{ partners: Partner[] }>('/api/partners?kind=customer'), enabled: prof.data?.tax_enabled === true }));
-	const invList = $derived(invs.data?.invoices ?? []);
-	const partnerList = $derived(partners.data?.partners ?? []);
+	const docs = paged<Doc>(() => ({ key: ['tax-out', co.active], path: '/api/tax/out', field: 'docs' }));
+	const invs = paged<Inv>(() => ({ key: ['sales-invoices', co.active], path: '/api/sales/invoices?kind=invoice&only=untaxed', field: 'invoices', limit: 500, enabled: prof.data?.tax_enabled === true }));
 	const codes = createQuery(() => ({ queryKey: ['tax-out-codes'], queryFn: () => api<CodeOpt[]>('/api/tax/out/codes') }));
-	const serials = createQuery(() => ({ queryKey: ['tax-serials', co.active], queryFn: () => api<Serial[]>('/api/tax/serials') }));
-	const credits = createQuery(() => ({ queryKey: ['sales-invoices', co.active, 'credit_note'], queryFn: () => api<{ invoices: Inv[] }>('/api/sales/invoices?kind=credit_note'), enabled: prof.data?.tax_enabled === true }));
-	const returns = createQuery(() => ({ queryKey: ['tax-returns', co.active], queryFn: () => api<ReturnNote[]>('/api/tax/returns'), enabled: prof.data?.tax_enabled === true }));
-	const returned = $derived(new Set((returns.data ?? []).map((r) => r.sales_invoice_id)));
-	const returnable = $derived((credits.data?.invoices ?? []).filter((c) => c.tax !== '0.00' && !returned.has(c.id)));
-
-	const activeDocFor = $derived(new Set((docs.data ?? []).filter((d) => d.status !== 'canceled').map((d) => d.sales_invoice_id)));
-	const ready = $derived(invList.filter((i) => i.tax !== '0.00' && !activeDocFor.has(i.id)));
-	const available = $derived((serials.data ?? []).filter((s) => s.status === 'available'));
+	const serials = paged<Serial>(() => ({ key: ['tax-serials', co.active], path: '/api/tax/serials', field: 'serials' }));
+	const available = paged<Serial>(() => ({ key: ['tax-serials', co.active], path: '/api/tax/serials?status=available', field: 'serials', limit: 500 }));
+	const credits = paged<Inv>(() => ({ key: ['sales-invoices', co.active], path: '/api/sales/invoices?kind=credit_note&only=untaxed', field: 'invoices', limit: 500, enabled: prof.data?.tax_enabled === true }));
+	const returns = paged<ReturnNote>(() => ({ key: ['tax-returns', co.active], path: '/api/tax/returns', field: 'returns', limit: 500, enabled: prof.data?.tax_enabled === true }));
 
 	let error = $state(''), okMsg = $state('');
 	let invID = $state(''), txCode = $state('01'), date = $state(todayISO()), buyerName = $state('');
@@ -50,18 +45,18 @@
 	let serialYear = $state(Number(todayISO().slice(0, 4))), serialText = $state('');
 	let issuing = $state(''), serialPick: Record<string, string> = $state({});
 
-	function pick(id: string) {
+	async function pick(id: string) {
 		invID = id;
-		const inv = invList.find((i) => i.id === id);
+		const inv = invs.rows.find((i) => i.id === id);
 		if (!inv) return;
-		date = inv.doc_date;
+		date = inv.date;
 		buyerName = inv.customer_name;
-		const p = partnerList.find((x) => x.id === inv.customer_id);
-		npwp = p?.npwp ?? '';
-		nik = '';
+		npwp = nik = '';
+		const p = await findMaster<{ npwp: string | null }>('customer', inv.customer_id).catch(() => undefined);
+		if (invID === id) npwp = p?.npwp ?? '';
 	}
 	async function refresh() {
-		for (const k of ['tax-out', 'tax-serials', 'tax-returns']) await qc.invalidateQueries({ queryKey: [k] });
+		for (const k of ['tax-out', 'tax-serials', 'tax-returns', 'sales-invoices']) await qc.invalidateQueries({ queryKey: [k] });
 	}
 	async function replace(d: Doc) {
 		error = '';
@@ -145,11 +140,12 @@
 				<label class="text-sm md:col-span-2">{t('txi.invoice')}
 					<select bind:value={invID} onchange={() => pick(invID)} class="mt-1 block w-full rounded border px-2 py-1">
 						<option value="">{t('txi.pickInvoice')}</option>
-						{#each ready as i (i.id)}
+						{#each invs.rows as i (i.id)}
 							<option value={i.id}>{i.number} — {i.customer_name} — DPP {fmtMoney(i.net)} / PPN {fmtMoney(i.tax)}</option>
 						{/each}
 					</select>
 				</label>
+				<div class="md:col-span-2"><More q={invs} /></div>
 				<label class="text-sm">{t('txi.txCode')}
 					<select bind:value={txCode} class="mt-1 block w-full rounded border px-2 py-1">
 						{#each codes.data ?? [] as c (c.code)}<option value={c.code}>{c.code} — {c.name}</option>{/each}
@@ -169,10 +165,11 @@
 
 		<section class="mt-8">
 			<h2 class="font-medium">{t('txi.docs')}</h2>
-			<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
+			<Search q={docs} />
+			<div class="overflow-x-auto"><table data-nofilter={docs.partial || undefined} class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
 				<thead><tr class="text-left text-slate-500"><th class="py-1">{t('txi.docDate')}</th><th>{t('txi.invoice')}</th><th>{t('txi.buyerName')}</th><th>{t('txi.txCode')}</th><th class="text-right">DPP</th><th class="text-right">{t('txi.dppOther')}</th><th class="text-right">{t('txi.ppn')}</th><th>{t('txi.serialNumber')}</th><th>{t('txi.status')}</th><th></th></tr></thead>
 				<tbody>
-					{#each docs.data ?? [] as d (d.id)}
+					{#each docs.rows as d (d.id)}
 						<tr class="border-t align-top">
 							<td class="py-1">{d.date}</td>
 							<td>{d.invoice_number}</td>
@@ -192,7 +189,7 @@
 										{#if d.status === 'draft'}
 											<select bind:value={serialPick[d.id]} class="rounded border px-1 py-1 text-xs">
 												<option value="">{t('txi.pickSerial')}</option>
-												{#each available.filter((s) => s.year === Number(d.date.slice(0, 4)) && s.number.slice(2, 4) === d.status_code) as s (s.id)}
+												{#each available.rows.filter((s) => s.year === Number(d.date.slice(0, 4)) && s.number.slice(2, 4) === d.status_code) as s (s.id)}
 													<option value={s.id}>{s.number}</option>
 												{/each}
 											</select>
@@ -207,25 +204,29 @@
 					{:else}<tr><td colspan="10" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}
 				</tbody>
 			</table></div>
-			<p class="mt-1 text-xs text-slate-500">{t('txi.taxMeta')}: {docs.data?.[0]?.tax_code ?? '—'} {docs.data?.[0] ? pct(docs.data[0].tax_rate) : ''}</p>
+			<More q={docs} />
+			{#if available.hasMore}<p class="mt-2 text-xs text-slate-500">{t('txi.moreSerials')}</p><More q={available} />{/if}
+			<p class="mt-1 text-xs text-slate-500">{t('txi.taxMeta')}: {docs.rows[0]?.tax_code ?? '—'} {docs.rows[0] ? pct(docs.rows[0].tax_rate) : ''}</p>
 		</section>
 
 		<section class="mt-8">
 			<h2 class="font-medium">{t('txi.returns')}</h2>
 			<p class="mt-1 text-xs text-slate-500">{t('txi.returnsHint')}</p>
 			<div class="mt-2 flex flex-wrap gap-2">
-				{#each returnable as c (c.id)}
+				{#each credits.rows as c (c.id)}
 					{#if can('sales.tax', 'create')}<button class="rounded border px-2 py-1 text-xs" onclick={() => createReturn(c)}>{t('txi.makeReturn')}: {c.number}</button>{/if}
 				{:else}<span class="text-xs text-slate-500">{t('txi.noReturns')}</span>{/each}
 			</div>
+			<More q={credits} />
 			<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
 				<thead><tr class="text-left text-slate-500"><th class="py-1">{t('txi.retNumber')}</th><th>{t('txi.docDate')}</th><th>{t('txi.retCredit')}</th><th>{t('txi.serialNumber')}</th><th class="text-right">DPP</th><th class="text-right">{t('txi.ppn')}</th></tr></thead>
 				<tbody>
-					{#each returns.data ?? [] as r (r.id)}
+					{#each returns.rows as r (r.id)}
 						<tr class="border-t"><td class="py-1 font-mono text-xs">{r.number}</td><td>{r.date}</td><td>{r.credit_number}</td><td class="font-mono text-xs">{r.serial_number || '—'}</td><td class={cell}>{fmtMoney(r.dpp)}</td><td class={cell}>{fmtMoney(r.ppn)}</td></tr>
 					{:else}<tr><td colspan="6" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}
 				</tbody>
 			</table></div>
+			<More q={returns} />
 		</section>
 
 		<section class="mt-8">
@@ -238,15 +239,17 @@
 				</label>
 				{#if can('sales.tax', 'create')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('txi.addSerials')}</button>{/if}
 			</form>
-			<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
+			<Search q={serials} />
+			<div class="overflow-x-auto"><table data-nofilter={serials.partial || undefined} class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
 				<thead><tr class="text-left text-slate-500"><th class="py-1">{t('txi.year')}</th><th>{t('txi.serialNumber')}</th><th>{t('txi.status')}</th><th>{t('txi.invoice')}</th></tr></thead>
 				<tbody>
-					{#each serials.data ?? [] as s (s.id)}
+					{#each serials.rows as s (s.id)}
 						<tr class="border-t"><td class="py-1">{s.year}</td><td class="font-mono text-xs">{s.number}</td>
 							<td>{s.status === 'used' ? t('txi.used') : t('txi.available')}</td><td class="text-xs">{s.invoice_number ?? '—'}</td></tr>
 					{:else}<tr><td colspan="4" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}
 				</tbody>
 			</table></div>
+			<More q={serials} />
 		</section>
 	{/if}
 </div>

@@ -2,6 +2,9 @@
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
+	import Search from '#lib/Search.svelte';
+	import { paged } from '#lib/paged.svelte.ts';
+	import More from '#lib/More.svelte';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
 	import { can } from '#lib/permissions.svelte.ts';
@@ -14,18 +17,16 @@
 
 	const qc = useQueryClient();
 	const prof = createQuery(() => ({ queryKey: ['tax-profile', co.active], queryFn: () => api<Prof>('/api/tax/profile') }));
-	const docs = createQuery(() => ({ queryKey: ['tax-in', co.active], queryFn: () => api<Doc[]>('/api/tax/in') }));
-	const bills = createQuery(() => ({ queryKey: ['purchase-bills', co.active, 'bill'], queryFn: () => api<{ bills: Bill[] }>('/api/purchase/bills?kind=bill'), enabled: prof.data?.tax_enabled === true }));
-	const billList = $derived(bills.data?.bills ?? []);
-	const recorded = $derived(new Set((docs.data ?? []).map((d) => d.purchase_bill_id)));
-	const ready = $derived(billList.filter((b) => b.tax !== '0.00' && !recorded.has(b.id)));
+	const docs = paged<Doc>(() => ({ key: ['tax-in', co.active], path: '/api/tax/in', field: 'docs' }));
+	const bills = paged<Bill>(() => ({ key: ['purchase-bills', co.active], path: '/api/purchase/bills?only=untaxed', field: 'bills', limit: 500, enabled: prof.data?.tax_enabled === true }));
 
 	let error = $state(''), ok = $state(false);
 	let editID = $state(''), billID = $state(''), nsfp = $state(''), date = $state(todayISO()), period = $state(todayISO().slice(0, 7));
+	const editing = $derived(docs.rows.find((d) => d.id === editID));
 	let creditable = $state(true), reason = $state(''), note = $state('');
 
 	function billChanged(id: string) {
-		const b = billList.find((x) => x.id === id);
+		const b = bills.rows.find((x) => x.id === id);
 		if (!b) return;
 		date = b.date;
 		period = b.date.slice(0, 7);
@@ -39,6 +40,9 @@
 		editID = ''; billID = ''; nsfp = ''; date = todayISO(); period = todayISO().slice(0, 7);
 		creditable = true; reason = ''; note = '';
 	}
+	async function refresh() {
+		for (const k of ['tax-in', 'purchase-bills']) await qc.invalidateQueries({ queryKey: [k] });
+	}
 	async function save(e: Event) {
 		e.preventDefault();
 		error = '';
@@ -49,7 +53,7 @@
 			else await api('/api/tax/in', body, 'POST');
 			ok = true;
 			reset();
-			await qc.invalidateQueries({ queryKey: ['tax-in'] });
+			await refresh();
 		} catch (x) { error = errKey(x); }
 	}
 	async function remove(d: Doc) {
@@ -57,7 +61,7 @@
 		try {
 			await api(`/api/tax/in/${d.id}`, {}, 'DELETE');
 			if (editID === d.id) reset();
-			await qc.invalidateQueries({ queryKey: ['tax-in'] });
+			await refresh();
 		} catch (x) { error = errKey(x); }
 	}
 	const cell = 'text-right font-mono';
@@ -85,11 +89,13 @@
 				<label class="text-sm md:col-span-2">{t('tin.bill')}
 					<select bind:value={billID} disabled={!!editID} onchange={() => billChanged(billID)} class="mt-1 block w-full rounded border px-2 py-1 disabled:bg-slate-100">
 						<option value="">{t('tin.pickBill')}</option>
-						{#each editID ? billList.filter((b) => b.id === billID) : ready as b (b.id)}
+						{#if editing}<option value={editing.purchase_bill_id}>{editing.bill_number} — {editing.seller_name}</option>
+						{:else}{#each bills.rows as b (b.id)}
 							<option value={b.id}>{b.number} — {b.supplier_name} — DPP {fmtMoney(b.net)} / PPN {fmtMoney(b.tax)}</option>
-						{/each}
+						{/each}{/if}
 					</select>
 				</label>
+				{#if !editID}<div class="md:col-span-2"><More q={bills} /></div>{/if}
 				<label class="text-sm md:col-span-2">{t('tin.nsfp')}<input bind:value={nsfp} maxlength="17" inputmode="numeric" class="mt-1 block w-full rounded border px-2 py-1 font-mono" /></label>
 				<label class="text-sm">{t('tin.docDate')}<input type="date" bind:value={date} class="mt-1 block w-full rounded border px-2 py-1" /></label>
 				<label class="text-sm">{t('tin.period')}<input type="month" bind:value={period} class="mt-1 block w-full rounded border px-2 py-1" /></label>
@@ -116,10 +122,11 @@
 
 		<section class="mt-8">
 			<h2 class="font-medium">{t('tin.docs')}</h2>
-			<div class="overflow-x-auto"><table class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
+			<Search q={docs} />
+			<div class="overflow-x-auto"><table data-nofilter={docs.partial || undefined} class="mt-2 w-full bg-white text-sm [&_td]:px-2 [&_th]:px-2">
 				<thead><tr class="text-left text-slate-500"><th class="py-1">{t('tin.period')}</th><th>{t('tin.docDate')}</th><th>{t('tin.bill')}</th><th>{t('tin.seller')}</th><th class="text-right">DPP</th><th class="text-right">{t('tin.ppn')}</th><th>{t('tin.status')}</th><th>{t('tin.nsfp')}</th><th></th></tr></thead>
 				<tbody>
-					{#each docs.data ?? [] as d (d.id)}
+					{#each docs.rows as d (d.id)}
 						<tr class="border-t align-top">
 							<td class="py-1">{d.period}</td>
 							<td>{d.date}</td>
@@ -137,6 +144,7 @@
 					{:else}<tr><td colspan="9" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}
 				</tbody>
 			</table></div>
+			<More q={docs} />
 		</section>
 	{/if}
 </div>

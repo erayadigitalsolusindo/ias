@@ -139,14 +139,12 @@ func (s *Service) PayConsignor(ctx context.Context, cl auth.Claims, in Settlemen
 	return
 }
 
-func (s *Service) Settlements(ctx context.Context, cl auth.Claims) (out []Settlement, err error) {
+func (s *Service) Settlements(ctx context.Context, cl auth.Claims, pg *Page) (out []Settlement, err error) {
 	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT c.id, c.number, to_char(c.pay_date,'YYYY-MM-DD'), p.name, (c.amount*100)::bigint, c.memo
-			FROM consign_settlements c JOIN partners p ON p.id=c.partner_id ORDER BY c.pay_date DESC, c.number DESC LIMIT 500`)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Settlement])
+		out, err = listPage(ctx, tx, pg, `SELECT c.id, c.number, to_char(c.pay_date,'YYYY-MM-DD'), p.name, (c.amount*100)::bigint, c.memo
+			FROM consign_settlements c JOIN partners p ON p.id=c.partner_id WHERE true`,
+			"c.pay_date, c.number, c.id", "c.number, p.name, c.memo", true, nil, pgx.RowToStructByPos[Settlement],
+			func(v Settlement) (string, string, uuid.UUID) { return v.Date, v.Number, v.ID })
 		return err
 	})
 	if out == nil {
@@ -203,12 +201,13 @@ func (h *Handler) inventoryExtraRoutes(r chi.Router) {
 	r.Post("/api/stock/consign-return", h.stockDoc("consign_return"))
 	r.Post("/api/stock/owner-receipts", h.stockDoc("owner_receipt"))
 	r.Get("/api/stock/consign-payments", func(w http.ResponseWriter, r *http.Request) {
-		l, err := h.svc.Settlements(r.Context(), claims(r))
+		pg := pageOf(r)
+		l, err := h.svc.Settlements(r.Context(), claims(r), pg)
 		if err != nil {
 			fail(w, err)
 			return
 		}
-		write(w, 200, map[string]any{"payments": l})
+		write(w, 200, map[string]any{"payments": l, "next_cursor": pg.Next})
 	})
 	r.Post("/api/stock/consign-payments", func(w http.ResponseWriter, r *http.Request) {
 		var in SettlementInput

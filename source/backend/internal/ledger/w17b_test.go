@@ -245,7 +245,7 @@ func TestW17Advanced(t *testing.T) {
 	eq(u.bal(u.code["5101"]), 120_00, "HPP 12 pcs")
 	_, err = u.sale(ux, 1, 200_00, func(l *SalesLineIn) { l.UnitID = &other })
 	is(err, ErrInvalid, "satuan tanpa konversi")
-	items, err := svc.Items(ctx, u.cl)
+	items, err := svc.Items(ctx, u.cl, MasterFilter{}, &Page{})
 	must(err)
 	if len(items) != 1 || len(items[0].Units) != 1 || items[0].Units[0].Factor != 12 {
 		t.Fatalf("item memuat konversi: %+v", items)
@@ -319,12 +319,12 @@ func TestW17Advanced(t *testing.T) {
 	if rows[0].StockQty != 5 || rows[0].Payable != 140_00 {
 		t.Fatalf("laporan akhir: %+v", rows[0])
 	}
-	card, err := svc.StockCard(ctx, k.cl, kx, nil, owner.String(), k.day("01"), k.day("28"))
+	card, err := svc.StockCard(ctx, k.cl, kx, nil, owner.String(), k.day("01"), k.day("28"), &Page{})
 	must(err)
 	if card.CloseQty != 5 {
 		t.Fatalf("kartu stok titipan: %+v", card.CloseQty)
 	}
-	card, _ = svc.StockCard(ctx, k.cl, kx, nil, "", k.day("01"), k.day("28"))
+	card, _ = svc.StockCard(ctx, k.cl, kx, nil, "", k.day("01"), k.day("28"), &Page{})
 	if len(card.Rows) != 0 {
 		t.Fatal("kartu stok milik sendiri tak memuat titipan")
 	}

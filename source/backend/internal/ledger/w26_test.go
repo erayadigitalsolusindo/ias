@@ -80,7 +80,7 @@ func TestW26Coretax(t *testing.T) {
 	nsfp := "01" + "00" + day("05")[2:4] + "00000000601"
 	_, err = svc.AddTaxSerials(ctx, a, TaxSerialsInput{Year: atoiYear(day("05")), Numbers: []string{nsfp}})
 	must(err)
-	serials, err := svc.TaxSerials(ctx, a, 0)
+	serials, err := svc.TaxSerials(ctx, a, 0, "", &Page{})
 	must(err)
 	docID, err := svc.CreateTaxOut(ctx, a, TaxOutInput{SalesInvoiceID: inv, BuyerName: "Pelanggan & Co <A>", BuyerNPWP: &buyerNPWP})
 	must(err)

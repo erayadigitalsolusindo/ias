@@ -57,38 +57,38 @@ type TaxOutInput struct {
 }
 
 type TaxOutDoc struct {
-	ID              uuid.UUID `json:"id"`
-	SalesInvoiceID  uuid.UUID `json:"sales_invoice_id"`
-	InvoiceNumber   string    `json:"invoice_number"`
-	Status          string    `json:"status"`
-	StatusCode      string    `json:"status_code"` // 00 normal, 01 pengganti
+	ID              uuid.UUID  `json:"id"`
+	SalesInvoiceID  uuid.UUID  `json:"sales_invoice_id"`
+	InvoiceNumber   string     `json:"invoice_number"`
+	Status          string     `json:"status"`
+	StatusCode      string     `json:"status_code"` // 00 normal, 01 pengganti
 	ReplacesID      *uuid.UUID `json:"replaces_id"`
 	ReplacedByID    *uuid.UUID `json:"replaced_by_id"`
-	TransactionCode string    `json:"transaction_code"`
-	TransactionName string    `json:"transaction_name"`
-	Date            string    `json:"date"`
-	Period          string    `json:"period"`
-	SerialNumber    *string   `json:"serial_number"`
-	BuyerName       string    `json:"buyer_name"`
-	BuyerNPWP       string    `json:"buyer_npwp"`
-	BuyerNIK        string    `json:"buyer_nik"`
-	BuyerNITKU      string    `json:"buyer_nitku"`
-	BuyerAddress    string    `json:"buyer_address"`
-	Note            string    `json:"note"`
-	DPP             Money     `json:"dpp"`
-	DPPLain         Money     `json:"dpp_lain"`
-	PPN             Money     `json:"ppn"`
-	Total           Money     `json:"total"`
-	TaxCode         string    `json:"tax_code"`
-	TaxRate         string    `json:"tax_rate"`
-	TaxValidFrom    string    `json:"tax_valid_from"`
-	TaxVerification string    `json:"tax_verification"`
-	NeedsReview     bool      `json:"needs_review"`
-	SellerName      string    `json:"seller_name"`
-	SellerNPWP      string    `json:"seller_npwp"`
-	SellerNITKU     string    `json:"seller_nitku"`
-	SellerAddress   string    `json:"seller_address"`
-	IssuedAt        string    `json:"issued_at"`
+	TransactionCode string     `json:"transaction_code"`
+	TransactionName string     `json:"transaction_name"`
+	Date            string     `json:"date"`
+	Period          string     `json:"period"`
+	SerialNumber    *string    `json:"serial_number"`
+	BuyerName       string     `json:"buyer_name"`
+	BuyerNPWP       string     `json:"buyer_npwp"`
+	BuyerNIK        string     `json:"buyer_nik"`
+	BuyerNITKU      string     `json:"buyer_nitku"`
+	BuyerAddress    string     `json:"buyer_address"`
+	Note            string     `json:"note"`
+	DPP             Money      `json:"dpp"`
+	DPPLain         Money      `json:"dpp_lain"`
+	PPN             Money      `json:"ppn"`
+	Total           Money      `json:"total"`
+	TaxCode         string     `json:"tax_code"`
+	TaxRate         string     `json:"tax_rate"`
+	TaxValidFrom    string     `json:"tax_valid_from"`
+	TaxVerification string     `json:"tax_verification"`
+	NeedsReview     bool       `json:"needs_review"`
+	SellerName      string     `json:"seller_name"`
+	SellerNPWP      string     `json:"seller_npwp"`
+	SellerNITKU     string     `json:"seller_nitku"`
+	SellerAddress   string     `json:"seller_address"`
+	IssuedAt        string     `json:"issued_at"`
 }
 
 type TaxSerial struct {
@@ -190,16 +190,14 @@ func scanTaxOut(r pgx.Row) (v TaxOutDoc, err error) {
 	return
 }
 
-func (s *Service) TaxOutDocs(ctx context.Context, cl auth.Claims, status string) (out []TaxOutDoc, err error) {
+func (s *Service) TaxOutDocs(ctx context.Context, cl auth.Claims, status string, pg *Page) (out []TaxOutDoc, err error) {
 	if status != "" && status != "draft" && status != "issued" && status != "canceled" {
 		return nil, ErrInvalid
 	}
 	err = s.co.Do(ctx, cl, "sales", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, taxOutSelect+` WHERE ($1 = '' OR d.status = $1) ORDER BY d.doc_date DESC, d.created_at DESC LIMIT 500`, status)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (TaxOutDoc, error) { return scanTaxOut(r) })
+		out, err = listPage(ctx, tx, pg, taxOutSelect+` WHERE ($1 = '' OR d.status = $1)`,
+			"d.doc_date, i.number, d.id", "i.number, d.serial_number, d.buyer_name, d.buyer_npwp", true, []any{status}, func(r pgx.CollectableRow) (TaxOutDoc, error) { return scanTaxOut(r) },
+			func(v TaxOutDoc) (string, string, uuid.UUID) { return v.Date, v.InvoiceNumber, v.ID })
 		return err
 	})
 	if out == nil {
@@ -455,25 +453,23 @@ func (s *Service) ReplaceTaxOut(ctx context.Context, cl auth.Claims, id uuid.UUI
 	return
 }
 
-func (s *Service) TaxSerials(ctx context.Context, cl auth.Claims, year int) (out []TaxSerial, err error) {
-	if year != 0 && (year < 2000 || year > 2100) {
+func (s *Service) TaxSerials(ctx context.Context, cl auth.Claims, year int, status string, pg *Page) (out []TaxSerial, err error) {
+	if (year != 0 && (year < 2000 || year > 2100)) || (status != "" && status != "available" && status != "used") {
 		return nil, ErrInvalid
 	}
 	err = s.co.Do(ctx, cl, "sales", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT s.id, s.year, s.number, s.status,
+		out, err = listPage(ctx, tx, pg, `SELECT s.id, s.year, s.number, s.status,
 			COALESCE(to_char(s.used_at AT TIME ZONE 'Asia/Jakarta','YYYY-MM-DD HH24:MI'), ''), i.number
 			FROM tax_serials s
 			LEFT JOIN tax_out_invoices d ON d.serial_id = s.id
 			LEFT JOIN sales_invoices i ON i.id = d.sales_invoice_id
-			WHERE ($1 = 0 OR s.year = $1) ORDER BY s.number LIMIT 500`, year)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (TaxSerial, error) {
-			var v TaxSerial
-			err := r.Scan(&v.ID, &v.Year, &v.Number, &v.Status, &v.UsedAt, &v.InvoiceNo)
-			return v, err
-		})
+			WHERE ($1 = 0 OR s.year = $1) AND ($2 = '' OR s.status = $2)`,
+			"s.number, s.status, s.id", "s.number, i.number", false, []any{year, status}, func(r pgx.CollectableRow) (TaxSerial, error) {
+				var v TaxSerial
+				err := r.Scan(&v.ID, &v.Year, &v.Number, &v.Status, &v.UsedAt, &v.InvoiceNo)
+				return v, err
+			},
+			func(v TaxSerial) (string, string, uuid.UUID) { return v.Number, v.Status, v.ID })
 		return err
 	})
 	if out == nil {
@@ -536,12 +532,13 @@ func (h *Handler) taxOutRoutes(r chi.Router) {
 }
 
 func (h *Handler) taxOutList(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.TaxOutDocs(r.Context(), claims(r), r.URL.Query().Get("status"))
+	pg := pageOf(r)
+	l, err := h.svc.TaxOutDocs(r.Context(), claims(r), r.URL.Query().Get("status"), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, l)
+	write(w, 200, map[string]any{"docs": l, "next_cursor": pg.Next})
 }
 
 // taxOutCodes = daftar kode transaksi 01–10 untuk pilihan di layar.
@@ -624,12 +621,13 @@ func (h *Handler) taxSerials(w http.ResponseWriter, r *http.Request) {
 		}
 		year = y
 	}
-	l, err := h.svc.TaxSerials(r.Context(), claims(r), year)
+	pg := pageOf(r)
+	l, err := h.svc.TaxSerials(r.Context(), claims(r), year, r.URL.Query().Get("status"), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, l)
+	write(w, 200, map[string]any{"serials": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) addTaxSerials(w http.ResponseWriter, r *http.Request) {

@@ -90,7 +90,7 @@ func TestW24Withholding(t *testing.T) {
 	period := day("15")[:7]
 
 	// --- bukti potong dari pembayaran
-	pend, err := svc.PaymentsWithholding(ctx, a, period)
+	pend, err := svc.PaymentsWithholding(ctx, a, period, &Page{})
 	must(err)
 	if len(pend) != 1 || pend[0].PaymentID != pay || pend[0].PPHAmount != 2_00 {
 		t.Fatalf("pembayaran ber-PPh: %+v", pend)
@@ -100,7 +100,7 @@ func TestW24Withholding(t *testing.T) {
 	if num == "" {
 		t.Fatal("nomor bukti potong kosong")
 	}
-	slips, err := svc.WithholdingSlips(ctx, a, period)
+	slips, err := svc.WithholdingSlips(ctx, a, period, &Page{})
 	must(err)
 	if len(slips) != 1 || slips[0].Kind != "bppu" || slips[0].DPP != 100_00 || slips[0].PPHAmount != 2_00 ||
 		slips[0].Number != num || slips[0].PartnerNPWP != "0"+sellerNPWP || slips[0].Period != period {
@@ -133,7 +133,7 @@ func TestW24Withholding(t *testing.T) {
 	dep := DepositInput{TaxKind: "pph23", Period: period, Amount: 6_00, BillingCode: "123456789012345", NTPN: "abc1234567890123", PaidDate: day("20")}
 	_, err = svc.CreateTaxDeposit(ctx, a, dep)
 	must(err)
-	deps, err := svc.TaxDeposits(ctx, a, period)
+	deps, err := svc.TaxDeposits(ctx, a, period, &Page{})
 	must(err)
 	if len(deps) != 1 || deps[0].NTPN != "ABC1234567890123" || deps[0].Amount != 6_00 {
 		t.Fatalf("setoran: %+v", deps)
@@ -151,7 +151,7 @@ func TestW24Withholding(t *testing.T) {
 	in := WithholdingInInput{PartnerID: &cust, Number: "BP-EXT-001", Kind: "bppu", Date: day("18"), DPP: 500_00, PPHAmount: 10_00, PPHCode: "PPH23_JASA"}
 	idIn, err := svc.CreateWithholdingIn(ctx, a, in)
 	must(err)
-	ins, err := svc.WithholdingIns(ctx, a, period)
+	ins, err := svc.WithholdingIns(ctx, a, period, &Page{})
 	must(err)
 	if len(ins) != 1 || ins[0].ID != idIn || ins[0].PartnerName != "Pelanggan" || ins[0].Period != period {
 		t.Fatalf("bukti potong masuk: %+v", ins)
@@ -170,13 +170,13 @@ func TestW24Withholding(t *testing.T) {
 	is(err, ErrInvalid, "jenis bukti potong tak dikenal")
 
 	// --- RLS dua perusahaan
-	if l, err := svc.WithholdingSlips(ctx, b, ""); err != nil || len(l) != 0 {
+	if l, err := svc.WithholdingSlips(ctx, b, "", &Page{}); err != nil || len(l) != 0 {
 		t.Fatalf("b melihat slip a: %d %v", len(l), err)
 	}
-	if l, err := svc.TaxDeposits(ctx, b, ""); err != nil || len(l) != 0 {
+	if l, err := svc.TaxDeposits(ctx, b, "", &Page{}); err != nil || len(l) != 0 {
 		t.Fatalf("b melihat setoran a: %d %v", len(l), err)
 	}
-	if l, err := svc.WithholdingIns(ctx, b, ""); err != nil || len(l) != 0 {
+	if l, err := svc.WithholdingIns(ctx, b, "", &Page{}); err != nil || len(l) != 0 {
 		t.Fatalf("b melihat bukti potong masuk a: %d %v", len(l), err)
 	}
 
@@ -190,10 +190,10 @@ func TestW24Withholding(t *testing.T) {
 			SELECT $1, $2, id FROM roles WHERE company_id = $1 AND key = 'viewer'`, a.Company, viewer.Account)
 		return err
 	}))
-	if _, err := svc.WithholdingSlips(ctx, viewer, ""); err != nil {
+	if _, err := svc.WithholdingSlips(ctx, viewer, "", &Page{}); err != nil {
 		t.Fatalf("viewer baca slip: %v", err)
 	}
-	if _, err := svc.TaxDeposits(ctx, viewer, ""); err != nil {
+	if _, err := svc.TaxDeposits(ctx, viewer, "", &Page{}); err != nil {
 		t.Fatalf("viewer baca setoran: %v", err)
 	}
 	_, err = svc.CreateWithholdingSlip(ctx, viewer, pay)

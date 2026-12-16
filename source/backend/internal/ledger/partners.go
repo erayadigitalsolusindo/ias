@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 
 	"github.com/google/uuid"
@@ -110,7 +111,26 @@ func insertPartnerTx(ctx context.Context, tx pgx.Tx, companyID uuid.UUID, in Par
 	return id, err
 }
 
-func (s *Service) Partners(ctx context.Context, cl auth.Claims, kind string) (out []Partner, err error) {
+// MasterFilter menyaring daftar mitra dan barang; kosong = semua.
+type MasterFilter struct {
+	ID     *uuid.UUID
+	Active bool
+	Track  bool // hanya barang yang stoknya dilacak
+}
+
+func masterFilter(r *http.Request) (f MasterFilter, err error) {
+	if s := r.URL.Query().Get("id"); s != "" {
+		id, err := uuid.Parse(s)
+		if err != nil {
+			return f, ErrInvalid
+		}
+		f.ID = &id
+	}
+	f.Active = r.URL.Query().Get("active") == "true"
+	return
+}
+
+func (s *Service) Partners(ctx context.Context, cl auth.Claims, kind string, f MasterFilter, pg *Page) (out []Partner, err error) {
 	if kind != "" && kind != "customer" && kind != "supplier" {
 		return nil, ErrInvalid
 	}
@@ -119,12 +139,10 @@ func (s *Service) Partners(ctx context.Context, cl auth.Claims, kind string) (ou
 		mod = "purchase"
 	}
 	err = s.co.Do(ctx, cl, mod, "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, kind, code, name, npwp, email, phone, address, active, affiliate_company_id FROM partners
-			WHERE ($1 = '' OR kind = $1) ORDER BY kind, code`, kind)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Partner])
+		out, err = listPage(ctx, tx, pg, `SELECT id, kind, code, name, npwp, email, phone, address, active, affiliate_company_id FROM partners
+			WHERE ($1 = '' OR kind = $1) AND ($2::uuid IS NULL OR id = $2) AND (active OR NOT $3)`,
+			"kind, code, id", "code, name, npwp, email, phone", false, []any{kind, f.ID, f.Active}, pgx.RowToStructByPos[Partner],
+			func(v Partner) (string, string, uuid.UUID) { return v.Kind, v.Code, v.ID })
 		return err
 	})
 	if out == nil {

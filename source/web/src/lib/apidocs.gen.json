@@ -4573,6 +4573,32 @@
    "perms": [
     "company.items:view"
    ],
+   "query": [
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "active",
+     "type": "string"
+    },
+    {
+     "name": "track",
+     "type": "string"
+    },
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
@@ -4580,11 +4606,19 @@
       {
        "name": "items",
        "type": "{Item}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -6247,6 +6281,26 @@
    ],
    "query": [
     {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "active",
+     "type": "string"
+    },
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
      "name": "kind",
      "type": "string"
     }
@@ -6258,6 +6312,10 @@
       {
        "name": "partners",
        "type": "{Partner}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
@@ -7664,7 +7722,23 @@
      "type": "uuid"
     },
     {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
      "name": "kind",
+     "type": "string"
+    },
+    {
+     "name": "only",
      "type": "string"
     }
    ],
@@ -7675,6 +7749,10 @@
       {
        "name": "bills",
        "type": "{Bill}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
@@ -7985,6 +8063,20 @@
    "perms": [
     "purchase.expenses:view"
    ],
+   "query": [
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
@@ -7992,11 +8084,19 @@
       {
        "name": "expenses",
        "type": "{Expense}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -8092,6 +8192,20 @@
    "perms": [
     "purchase.orders:view"
    ],
+   "query": [
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
@@ -8099,11 +8213,19 @@
       {
        "name": "orders",
        "type": "{Order}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -8444,6 +8566,20 @@
    "perms": [
     "purchase.payments:view"
    ],
+   "query": [
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
@@ -8451,11 +8587,19 @@
       {
        "name": "payments",
        "type": "{Payment}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -9685,6 +9829,14 @@
     {
      "name": "to",
      "type": "date"
+    },
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
     }
    ],
    "responses": [
@@ -9977,7 +10129,23 @@
      "type": "uuid"
     },
     {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
      "name": "kind",
+     "type": "string"
+    },
+    {
+     "name": "only",
      "type": "string"
     }
    ],
@@ -9988,6 +10156,10 @@
       {
        "name": "invoices",
        "type": "{Invoice}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
@@ -10226,6 +10398,20 @@
    "perms": [
     "sales.quotes:view"
    ],
+   "query": [
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
@@ -10233,11 +10419,19 @@
       {
        "name": "quotes",
        "type": "{Quote}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -10574,6 +10768,20 @@
    "perms": [
     "sales.receipts:view"
    ],
+   "query": [
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
@@ -10581,11 +10789,19 @@
       {
        "name": "receipts",
        "type": "{Receipt}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -11805,6 +12021,20 @@
    "perms": [
     "purchase.stock:view"
    ],
+   "query": [
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
@@ -11812,11 +12042,19 @@
       {
        "name": "payments",
        "type": "{Settlement}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -12016,6 +12254,18 @@
    ],
    "query": [
     {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
      "name": "kind",
      "type": "string"
     }
@@ -12027,11 +12277,19 @@
       {
        "name": "docs",
        "type": "{StockDoc}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -12682,13 +12940,40 @@
    "perms": [
     "purchase.tax:view"
    ],
+   "query": [
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
-     "type": "{TaxInDoc}[]"
+     "fields": [
+      {
+       "name": "docs",
+       "type": "{TaxInDoc}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
+      }
+     ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -12865,6 +13150,18 @@
    ],
    "query": [
     {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
      "name": "status",
      "type": "string"
     }
@@ -12872,7 +13169,16 @@
    "responses": [
     {
      "status": 200,
-     "type": "{TaxOutDoc}[]"
+     "fields": [
+      {
+       "name": "docs",
+       "type": "{TaxOutDoc}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
+      }
+     ]
     }
    ],
    "errors": [
@@ -13294,13 +13600,40 @@
    "perms": [
     "sales.tax:view"
    ],
+   "query": [
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
-     "type": "{TaxReturnNote}[]"
+     "fields": [
+      {
+       "name": "returns",
+       "type": "{TaxReturnNote}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
+      }
+     ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -13381,12 +13714,37 @@
     {
      "name": "year",
      "type": "string"
+    },
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
+     "name": "status",
+     "type": "string"
     }
    ],
    "responses": [
     {
      "status": 200,
-     "type": "{TaxSerial}[]"
+     "fields": [
+      {
+       "name": "serials",
+       "type": "{TaxSerial}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
+      }
+     ]
     }
    ],
    "errors": [
@@ -13535,6 +13893,18 @@
    ],
    "query": [
     {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
      "name": "period",
      "type": "month"
     }
@@ -13542,7 +13912,16 @@
    "responses": [
     {
      "status": 200,
-     "type": "{TaxDeposit}[]"
+     "fields": [
+      {
+       "name": "deposits",
+       "type": "{TaxDeposit}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
+      }
+     ]
     }
    ],
    "errors": [
@@ -13734,6 +14113,18 @@
    ],
    "query": [
     {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
      "name": "period",
      "type": "month"
     }
@@ -13741,7 +14132,16 @@
    "responses": [
     {
      "status": 200,
-     "type": "{WithholdingIn}[]"
+     "fields": [
+      {
+       "name": "slips",
+       "type": "{WithholdingIn}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
+      }
+     ]
     }
    ],
    "errors": [
@@ -13849,6 +14249,18 @@
    ],
    "query": [
     {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
      "name": "period",
      "type": "month"
     }
@@ -13856,7 +14268,16 @@
    "responses": [
     {
      "status": 200,
-     "type": "{PayableWithholding}[]"
+     "fields": [
+      {
+       "name": "payments",
+       "type": "{PayableWithholding}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
+      }
+     ]
     }
    ],
    "errors": [
@@ -13925,6 +14346,18 @@
    ],
    "query": [
     {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
      "name": "period",
      "type": "month"
     }
@@ -13932,7 +14365,16 @@
    "responses": [
     {
      "status": 200,
-     "type": "{WithholdingSlip}[]"
+     "fields": [
+      {
+       "name": "slips",
+       "type": "{WithholdingSlip}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
+      }
+     ]
     }
    ],
    "errors": [
@@ -14352,7 +14794,23 @@
      "type": "uuid"
     },
     {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
      "name": "kind",
+     "type": "string"
+    },
+    {
+     "name": "only",
      "type": "string"
     }
    ],
@@ -14363,6 +14821,10 @@
       {
        "name": "invoices",
        "type": "{Invoice}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
@@ -14558,6 +15020,32 @@
    "perms": [
     "company:view"
    ],
+   "query": [
+    {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "active",
+     "type": "string"
+    },
+    {
+     "name": "track",
+     "type": "string"
+    },
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
@@ -14565,11 +15053,19 @@
       {
        "name": "items",
        "type": "{Item}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -14803,6 +15299,26 @@
    ],
    "query": [
     {
+     "name": "id",
+     "type": "string"
+    },
+    {
+     "name": "active",
+     "type": "string"
+    },
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
      "name": "kind",
      "type": "string"
     }
@@ -14814,6 +15330,10 @@
       {
        "name": "partners",
        "type": "{Partner}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
@@ -14890,7 +15410,23 @@
      "type": "uuid"
     },
     {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
      "name": "kind",
+     "type": "string"
+    },
+    {
+     "name": "only",
      "type": "string"
     }
    ],
@@ -14901,6 +15437,10 @@
       {
        "name": "bills",
        "type": "{Bill}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
@@ -14932,6 +15472,20 @@
    "perms": [
     "purchase:view"
    ],
+   "query": [
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
@@ -14939,11 +15493,19 @@
       {
        "name": "orders",
        "type": "{Order}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -14966,6 +15528,20 @@
    "perms": [
     "sales:view"
    ],
+   "query": [
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
@@ -14973,11 +15549,19 @@
       {
        "name": "quotes",
        "type": "{Quote}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -15000,6 +15584,20 @@
    "perms": [
     "sales:view"
    ],
+   "query": [
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    }
+   ],
    "responses": [
     {
      "status": 200,
@@ -15007,11 +15605,19 @@
       {
        "name": "receipts",
        "type": "{Receipt}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
       }
      ]
     }
    ],
    "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
     {
      "status": 403,
      "code": "COMPANY_SUSPENDED"
@@ -21638,6 +22244,10 @@
    {
     "name": "close_value",
     "type": "money"
+   },
+   {
+    "name": "next_cursor",
+    "type": "string"
    }
   ],
   "StockCardRow": [

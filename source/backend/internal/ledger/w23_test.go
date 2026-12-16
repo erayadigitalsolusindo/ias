@@ -87,7 +87,7 @@ func TestW23TaxInOut(t *testing.T) {
 	nsfpIn := "01" + "00" + day("05")[2:4] + "00000000101"
 	_, err = svc.CreateTaxIn(ctx, a, TaxInInput{BillID: bill, NSFP: nsfpIn})
 	must(err)
-	ins, err := svc.TaxInDocs(ctx, a)
+	ins, err := svc.TaxInDocs(ctx, a, &Page{})
 	must(err)
 	if len(ins) != 1 || ins[0].DPP != 1000_00 || ins[0].PPN != 110_00 || ins[0].Period != day("05")[:7] ||
 		ins[0].SellerNPWP != "0"+sellerNPWP || !ins[0].Creditable {
@@ -120,7 +120,7 @@ func TestW23TaxInOut(t *testing.T) {
 	pengganti := "01" + "01" + day("05")[2:4] + "00000000202"
 	_, err = svc.AddTaxSerials(ctx, a, TaxSerialsInput{Year: atoiYear(day("05")), Numbers: []string{normal, pengganti}})
 	must(err)
-	serials, err := svc.TaxSerials(ctx, a, 0)
+	serials, err := svc.TaxSerials(ctx, a, 0, "", &Page{})
 	must(err)
 	serID := map[string]uuid.UUID{}
 	for _, s := range serials {
@@ -181,7 +181,7 @@ func TestW23TaxInOut(t *testing.T) {
 	must(err)
 	retID, err := svc.CreateTaxReturn(ctx, a, cn)
 	must(err)
-	rets, err := svc.TaxReturnNotes(ctx, a)
+	rets, err := svc.TaxReturnNotes(ctx, a, &Page{})
 	must(err)
 	if len(rets) != 1 || rets[0].ID != retID || rets[0].DPP != 100_00 || rets[0].PPN != 11_00 ||
 		rets[0].TaxOutID == nil || *rets[0].TaxOutID != id || rets[0].Number == "" {
@@ -195,10 +195,10 @@ func TestW23TaxInOut(t *testing.T) {
 	is(err, ErrReturnNoPPN, "nota kredit tanpa PPN")
 
 	// --- RLS + izin
-	if l, err := svc.TaxInDocs(ctx, b); err != nil || len(l) != 0 {
+	if l, err := svc.TaxInDocs(ctx, b, &Page{}); err != nil || len(l) != 0 {
 		t.Fatalf("b melihat faktur masukan a: %d %v", len(l), err)
 	}
-	if l, err := svc.TaxReturnNotes(ctx, b); err != nil || len(l) != 0 {
+	if l, err := svc.TaxReturnNotes(ctx, b, &Page{}); err != nil || len(l) != 0 {
 		t.Fatalf("b melihat nota retur a: %d %v", len(l), err)
 	}
 }

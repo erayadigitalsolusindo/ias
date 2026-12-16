@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -41,12 +42,13 @@ type StockCard struct {
 	Rows       []StockCardRow `json:"rows"`
 	CloseQty   float64        `json:"close_qty"`
 	CloseValue Money          `json:"close_value"`
+	NextCursor string         `json:"next_cursor"`
 }
 
 const stockCardLimit = 5000
 
 // scope: "" = stok milik sendiri; "all" = semua; selain itu = id pemilik titipan.
-func (s *Service) StockCard(ctx context.Context, cl auth.Claims, item uuid.UUID, wh *uuid.UUID, scope, from, to string) (c StockCard, err error) {
+func (s *Service) StockCard(ctx context.Context, cl auth.Claims, item uuid.UUID, wh *uuid.UUID, scope, from, to string, pg *Page) (c StockCard, err error) {
 	f, t, err := dateRange(from, to)
 	if err != nil {
 		return c, err
@@ -60,6 +62,13 @@ func (s *Service) StockCard(ctx context.Context, cl auth.Claims, item uuid.UUID,
 		}
 		owner = &o
 	}
+	var after int64 // cursor = seq mutasi terakhir di halaman sebelumnya
+	if pg.Cursor != "" {
+		if after, err = strconv.ParseInt(pg.Cursor, 10, 64); err != nil {
+			return c, ErrInvalid
+		}
+	}
+	limit := pg.size(stockCardLimit)
 	c.ItemID, c.From, c.To, c.Rows = item, from, to, []StockCardRow{}
 	err = s.co.Do(ctx, cl, "reports", "view", func(tx pgx.Tx) error {
 		if e := tx.QueryRow(ctx, `SELECT code, name FROM items WHERE id=$1`, item).Scan(&c.Code, &c.Name); e == pgx.ErrNoRows {
@@ -74,18 +83,32 @@ func (s *Service) StockCard(ctx context.Context, cl auth.Claims, item uuid.UUID,
 			return err
 		}
 		c.OpenQty, c.OpenValue = float64(oq)/1e4, ov
+		// Saldo akhir dan saldo awal halaman dihitung dari seluruh mutasi rentang, bukan dari baris yang dikirim.
+		var rq, pq int64
+		var rv, pv Money
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(sum(qty*10000),0)::bigint, COALESCE(sum(value*100),0)::bigint,
+			COALESCE(sum(qty*10000) FILTER (WHERE seq <= $7),0)::bigint, COALESCE(sum(value*100) FILTER (WHERE seq <= $7),0)::bigint FROM stock_moves
+			WHERE item_id=$1 AND ($2::uuid IS NULL OR warehouse_id=$2) AND move_date BETWEEN $3 AND $4 AND ($5 OR consignor_id IS NOT DISTINCT FROM $6)`,
+			item, wh, f, t, all, owner, after).Scan(&rq, &rv, &pq, &pv); err != nil {
+			return err
+		}
+		c.CloseQty, c.CloseValue = float64(oq+rq)/1e4, ov+rv
 		rows, err := tx.Query(ctx, `SELECT m.seq, to_char(m.move_date,'YYYY-MM-DD'), m.kind, (m.qty*10000)::bigint, (m.value*100)::bigint, w.code,
 			COALESCE(b.number, i.number, d.number, ''), m.memo, lo.name, fp.name, bn.name
 			FROM stock_moves m JOIN warehouses w ON w.id=m.warehouse_id
 			LEFT JOIN purchase_bills b ON b.id=m.source_id LEFT JOIN sales_invoices i ON i.id=m.source_id LEFT JOIN stock_docs d ON d.id=m.source_id
 			LEFT JOIN partners lo ON lo.id=m.legal_owner_id LEFT JOIN partners fp ON fp.id=m.financial_party_id LEFT JOIN partners bn ON bn.id=m.beneficiary_id
-			WHERE m.item_id=$1 AND ($2::uuid IS NULL OR m.warehouse_id=$2) AND m.move_date BETWEEN $3 AND $4 AND ($6 OR m.consignor_id IS NOT DISTINCT FROM $7) ORDER BY m.seq LIMIT $5`, item, wh, f, t, stockCardLimit, all, owner)
+			WHERE m.item_id=$1 AND ($2::uuid IS NULL OR m.warehouse_id=$2) AND m.move_date BETWEEN $3 AND $4 AND ($6 OR m.consignor_id IS NOT DISTINCT FROM $7) AND m.seq > $8 ORDER BY m.seq LIMIT $5`, item, wh, f, t, limit+1, all, owner, after)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
-		bq, bv := oq, ov
+		bq, bv := oq+pq, ov+pv
 		for rows.Next() {
+			if len(c.Rows) == limit {
+				c.NextCursor = strconv.FormatInt(c.Rows[limit-1].Seq, 10)
+				break
+			}
 			var r StockCardRow
 			var q int64
 			if err := rows.Scan(&r.Seq, &r.Date, &r.Kind, &q, &r.Value, &r.Warehouse, &r.Ref, &r.Memo, &r.LegalOwner, &r.FinParty, &r.Beneficiary); err != nil {
@@ -95,7 +118,6 @@ func (s *Service) StockCard(ctx context.Context, cl auth.Claims, item uuid.UUID,
 			r.Qty, r.BalQty, r.BalValue = float64(q)/1e4, float64(bq)/1e4, bv
 			c.Rows = append(c.Rows, r)
 		}
-		c.CloseQty, c.CloseValue = float64(bq)/1e4, bv
 		return rows.Err()
 	})
 	return
@@ -255,12 +277,13 @@ func (h *Handler) deleteWarehouse(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) stockDocs(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.StockDocs(r.Context(), claims(r), r.URL.Query().Get("kind"))
+	pg := pageOf(r)
+	l, err := h.svc.StockDocs(r.Context(), claims(r), r.URL.Query().Get("kind"), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, map[string]any{"docs": l})
+	write(w, 200, map[string]any{"docs": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) stockDoc(kind string) http.HandlerFunc {
@@ -289,7 +312,7 @@ func (h *Handler) stockCard(w http.ResponseWriter, r *http.Request) {
 		}
 		wh = &x
 	}
-	c, err := h.svc.StockCard(r.Context(), claims(r), item, wh, q.Get("scope"), q.Get("from"), q.Get("to"))
+	c, err := h.svc.StockCard(r.Context(), claims(r), item, wh, q.Get("scope"), q.Get("from"), q.Get("to"), &Page{Cursor: q.Get("cursor"), Limit: qInt(r, "limit")})
 	if err != nil {
 		fail(w, err)
 		return

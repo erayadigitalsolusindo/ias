@@ -44,8 +44,8 @@ func TestDocsUpToDate(t *testing.T) {
 	}
 	ah := auth.NewHandler(nil, nil, nil)
 	// Pemasangan yang sama dengan cmd/api; handler tidak dipanggil, jadi service boleh kosong.
-	r := httpx.NewRouter(nil, httpx.Ready(nil), ah.Routes, company.NewHandler(nil, ah).Routes, ledger.NewHandler(nil, ah).Routes,
-		integration.NewHandler(integration.New(nil, nil, nil, nil, nil), ah).Routes, group.NewHandler(nil, ah).Routes,
+	r := httpx.NewRouter(nil, httpx.Ready(nil), ah.Routes, company.NewHandler(nil, ah).Routes, ledger.NewHandler(ledger.New(nil), ah).Routes,
+		integration.NewHandler(integration.New(nil, nil, ledger.New(nil), nil, nil), ah).Routes, group.NewHandler(nil, ah).Routes,
 		operator.NewHandler(nil, ah).Routes, fx.NewHandler(nil, ah, nil).Routes, billing.NewHandler(nil, ah).Routes).(chi.Routes)
 	n := 0
 	err = chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {

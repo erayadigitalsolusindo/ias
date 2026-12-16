@@ -241,12 +241,13 @@ func (h *Handler) putSalesSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) quotes(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.Quotes(r.Context(), claims(r))
+	pg := pageOf(r)
+	l, err := h.svc.Quotes(r.Context(), claims(r), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, map[string]any{"quotes": l})
+	write(w, 200, map[string]any{"quotes": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) getQuote(w http.ResponseWriter, r *http.Request) {
@@ -299,12 +300,13 @@ func (h *Handler) invoices(w http.ResponseWriter, r *http.Request) {
 		}
 		cust = &c
 	}
-	l, err := h.svc.Invoices(r.Context(), claims(r), r.URL.Query().Get("kind"), cust)
+	pg := pageOf(r)
+	l, err := h.svc.Invoices(r.Context(), claims(r), r.URL.Query().Get("kind"), cust, r.URL.Query().Get("only"), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, map[string]any{"invoices": l})
+	write(w, 200, map[string]any{"invoices": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) getInvoice(w http.ResponseWriter, r *http.Request) {
@@ -335,12 +337,13 @@ func (h *Handler) createCreditNote(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) receipts(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.Receipts(r.Context(), claims(r))
+	pg := pageOf(r)
+	l, err := h.svc.Receipts(r.Context(), claims(r), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, map[string]any{"receipts": l})
+	write(w, 200, map[string]any{"receipts": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) createReceipt(w http.ResponseWriter, r *http.Request) {

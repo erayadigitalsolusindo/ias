@@ -13,11 +13,12 @@
 	import { createQuery } from '@tanstack/svelte-query';
 	import { api } from '#lib/api.ts';
 	import { co } from '#lib/company.svelte.ts';
+	import { rec } from '#lib/master.svelte.ts';
+	import MasterSelect from '#lib/MasterSelect.svelte';
 
 	// mode 'sale' menampilkan pilihan pemilik titipan; 'purchase' menampilkan kedaluwarsa batch.
-	let { lines = $bindable(), items, mode = '' }: { lines: Line[]; items: ItemOpt[]; mode?: 'sale' | 'purchase' | '' } = $props();
-	const sq = createQuery(() => ({ queryKey: ['partners', co.active, 'supplier'], enabled: mode === 'sale', queryFn: () => api<{ partners: { id: string; name: string; active: boolean }[] }>('/api/partners?kind=supplier') }));
-	const itemOf = (l: Line) => items.find((i) => i.id === l.item_id);
+	let { lines = $bindable(), mode = '' }: { lines: Line[]; mode?: 'sale' | 'purchase' | '' } = $props();
+	const itemOf = (l: Line) => rec<ItemOpt>(l.item_id);
 	const unitQ = createQuery(() => ({ queryKey: ['units', co.active], queryFn: () => api<{ units: { id: string; code: string }[] }>('/api/units') }));
 	const unitCode = (id: string) => unitQ.data?.units.find((u) => u.id === id)?.code ?? id.slice(0, 4);
 
@@ -28,7 +29,7 @@
 	};
 	function pick(l: Line, id: string) {
 		l.item_id = id || null;
-		const it = items.find((i) => i.id === id);
+		const it = rec<ItemOpt>(id);
 		if (it) {
 			l.description = it.name;
 			l.price = it.sale_price;
@@ -41,9 +42,7 @@
 	<tbody>
 		{#each lines as l, i (i)}
 			<tr>
-				<td><select class="w-36 rounded border px-1 py-1" value={l.item_id ?? ''} onchange={(e) => pick(l, e.currentTarget.value)}>
-					<option value="">{t('bank.choose')}</option>{#each items.filter((x) => x.active) as it (it.id)}<option value={it.id}>{it.name}</option>{/each}
-				</select></td>
+				<td><MasterSelect class="w-36 rounded border px-1 py-1" src="item" bind:value={() => l.item_id ?? '', (id) => pick(l, id)} /></td>
 				<td><input bind:value={l.description} maxlength="300" required class="w-full rounded border px-2 py-1" /></td>
 				<td><input bind:value={l.qty} inputmode="decimal" class="w-full rounded border px-2 py-1 text-right" /></td>
 				<td><input bind:value={l.price} inputmode="decimal" class="w-full rounded border px-2 py-1 text-right" /></td>
@@ -62,7 +61,7 @@
 						{#if mode === 'purchase'}<label>{t('inv.expiry')} <input type="date" bind:value={l.expiry} class="rounded border px-1 py-0.5" /></label>{/if}
 					{/if}
 					{#if mode === 'sale'}
-						<label>{t('inv.consignor')} <select bind:value={l.consignor_id} class="rounded border px-1 py-0.5"><option value="">{t('inv.ownStock')}</option>{#each (sq.data?.partners ?? []).filter((p) => p.active) as p (p.id)}<option value={p.id}>{p.name}</option>{/each}</select></label>
+						<label>{t('inv.consignor')} <MasterSelect bind:value={l.consignor_id} src="supplier" blank={t('inv.ownStock')} class="rounded border px-1 py-0.5" /></label>
 					{/if}
 				</div></td></tr>
 			{/if}

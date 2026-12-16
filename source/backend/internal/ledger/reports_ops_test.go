@@ -140,7 +140,7 @@ func TestReportsOps(t *testing.T) {
 	if wr.MissingCount != 0 || wr.Total.Withheld != 20_00 || wr.Total.Outstanding != 20_00 || len(wr.Months) != 1 || wr.Months[0].Key != period || len(wr.Codes) != 1 || wr.Codes[0].Key != "PPH23_JASA" {
 		t.Fatalf("belum disetor: %+v", wr)
 	}
-	slips, err := svc.WithholdingSlips(ctx, a, period)
+	slips, err := svc.WithholdingSlips(ctx, a, period, &Page{})
 	must(err)
 	_, err = svc.CreateTaxDeposit(ctx, a, DepositInput{TaxKind: "pph23", Period: period, Amount: 20_00, BillingCode: "123456789012345", NTPN: "ABC1234567890123", PaidDate: day("20"), SlipIDs: []uuid.UUID{slips[0].ID}})
 	must(err)

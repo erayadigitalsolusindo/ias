@@ -277,13 +277,11 @@ func scanOrder(r pgx.Row) (o Order, err error) {
 	return
 }
 
-func (s *Service) Orders(ctx context.Context, cl auth.Claims) (out []Order, err error) {
+func (s *Service) Orders(ctx context.Context, cl auth.Claims, pg *Page) (out []Order, err error) {
 	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, orderSelect+` ORDER BY o.order_date DESC, o.number DESC LIMIT 500`)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Order, error) { return scanOrder(r) })
+		out, err = listPage(ctx, tx, pg, orderSelect+` WHERE true`,
+			"o.order_date, o.number, o.id", "o.number, p.name, o.memo", true, nil, func(r pgx.CollectableRow) (Order, error) { return scanOrder(r) },
+			func(v Order) (string, string, uuid.UUID) { return v.Date, v.Number, v.ID })
 		return err
 	})
 	if out == nil {
@@ -649,16 +647,25 @@ func scanBill(r pgx.Row) (v Bill, err error) {
 	return
 }
 
-func (s *Service) Bills(ctx context.Context, cl auth.Claims, kind string, supplier *uuid.UUID) (out []Bill, err error) {
+// Lihat invoiceOnly; untaxed = tagihan ber-PPN yang belum dicatat sebagai pajak masukan.
+var billOnly = map[string]string{
+	"":        "",
+	"open":    " AND i.kind = 'bill' AND " + pOutstandingSQL + " > 0",
+	"untaxed": " AND i.kind = 'bill' AND i.tax > 0 AND NOT EXISTS (SELECT 1 FROM tax_in_invoices x WHERE x.purchase_bill_id = i.id)",
+}
+
+func (s *Service) Bills(ctx context.Context, cl auth.Claims, kind string, supplier *uuid.UUID, only string, pg *Page) (out []Bill, err error) {
 	if kind != "" && kind != "bill" && kind != "debit_note" {
 		return nil, ErrInvalid
 	}
+	cond, ok := billOnly[only]
+	if !ok {
+		return nil, ErrInvalid
+	}
 	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, billSelect+` WHERE ($2 = '' OR i.kind = $2) AND ($3::uuid IS NULL OR i.supplier_id = $3) ORDER BY i.doc_date DESC, i.number DESC LIMIT 500`, nil, kind, supplier)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (Bill, error) { return scanBill(r) })
+		out, err = listPage(ctx, tx, pg, billSelect+` WHERE ($2 = '' OR i.kind = $2) AND ($3::uuid IS NULL OR i.supplier_id = $3)`+cond,
+			"i.doc_date, i.number, i.id", "i.number, i.supplier_ref, p.name, i.memo", true, []any{nil, kind, supplier}, func(r pgx.CollectableRow) (Bill, error) { return scanBill(r) },
+			func(v Bill) (string, string, uuid.UUID) { return v.Date, v.Number, v.ID })
 		return err
 	})
 	if out == nil {
@@ -1022,16 +1029,14 @@ func (s *Service) ApplyPurchaseAdvance(ctx context.Context, cl auth.Claims, paym
 	})
 }
 
-func (s *Service) Payments(ctx context.Context, cl auth.Claims) (out []Payment, err error) {
+func (s *Service) Payments(ctx context.Context, cl auth.Claims, pg *Page) (out []Payment, err error) {
 	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT r.id, r.kind, r.number, r.supplier_id, p.name, to_char(r.pay_date,'YYYY-MM-DD'), (r.amount*100)::bigint, r.memo,
+		out, err = listPage(ctx, tx, pg, `SELECT r.id, r.kind, r.number, r.supplier_id, p.name, to_char(r.pay_date,'YYYY-MM-DD'), (r.amount*100)::bigint, r.memo,
 			CASE WHEN r.kind = 'payment' THEN (r.amount*100)::bigint - (COALESCE((SELECT sum(amount) FROM purchase_allocations WHERE payment_id=r.id),0)*100)::bigint ELSE 0 END,
 			r.currency, r.fx_rate::text, (r.amount_foreign*100)::bigint, r.pph_code, (COALESCE(r.pph_base,0)*100)::bigint, (r.pph_amount*100)::bigint
-			FROM purchase_payments r LEFT JOIN partners p ON p.id = r.supplier_id ORDER BY r.pay_date DESC, r.number DESC LIMIT 500`)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Payment])
+			FROM purchase_payments r LEFT JOIN partners p ON p.id = r.supplier_id WHERE true`,
+			"r.pay_date, r.number, r.id", "r.number, p.name, r.memo", true, nil, pgx.RowToStructByPos[Payment],
+			func(v Payment) (string, string, uuid.UUID) { return v.Date, v.Number, v.ID })
 		return err
 	})
 	if out == nil {
@@ -1109,14 +1114,12 @@ func (s *Service) CreateExpense(ctx context.Context, cl auth.Claims, in ExpenseI
 	return
 }
 
-func (s *Service) Expenses(ctx context.Context, cl auth.Claims) (out []Expense, err error) {
+func (s *Service) Expenses(ctx context.Context, cl auth.Claims, pg *Page) (out []Expense, err error) {
 	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT e.id, e.number, p.name, to_char(e.exp_date,'YYYY-MM-DD'), a.code || ' ' || a.name, (e.amount*100)::bigint, e.memo
-			FROM purchase_expenses e JOIN gl_accounts a ON a.id = e.expense_account_id LEFT JOIN partners p ON p.id = e.supplier_id ORDER BY e.exp_date DESC, e.number DESC LIMIT 500`)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Expense])
+		out, err = listPage(ctx, tx, pg, `SELECT e.id, e.number, p.name, to_char(e.exp_date,'YYYY-MM-DD'), a.code || ' ' || a.name, (e.amount*100)::bigint, e.memo
+			FROM purchase_expenses e JOIN gl_accounts a ON a.id = e.expense_account_id LEFT JOIN partners p ON p.id = e.supplier_id WHERE true`,
+			"e.exp_date, e.number, e.id", "e.number, p.name, a.code, a.name, e.memo", true, nil, pgx.RowToStructByPos[Expense],
+			func(v Expense) (string, string, uuid.UUID) { return v.Date, v.Number, v.ID })
 		return err
 	})
 	if out == nil {

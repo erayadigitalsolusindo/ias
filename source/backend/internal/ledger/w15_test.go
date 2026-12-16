@@ -158,7 +158,7 @@ func TestW15Purchase(t *testing.T) {
 	eq(b1.Outstanding, 0, "tagihan 1 lunas")
 	eq(bal(adv), 55_24, "uang muka dibayar")
 	eq(bal(kas), -300_00, "kas keluar")
-	pl, err := svc.Payments(ctx, a)
+	pl, err := svc.Payments(ctx, a, &Page{})
 	must(err)
 	eq(pl[0].Unapplied, 55_24, "uang muka belum dialokasikan")
 
@@ -180,7 +180,7 @@ func TestW15Purchase(t *testing.T) {
 	is(err, ErrInvalid, "pemasok berupa pelanggan")
 	_, err = svc.CreateExpense(ctx, a, ExpenseInput{Date: day("22"), ExpenseAccountID: exp, CashAccountID: kas, Amount: 15_00})
 	must(err)
-	el, err := svc.Expenses(ctx, a)
+	el, err := svc.Expenses(ctx, a, &Page{})
 	must(err)
 	if len(el) != 1 || el[0].Amount != 15_00 {
 		t.Fatalf("biaya: %+v", el)
@@ -228,7 +228,7 @@ func TestW15Purchase(t *testing.T) {
 	}
 
 	// --- RLS: perusahaan b tidak melihat data a dan tidak bisa mengalokasikan ke tagihan a
-	if l, _ := svc.Bills(ctx, b, "", nil); len(l) != 0 {
+	if l, _ := svc.Bills(ctx, b, "", nil, "", &Page{}); len(l) != 0 {
 		t.Fatal("b melihat tagihan a")
 	}
 	_, err = svc.Bill(ctx, b, id1)
@@ -251,7 +251,7 @@ func TestW15Purchase(t *testing.T) {
 			SELECT $1, $2, id FROM roles WHERE company_id = $1 AND key = 'viewer'`, a.Company, viewer.Account)
 		return err
 	}))
-	_, err = svc.Bills(ctx, viewer, "", nil)
+	_, err = svc.Bills(ctx, viewer, "", nil, "", &Page{})
 	must(err)
 	_, err = svc.CreateBill(ctx, viewer, in)
 	is(err, company.ErrForbidden, "viewer membuat tagihan")

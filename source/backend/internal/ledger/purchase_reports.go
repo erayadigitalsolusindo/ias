@@ -177,12 +177,13 @@ func (h *Handler) putPurchaseSettings(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) orders(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.Orders(r.Context(), claims(r))
+	pg := pageOf(r)
+	l, err := h.svc.Orders(r.Context(), claims(r), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, map[string]any{"orders": l})
+	write(w, 200, map[string]any{"orders": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) getOrder(w http.ResponseWriter, r *http.Request) {
@@ -237,12 +238,13 @@ func (h *Handler) bills(w http.ResponseWriter, r *http.Request) {
 		}
 		sup = &c
 	}
-	l, err := h.svc.Bills(r.Context(), claims(r), r.URL.Query().Get("kind"), sup)
+	pg := pageOf(r)
+	l, err := h.svc.Bills(r.Context(), claims(r), r.URL.Query().Get("kind"), sup, r.URL.Query().Get("only"), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, map[string]any{"bills": l})
+	write(w, 200, map[string]any{"bills": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) getBill(w http.ResponseWriter, r *http.Request) {
@@ -273,12 +275,13 @@ func (h *Handler) createDebitNote(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) payments(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.Payments(r.Context(), claims(r))
+	pg := pageOf(r)
+	l, err := h.svc.Payments(r.Context(), claims(r), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, map[string]any{"payments": l})
+	write(w, 200, map[string]any{"payments": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) createPayment(w http.ResponseWriter, r *http.Request) {
@@ -302,12 +305,13 @@ func (h *Handler) applyPurchaseAdvance(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) expenses(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.Expenses(r.Context(), claims(r))
+	pg := pageOf(r)
+	l, err := h.svc.Expenses(r.Context(), claims(r), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, map[string]any{"expenses": l})
+	write(w, 200, map[string]any{"expenses": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) createExpense(w http.ResponseWriter, r *http.Request) {

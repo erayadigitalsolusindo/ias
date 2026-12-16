@@ -74,12 +74,19 @@ func (h *Handler) deleteCategory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) items(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.Items(r.Context(), claims(r))
+	f, err := masterFilter(r)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, map[string]any{"items": l})
+	f.Track = r.URL.Query().Get("track") == "true"
+	pg := masterPage(r)
+	l, err := h.svc.Items(r.Context(), claims(r), f, pg)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"items": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) saveItem(w http.ResponseWriter, r *http.Request) {

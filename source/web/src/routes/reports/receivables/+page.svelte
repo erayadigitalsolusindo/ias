@@ -2,6 +2,7 @@
 	import { createQuery } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
+	import MasterSelect from '#lib/MasterSelect.svelte';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
 	import { fmtMoney } from '#lib/money.ts';
@@ -14,7 +15,6 @@
 
 	const start = fiscalStartISO(co.list.find((c) => c.id === co.active)?.fiscal_year_start_month ?? 1);
 	let view = $state<'aging' | 'card' | 'sales'>('aging'), asOf = $state(todayISO()), from = $state(start), to = $state(todayISO()), customer = $state('');
-	const cq = createQuery(() => ({ queryKey: ['partners', co.active, 'customer'], queryFn: () => api<{ partners: { id: string; name: string }[] }>('/api/partners?kind=customer') }));
 	const aging = createQuery(() => ({ queryKey: ['r-aging', co.active, asOf], enabled: view === 'aging', queryFn: () => api<{ rows: Ag[]; totals: Ag }>(`/api/reports/receivables-aging?as_of=${asOf}`) }));
 	const card = createQuery(() => ({ queryKey: ['r-card', co.active, customer, from, to], enabled: view === 'card' && !!customer, queryFn: () => api<Card>(`/api/reports/receivables-card?customer_id=${customer}&from=${from}&to=${to}`) }));
 	const sales = createQuery(() => ({ queryKey: ['r-sales', co.active, from, to], enabled: view === 'sales', queryFn: () => api<Sales>(`/api/reports/sales?from=${from}&to=${to}`) }));
@@ -37,7 +37,7 @@
 		{#if view === 'aging'}<label class="text-sm">{t('sl.asOf')}<input type="date" bind:value={asOf} class="ml-1 rounded border px-2 py-1" /></label>{:else}
 			<label class="text-sm">{t('rpt.from')}<input type="date" bind:value={from} class="ml-1 rounded border px-2 py-1" /></label>
 			<label class="text-sm">{t('rpt.to')}<input type="date" bind:value={to} class="ml-1 rounded border px-2 py-1" /></label>{/if}
-		{#if view === 'card'}<select bind:value={customer} class="rounded border px-2 py-1 text-sm"><option value="">{t('sl.customer')}…</option>{#each cq.data?.partners ?? [] as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select>{/if}
+		{#if view === 'card'}<MasterSelect filter={{}} bind:value={customer} src="customer" blank="{t('sl.customer')}…" class="rounded border px-2 py-1 text-sm" />{/if}
 		<button class="rounded border px-3 py-1 text-sm" onclick={csv}>CSV</button><button class="rounded border px-3 py-1 text-sm" onclick={printPage}>{t('sl.print')}</button>
 	</div>
 	{#if err}<p class="mt-3 text-sm text-red-600">{te(errKey(err))}</p>{/if}

@@ -1,13 +1,20 @@
 package ledger
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -151,7 +158,7 @@ func TestW13Sales(t *testing.T) {
 	r2, err := svc.CreateReceipt(ctx, a, ReceiptInput{Kind: "payment", Date: day("11"), CustomerID: &cust, CashAccountID: kas, Amount: 200_00,
 		Allocations: []AllocInput{{InvoiceID: id1, Amount: 155_86}}})
 	must(err)
-	rl, err := svc.Receipts(ctx, a)
+	rl, err := svc.Receipts(ctx, a, &Page{})
 	must(err)
 	var un Money
 	for _, r := range rl {
@@ -248,7 +255,7 @@ func TestW13Sales(t *testing.T) {
 	}
 
 	// --- RLS: perusahaan b tidak melihat data a
-	if l, _ := svc.Invoices(ctx, b, "", nil); len(l) != 0 {
+	if l, _ := svc.Invoices(ctx, b, "", nil, "", &Page{}); len(l) != 0 {
 		t.Fatal("b melihat faktur a")
 	}
 	_, err = svc.Invoice(ctx, b, id1)
@@ -269,7 +276,7 @@ func TestW13Sales(t *testing.T) {
 			SELECT $1, $2, id FROM roles WHERE company_id = $1 AND key = 'viewer'`, a.Company, viewer.Account)
 		return err
 	}))
-	_, err = svc.Invoices(ctx, viewer, "", nil)
+	_, err = svc.Invoices(ctx, viewer, "", nil, "", &Page{})
 	must(err)
 	_, err = svc.CreateInvoice(ctx, viewer, in)
 	is(err, company.ErrForbidden, "viewer membuat faktur")
@@ -295,6 +302,193 @@ func TestW13Sales(t *testing.T) {
 	must(svc.SaveSalesSettings(ctx, b, SalesSettings{AR: &arB, Revenue: &revB, Tax: &taxB, TermDays: 30}))
 	_, err = svc.CreateInvoice(ctx, b, InvoiceInput{CustomerID: custB, Date: day("05"), WithTax: true, Lines: []SalesLineIn{{Description: "x", Qty: 1, Price: 1_00}}})
 	is(err, ErrTaxDisabled, "ppn tanpa NPWP")
+
+	// --- halaman berkursor: lima faktur setanggal, dua per halaman, tidak ada yang hilang atau ganda
+	var first uuid.UUID
+	for i := 0; i < 5; i++ {
+		id, err := svc.CreateInvoice(ctx, b, InvoiceInput{CustomerID: custB, Date: day("06"), Lines: []SalesLineIn{{Description: "x", Qty: 1, Price: 1_00}}})
+		must(err)
+		if i == 0 {
+			first = id
+		}
+	}
+	all := func(only string) (ids []uuid.UUID) {
+		t.Helper()
+		pg := &Page{Limit: 2}
+		for {
+			l, err := svc.Invoices(ctx, b, "", &custB, only, pg)
+			must(err)
+			for _, v := range l {
+				ids = append(ids, v.ID)
+			}
+			if pg.Next == "" {
+				return
+			}
+			pg = &Page{Limit: 2, Cursor: pg.Next}
+		}
+	}
+	whole, err := svc.Invoices(ctx, b, "", nil, "", &Page{})
+	must(err)
+	got := all("")
+	if len(whole) != 5 || len(got) != 5 {
+		t.Fatalf("jumlah faktur: %d utuh, %d per halaman", len(whole), len(got))
+	}
+	for i := range whole {
+		if whole[i].ID != got[i] {
+			t.Fatalf("urutan halaman beda di baris %d", i)
+		}
+	}
+	// faktur terlama dilunasi lewat nota kredit: hilang dari pilihan "belum lunas", empat lainnya tetap ada
+	_, err = svc.CreateCreditNote(ctx, b, InvoiceInput{CustomerID: custB, Date: day("07"), RefInvoiceID: &first, Lines: []SalesLineIn{{Description: "x", Qty: 1, Price: 1_00}}})
+	must(err)
+	if open := all("open"); len(open) != 4 || slices.Contains(open, first) {
+		t.Fatalf("belum lunas: %v", open)
+	}
+	if l := all("untaxed"); len(l) != 0 {
+		t.Fatalf("faktur tanpa PPN ikut terpilih: %v", l)
+	}
+	_, err = svc.Invoices(ctx, b, "", nil, "lain", &Page{})
+	is(err, ErrInvalid, "saringan tak dikenal")
+
+	// semua daftar menerima cursor dan menolak cursor rusak
+	tail := "|" + uuid.Max.String() + "|"
+	for name, c := range map[string]struct {
+		cursor string
+		list   func(pg *Page) error
+	}{
+		"quotes":      {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.Quotes(ctx, a, pg); return err }},
+		"invoices":    {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.Invoices(ctx, a, "", nil, "untaxed", pg); return err }},
+		"receipts":    {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.Receipts(ctx, a, pg); return err }},
+		"orders":      {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.Orders(ctx, a, pg); return err }},
+		"bills":       {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.Bills(ctx, a, "", nil, "open", pg); return err }},
+		"bills ppn":   {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.Bills(ctx, a, "", nil, "untaxed", pg); return err }},
+		"payments":    {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.Payments(ctx, a, pg); return err }},
+		"expenses":    {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.Expenses(ctx, a, pg); return err }},
+		"stock docs":  {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.StockDocs(ctx, a, "", pg); return err }},
+		"settlements": {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.Settlements(ctx, a, pg); return err }},
+		"tax out":     {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.TaxOutDocs(ctx, a, "", pg); return err }},
+		"returns":     {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.TaxReturnNotes(ctx, a, pg); return err }},
+		"wh payments": {"2099-12-31" + tail + "z", func(pg *Page) error { _, err := svc.PaymentsWithholding(ctx, a, "", pg); return err }},
+		"tax in":      {"2099-12" + tail + "2099-12-31", func(pg *Page) error { _, err := svc.TaxInDocs(ctx, a, pg); return err }},
+		"deposits":    {"2099-12" + tail + "2099-12-31", func(pg *Page) error { _, err := svc.TaxDeposits(ctx, a, "", pg); return err }},
+		"slips":       {"2099-12" + tail + "z", func(pg *Page) error { _, err := svc.WithholdingSlips(ctx, a, "", pg); return err }},
+		"wh in":       {"2099-12" + tail + "z", func(pg *Page) error { _, err := svc.WithholdingIns(ctx, a, "", pg); return err }},
+		"serials":     {"0" + tail + "", func(pg *Page) error { _, err := svc.TaxSerials(ctx, a, 0, "available", pg); return err }},
+	} {
+		if err := c.list(&Page{Cursor: c.cursor}); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		is(c.list(&Page{Cursor: "rusak"}), ErrInvalid, name+" cursor rusak")
+	}
+	_, err = svc.Quotes(ctx, a, &Page{Cursor: "bukan-tanggal" + tail + "z"})
+	is(err, ErrInvalid, "tanggal cursor rusak")
+
+	// pencarian: semua kata harus ada, di kolom mana pun; tanda | di kode tidak merusak cursor
+	if l, err := svc.Invoices(ctx, b, "", nil, "", &Page{Q: "pelanggan INV/"}); err != nil || len(l) == 0 {
+		t.Fatalf("cari faktur: %d %v", len(l), err)
+	}
+	if l, _ := svc.Invoices(ctx, b, "", nil, "", &Page{Q: "pelanggan tidakada"}); len(l) != 0 {
+		t.Fatalf("cari tanpa hasil: %d", len(l))
+	}
+	off := false
+	for _, in := range []PartnerInput{{Kind: "customer", Code: "X|1", Name: "Toko Satu"}, {Kind: "customer", Code: "X|2", Name: "Toko Dua"}, {Kind: "customer", Code: "X|3", Name: "Toko Tutup", Active: &off}} {
+		_, err := svc.CreatePartner(ctx, b, in)
+		must(err)
+	}
+	var codes []string
+	for pg := (&Page{Limit: 1, Q: "toko"}); ; pg = (&Page{Limit: 1, Q: "toko", Cursor: pg.Next}) {
+		l, err := svc.Partners(ctx, b, "customer", MasterFilter{}, pg)
+		must(err)
+		for _, p := range l {
+			codes = append(codes, p.Code)
+		}
+		if pg.Next == "" {
+			break
+		}
+	}
+	if !slices.Equal(codes, []string{"X|1", "X|2", "X|3"}) {
+		t.Fatalf("halaman pelanggan: %v", codes)
+	}
+	if l, _ := svc.Partners(ctx, b, "customer", MasterFilter{Active: true}, &Page{Q: "toko"}); len(l) != 2 {
+		t.Fatalf("pelanggan aktif: %d", len(l))
+	}
+	if l, _ := svc.Partners(ctx, b, "", MasterFilter{ID: &custB}, &Page{}); len(l) != 1 || l[0].ID != custB {
+		t.Fatalf("pelanggan per id: %+v", l)
+	}
+
+	// --- Idempotency-Key
+	h := NewHandler(svc, nil)
+	post := func(cl auth.Claims, fn http.HandlerFunc, path, key string, in any) *httptest.ResponseRecorder {
+		raw, _ := json.Marshal(in)
+		r := chi.NewRouter()
+		r.With(cs.Idempotent).Post("/inv", fn)
+		r.With(cs.Idempotent).Post("/q/{id}", fn)
+		req := httptest.NewRequest("POST", path, bytes.NewReader(raw))
+		req.Header.Set("Idempotency-Key", key)
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req.WithContext(auth.WithClaims(req.Context(), cl)))
+		return w
+	}
+	count := func() int {
+		l, err := svc.Invoices(ctx, b, "invoice", nil, "", &Page{})
+		must(err)
+		return len(l)
+	}
+	inB := InvoiceInput{CustomerID: custB, Date: day("08"), Lines: []SalesLineIn{{Description: "x", Qty: 1, Price: 1_00}}}
+	before := count()
+	var wg sync.WaitGroup
+	res := make([]*httptest.ResponseRecorder, 8)
+	for i := range res { // delapan kiriman bersamaan dengan kunci sama
+		wg.Add(1)
+		go func() { defer wg.Done(); res[i] = post(b, h.createInvoice, "/inv", "kunci-"+sfx, inB) }()
+	}
+	wg.Wait()
+	for _, w := range res {
+		if w.Code != 200 || w.Body.String() != res[0].Body.String() {
+			t.Fatalf("balasan ganda: %d %s != %s", w.Code, w.Body, res[0].Body)
+		}
+	}
+	if n := count(); n != before+1 {
+		t.Fatalf("kiriman ganda membuat %d faktur", n-before)
+	}
+	other := inB
+	other.Memo = "lain"
+	if w := post(b, h.createInvoice, "/inv", "kunci-"+sfx, other); w.Code != 422 || !strings.Contains(w.Body.String(), "IDEMPOTENCY_KEY_REUSED") {
+		t.Fatalf("kunci dipakai untuk isi lain: %d %s", w.Code, w.Body)
+	}
+	// ditolak = kunci tidak termakan; setelah isian benar, kunci yang sama boleh dipakai
+	badB := inB
+	badB.CustomerID = cust // pelanggan perusahaan lain
+	if w := post(b, h.createInvoice, "/inv", "kunci2-"+sfx, badB); w.Code < 400 {
+		t.Fatalf("pelanggan perusahaan lain lolos: %d", w.Code)
+	}
+	if w := post(b, h.createInvoice, "/inv", "kunci2-"+sfx, inB); w.Code != 200 || w.Header().Get("Idempotency-Replayed") != "" {
+		t.Fatalf("kunci setelah penolakan: %d %s", w.Code, w.Body)
+	}
+	// kunci yang sama di perusahaan lain berdiri sendiri
+	if w := post(a, h.createInvoice, "/inv", "kunci-"+sfx, in); w.Code != 200 || w.Header().Get("Idempotency-Replayed") != "" {
+		t.Fatalf("kunci perusahaan lain: %d %s", w.Code, w.Body)
+	}
+	if w := post(b, h.createInvoice, "/inv", "pendek", inB); w.Code != 400 {
+		t.Fatalf("kunci terlalu pendek: %d", w.Code)
+	}
+	// alur beberapa transaksi: ulangan mendapat faktur yang sama, bukan "penawaran terkunci"
+	quoteB, err := svc.SaveQuote(ctx, b, nil, QuoteInput{CustomerID: custB, Date: day("08"), Lines: inB.Lines})
+	must(err)
+	q1 := post(b, h.quoteInvoice, "/q/"+quoteB.String(), "kunci3-"+sfx, map[string]string{"date": day("09")})
+	q2 := post(b, h.quoteInvoice, "/q/"+quoteB.String(), "kunci3-"+sfx, map[string]string{"date": day("09")})
+	if q1.Code >= 300 || q1.Code != q2.Code || q1.Body.String() != q2.Body.String() || q2.Header().Get("Idempotency-Replayed") != "true" {
+		t.Fatalf("penawaran ke faktur: %d %s / %d %s", q1.Code, q1.Body, q2.Code, q2.Body)
+	}
+	// balasan hilang (server mati setelah commit): jangan membuat lagi, minta diperiksa
+	must(db.WithCompany(ctx, pool, b.Company, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE idempotency_keys SET status=NULL, response=NULL WHERE key=$1`, "kunci-"+sfx)
+		return err
+	}))
+	before = count()
+	if w := post(b, h.createInvoice, "/inv", "kunci-"+sfx, inB); w.Code != 409 || !strings.Contains(w.Body.String(), "IDEMPOTENCY_PENDING") || count() != before {
+		t.Fatalf("balasan hilang: %d %s", w.Code, w.Body)
+	}
 }
 
 func TestMuldivRounding(t *testing.T) {

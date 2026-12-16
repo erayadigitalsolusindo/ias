@@ -133,7 +133,7 @@ func TestW21TaxOut(t *testing.T) {
 	_, err = svc.AddTaxSerials(ctx, a, TaxSerialsInput{Year: nextYear, Numbers: []string{nySerial}})
 	must(err)
 
-	serials, err := svc.TaxSerials(ctx, a, 0)
+	serials, err := svc.TaxSerials(ctx, a, 0, "", &Page{})
 	must(err)
 	serID, serOtherYear := uuid.Nil, uuid.Nil
 	for _, s := range serials {
@@ -160,7 +160,7 @@ func TestW21TaxOut(t *testing.T) {
 	if doc.Status != "issued" || doc.SerialNumber == nil || *doc.SerialNumber != serial {
 		t.Fatalf("terbit: %+v", doc)
 	}
-	serials, _ = svc.TaxSerials(ctx, a, 0)
+	serials, _ = svc.TaxSerials(ctx, a, 0, "", &Page{})
 	for _, s := range serials {
 		if s.ID == serID && (s.Status != "used" || s.InvoiceNo == nil) {
 			t.Fatalf("nomor seri tidak terpakai: %+v", s)
@@ -177,12 +177,12 @@ func TestW21TaxOut(t *testing.T) {
 	is(svc.IssueTaxOut(ctx, a, id2, serID), ErrNSFPUnusable, "NSFP terpakai")
 
 	// --- RLS: perusahaan b tidak melihat dokumen/nomor seri a
-	if l, err := svc.TaxOutDocs(ctx, b, ""); err != nil || len(l) != 0 {
+	if l, err := svc.TaxOutDocs(ctx, b, "", &Page{}); err != nil || len(l) != 0 {
 		t.Fatalf("b melihat dokumen a: %d %v", len(l), err)
 	}
 	_, err = svc.TaxOutDoc(ctx, b, id)
 	is(err, ErrNotFound, "dokumen perusahaan lain")
-	if l, err := svc.TaxSerials(ctx, b, 0); err != nil || len(l) != 0 {
+	if l, err := svc.TaxSerials(ctx, b, 0, "", &Page{}); err != nil || len(l) != 0 {
 		t.Fatalf("b melihat nomor seri a: %d %v", len(l), err)
 	}
 
@@ -196,7 +196,7 @@ func TestW21TaxOut(t *testing.T) {
 			SELECT $1, $2, id FROM roles WHERE company_id = $1 AND key = 'viewer'`, a.Company, viewer.Account)
 		return err
 	}))
-	if _, err := svc.TaxOutDocs(ctx, viewer, ""); err != nil {
+	if _, err := svc.TaxOutDocs(ctx, viewer, "", &Page{}); err != nil {
 		t.Fatalf("viewer membaca: %v", err)
 	}
 	_, err = svc.CreateTaxOut(ctx, viewer, TaxOutInput{SalesInvoiceID: inv2, BuyerName: "x", BuyerNPWP: &buyerNPWP})

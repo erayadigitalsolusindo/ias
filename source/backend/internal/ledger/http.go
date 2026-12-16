@@ -27,12 +27,12 @@ func (h *Handler) APIRoutes(r chi.Router, need func(scope string) func(http.Hand
 	r.With(need("master:read")).Get("/api/v1/accounts", h.accounts)
 	r.With(need("master:read")).Get("/api/v1/items", h.items)
 	r.With(need("sales:read")).Get("/api/v1/partners", h.partners)
-	r.With(need("sales:write")).Post("/api/v1/partners", h.createPartner)
+	r.With(need("sales:write"), h.svc.co.Idempotent).Post("/api/v1/partners", h.createPartner)
 	r.With(need("sales:read")).Get("/api/v1/invoices", h.invoices)
 	r.With(need("sales:read")).Get("/api/v1/invoices/{id}", h.getInvoice)
-	r.With(need("sales:write")).Post("/api/v1/invoices", h.createInvoice)
+	r.With(need("sales:write"), h.svc.co.Idempotent).Post("/api/v1/invoices", h.createInvoice)
 	r.With(need("sales:read")).Get("/api/v1/receipts", h.receipts)
-	r.With(need("sales:write")).Post("/api/v1/receipts", h.createReceipt)
+	r.With(need("sales:write"), h.svc.co.Idempotent).Post("/api/v1/receipts", h.createReceipt)
 	r.With(need("sales:read")).Get("/api/v1/quotes", h.quotes)
 	r.With(need("journal:read")).Get("/api/v1/journals", h.journals)
 	r.With(need("purchase:read")).Get("/api/v1/purchase/orders", h.orders)
@@ -46,7 +46,7 @@ func (h *Handler) APIRoutes(r chi.Router, need func(scope string) func(http.Hand
 
 func (h *Handler) Routes(r chi.Router) {
 	r.Group(func(r chi.Router) {
-		r.Use(h.auth.RequireAuth)
+		r.Use(h.auth.RequireAuth, h.svc.co.Idempotent)
 		r.Get("/api/accounts", h.accounts)
 		r.Post("/api/accounts", h.createAccount)
 		r.Put("/api/accounts/{id}", h.updateAccount)
@@ -193,7 +193,7 @@ func ErrStatus(err error) (int, string) {
 		code, msg = http.StatusConflict, "no_company"
 	case isDomain(err):
 		code, msg = http.StatusUnprocessableEntity, err.Error()
-	case errors.Is(err, ErrConflict), company.IsUniqueViolation(err):
+	case errors.Is(err, ErrConflict), errors.Is(err, company.ErrConflict), company.IsUniqueViolation(err):
 		code, msg = http.StatusConflict, "conflict"
 	default:
 		slog.Error("ledger", "err", err)
@@ -324,12 +324,18 @@ func (h *Handler) deleteAccount(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) partners(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.Partners(r.Context(), claims(r), r.URL.Query().Get("kind"))
+	f, err := masterFilter(r)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, map[string]any{"partners": l})
+	pg := masterPage(r)
+	l, err := h.svc.Partners(r.Context(), claims(r), r.URL.Query().Get("kind"), f, pg)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"partners": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) createPartner(w http.ResponseWriter, r *http.Request) {

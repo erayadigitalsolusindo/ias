@@ -254,7 +254,7 @@ async function main() {
 			await post('/api/purchase/payments', { kind: 'payment', date: day(m, 12), supplier_id: supp[3].id, cash_account_id: bca, amount: b.total, memo: 'Pembayaran jasa konsultan', pph_code: 'PPH23_JASA', pph_base: b.net, pph_account_id: A('2204'), allocations: [{ invoice_id: svc, amount: b.total }] });
 			await post('/api/tax/withholding/slips/generate', { period: `${Y}-${pad(m)}` });
 			if (m < LAST) {
-				const slips = await get(`/api/tax/withholding/slips?period=${Y}-${pad(m)}`);
+				const { slips } = await get(`/api/tax/withholding/slips?period=${Y}-${pad(m)}`);
 				await post('/api/tax/withholding/deposits', { tax_kind: 'pph23', period: `${Y}-${pad(m)}`, amount: '150000', billing_code: `1262${pad(m, 11)}`, ntpn: `DEMO23${pad(m, 10)}`, paid_date: day(m + 1, 10), note: 'Data contoh', slip_ids: slips.map((x) => x.id) });
 				await post('/api/banking/payment', { date: day(m + 1, 10), memo: `Setor PPh 23 masa ${pad(m)}/${Y}`, amount: '150000', cash_account_id: bca, account_id: A('2204') });
 			}
@@ -339,7 +339,7 @@ async function main() {
 	if (ret) await post('/api/purchase/debit-notes', { supplier_id: supp[2].id, supplier_ref: 'RET-01', date: day(12, 11), with_tax: true, memo: 'Retur kursi cacat', ref_bill_id: ret.id, warehouse_id: pusat, lines: [line('FUR-001', 1, item['FUR-001'].buy)] });
 
 	console.log('Pajak…');
-	const serials = (await get(`/api/tax/serials?year=${Y}`)).filter((x) => x.status === 'available');
+	const { serials } = await get(`/api/tax/serials?year=${Y}&status=available`);
 	taxed.sort((a, b) => a.date.localeCompare(b.date));
 	for (const x of taxed) {
 		const doc = await id('/api/tax/out', { sales_invoice_id: x.id, transaction_code: '01', date: x.date, buyer_name: x.c.name, buyer_npwp: x.c.npwp, buyer_address: 'Indonesia' });

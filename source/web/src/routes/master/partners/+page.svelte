@@ -1,9 +1,12 @@
 <script lang="ts">
-	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+	import { useQueryClient } from '@tanstack/svelte-query';
 	import { page } from '$app/state';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { ask } from '#lib/alerts.svelte.ts';
 	import { api } from '#lib/api.ts';
+	import { paged } from '#lib/paged.svelte.ts';
+	import More from '#lib/More.svelte';
+	import Search from '#lib/Search.svelte';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
 	import { can } from '#lib/permissions.svelte.ts';
@@ -14,7 +17,7 @@
 	const kind = $derived(page.url.searchParams.get('kind') === 'supplier' ? 'supplier' : 'customer');
 	const mod = $derived(kind === 'supplier' ? 'purchase.suppliers' : 'sales.customers');
 	const qc = useQueryClient();
-	const q = createQuery(() => ({ queryKey: ['partners', co.active, kind], queryFn: () => api<{ partners: P[] }>(`/api/partners?kind=${kind}`) }));
+	const q = paged<P>(() => ({ key: ['partners', co.active], path: `/api/partners?kind=${kind}`, field: 'partners' }));
 
 	let error = $state('');
 	let edit = $state<string | null>(null), code = $state(''), name = $state(''), npwp = $state(''), email = $state(''), phone = $state(''), address = $state(''), active = $state(true), affiliate = $state('');
@@ -39,17 +42,18 @@
 		if (await run(() => api(edit ? `/api/partners/${edit}` : '/api/partners', body, edit ? 'PUT' : 'POST'))) reset();
 	}
 	const del = async (p: P) => (await ask(t('mst.confirmDelete'), 'danger')) && run(() => api(`/api/partners/${p.id}`, undefined, 'DELETE'));
-	$effect(() => { kind; reset(); });
+	$effect(() => { kind; reset(); q.search = ''; });
 </script>
 
 <div class="mx-auto max-w-5xl p-8">
 	<h1 class="text-2xl font-semibold">{kind === 'supplier' ? t('mst.suppliersTitle') : t('mst.customersTitle')}</h1>
 	{#if error}<p class="mt-3 text-sm text-red-600">{te(error)}</p>{/if}
-	{#if q.isError}<p class="mt-3 text-sm text-red-600">{te(errKey(q.error))}</p>{/if}
-	<table class="mt-4 w-full bg-white text-sm">
+	{#if q.error}<p class="mt-3 text-sm text-red-600">{te(errKey(q.error))}</p>{/if}
+	<Search {q} />
+	<table data-nofilter={q.partial || undefined} class="mt-4 w-full bg-white text-sm">
 		<thead><tr class="text-left text-slate-500"><th class="py-1">{t('mst.code')}</th><th>{t('mst.name')}</th><th>{t('mst.npwp')}</th><th>{t('mst.email')}</th><th>{t('mst.phone')}</th><th></th></tr></thead>
 		<tbody>
-			{#each q.data?.partners ?? [] as p (p.id)}
+			{#each q.rows as p (p.id)}
 				<tr class="border-t {p.active ? '' : 'text-slate-400'}">
 					<td class="py-1 font-mono text-xs">{p.code}</td><td>{p.name}{#if p.affiliate_company_id} <span class="rounded bg-sky-50 px-1 text-xs text-sky-700">{t('mst.affiliate')}</span>{/if}{#if !p.active} <span class="text-xs">({t('mst.inactive')})</span>{/if}</td>
 					<td>{p.npwp ?? '—'}</td><td>{p.email ?? '—'}</td><td>{p.phone ?? '—'}</td>
@@ -63,6 +67,7 @@
 			{/each}
 		</tbody>
 	</table>
+	<More {q} />
 	{#if can(mod, 'create')}
 		<form class="mt-4 flex flex-wrap items-end gap-2 rounded border bg-white p-4" onsubmit={save}>
 			<label class="text-sm">{t('mst.code')}<input bind:value={code} maxlength="30" required class="mt-1 block w-28 rounded border px-2 py-1" /></label>

@@ -53,15 +53,15 @@ type TaxInDoc struct {
 }
 
 type TaxReturnNote struct {
-	ID             uuid.UUID `json:"id"`
-	CreditNoteID   uuid.UUID `json:"sales_invoice_id"`
-	CreditNumber   string    `json:"credit_number"`
-	TaxOutID       *uuid.UUID `json:"tax_out_invoice_id"`
-	SerialNumber   string    `json:"serial_number"`
-	Number         string    `json:"number"`
-	Date           string    `json:"date"`
-	DPP            Money     `json:"dpp"`
-	PPN            Money     `json:"ppn"`
+	ID           uuid.UUID  `json:"id"`
+	CreditNoteID uuid.UUID  `json:"sales_invoice_id"`
+	CreditNumber string     `json:"credit_number"`
+	TaxOutID     *uuid.UUID `json:"tax_out_invoice_id"`
+	SerialNumber string     `json:"serial_number"`
+	Number       string     `json:"number"`
+	Date         string     `json:"date"`
+	DPP          Money      `json:"dpp"`
+	PPN          Money      `json:"ppn"`
 }
 
 func monthOf(d string) string { return d[:7] }
@@ -74,22 +74,19 @@ func addMonths(p string, n int) string {
 	return t.AddDate(0, n, 0).Format("2006-01")
 }
 
-func (s *Service) TaxInDocs(ctx context.Context, cl auth.Claims) (out []TaxInDoc, err error) {
+func (s *Service) TaxInDocs(ctx context.Context, cl auth.Claims, pg *Page) (out []TaxInDoc, err error) {
 	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT t.id, t.purchase_bill_id, b.number, t.nsfp, t.seller_name, t.seller_npwp,
+		out, err = listPage(ctx, tx, pg, `SELECT t.id, t.purchase_bill_id, b.number, t.nsfp, t.seller_name, t.seller_npwp,
 			to_char(t.doc_date,'YYYY-MM-DD'), t.period, (t.dpp*100)::bigint, (t.ppn*100)::bigint,
 			t.creditable, COALESCE(t.b3_reason,''), COALESCE(t.note,''), to_char(b.doc_date,'YYYY-MM-DD'), b.tax_creditable
-			FROM tax_in_invoices t JOIN purchase_bills b ON b.id = t.purchase_bill_id
-			ORDER BY t.period DESC, t.doc_date DESC LIMIT 500`)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (TaxInDoc, error) {
-			var v TaxInDoc
-			e := r.Scan(&v.ID, &v.BillID, &v.BillNumber, &v.NSFP, &v.SellerName, &v.SellerNPWP, &v.Date, &v.Period,
-				&v.DPP, &v.PPN, &v.Creditable, &v.B3Reason, &v.Note, &v.BillDate, &v.BillCredited)
-			return v, e
-		})
+			FROM tax_in_invoices t JOIN purchase_bills b ON b.id = t.purchase_bill_id WHERE true`,
+			"t.period, t.doc_date, t.id", "t.period, b.number, t.nsfp, t.seller_name, t.seller_npwp", true, nil, func(r pgx.CollectableRow) (TaxInDoc, error) {
+				var v TaxInDoc
+				e := r.Scan(&v.ID, &v.BillID, &v.BillNumber, &v.NSFP, &v.SellerName, &v.SellerNPWP, &v.Date, &v.Period,
+					&v.DPP, &v.PPN, &v.Creditable, &v.B3Reason, &v.Note, &v.BillDate, &v.BillCredited)
+				return v, e
+			},
+			func(v TaxInDoc) (string, string, uuid.UUID) { return v.Period, v.Date, v.ID })
 		return err
 	})
 	if out == nil {
@@ -238,21 +235,18 @@ func (s *Service) DeleteTaxIn(ctx context.Context, cl auth.Claims, id uuid.UUID)
 
 // ---- Nota retur ----
 
-func (s *Service) TaxReturnNotes(ctx context.Context, cl auth.Claims) (out []TaxReturnNote, err error) {
+func (s *Service) TaxReturnNotes(ctx context.Context, cl auth.Claims, pg *Page) (out []TaxReturnNote, err error) {
 	err = s.co.Do(ctx, cl, "sales", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT r.id, r.sales_invoice_id, i.number, r.tax_out_invoice_id, COALESCE(d.serial_number,''),
+		out, err = listPage(ctx, tx, pg, `SELECT r.id, r.sales_invoice_id, i.number, r.tax_out_invoice_id, COALESCE(d.serial_number,''),
 			r.number, to_char(r.doc_date,'YYYY-MM-DD'), (r.dpp*100)::bigint, (r.ppn*100)::bigint
 			FROM tax_return_notes r JOIN sales_invoices i ON i.id = r.sales_invoice_id
-			LEFT JOIN tax_out_invoices d ON d.id = r.tax_out_invoice_id
-			ORDER BY r.doc_date DESC, r.number DESC LIMIT 500`)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (TaxReturnNote, error) {
-			var v TaxReturnNote
-			e := r.Scan(&v.ID, &v.CreditNoteID, &v.CreditNumber, &v.TaxOutID, &v.SerialNumber, &v.Number, &v.Date, &v.DPP, &v.PPN)
-			return v, e
-		})
+			LEFT JOIN tax_out_invoices d ON d.id = r.tax_out_invoice_id WHERE true`,
+			"r.doc_date, r.number, r.id", "r.number, i.number, d.serial_number", true, nil, func(r pgx.CollectableRow) (TaxReturnNote, error) {
+				var v TaxReturnNote
+				e := r.Scan(&v.ID, &v.CreditNoteID, &v.CreditNumber, &v.TaxOutID, &v.SerialNumber, &v.Number, &v.Date, &v.DPP, &v.PPN)
+				return v, e
+			},
+			func(v TaxReturnNote) (string, string, uuid.UUID) { return v.Date, v.Number, v.ID })
 		return err
 	})
 	if out == nil {
@@ -326,12 +320,13 @@ func (h *Handler) taxInRoutes(r chi.Router) {
 }
 
 func (h *Handler) taxInList(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.TaxInDocs(r.Context(), claims(r))
+	pg := pageOf(r)
+	l, err := h.svc.TaxInDocs(r.Context(), claims(r), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, l)
+	write(w, 200, map[string]any{"docs": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) createTaxIn(w http.ResponseWriter, r *http.Request) {
@@ -368,12 +363,13 @@ func (h *Handler) deleteTaxIn(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) taxReturns(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.TaxReturnNotes(r.Context(), claims(r))
+	pg := pageOf(r)
+	l, err := h.svc.TaxReturnNotes(r.Context(), claims(r), pg)
 	if err != nil {
 		fail(w, err)
 		return
 	}
-	write(w, 200, l)
+	write(w, 200, map[string]any{"returns": l, "next_cursor": pg.Next})
 }
 
 func (h *Handler) createTaxReturn(w http.ResponseWriter, r *http.Request) {

@@ -10,7 +10,7 @@
 	import { todayISO } from '#lib/dates.ts';
 	import { printPage } from '#lib/export.ts';
 	import WarehouseSelect from '#lib/WarehouseSelect.svelte';
-	import SalesLines, { blankLine, linesPayload, type Line, type ItemOpt } from '#lib/SalesLines.svelte';
+	import SalesLines, { blankLine, linesPayload, type Line } from '#lib/SalesLines.svelte';
 
 	type L = { description: string; qty: number; price: string; discount_pct: number; net: string };
 	type Snap = { code: string; rate: string; base_num: number; base_den: number; valid_from: string; verification: string };
@@ -18,9 +18,7 @@
 	const qc = useQueryClient();
 	const id = $derived(page.params.id);
 	const q = createQuery(() => ({ queryKey: ['invoice', co.active, id], queryFn: () => api<I>(`/api/sales/invoices/${id}`) }));
-	const iq = createQuery(() => ({ queryKey: ['items', co.active], queryFn: () => api<{ items: ItemOpt[] }>('/api/items') }));
 	const inv = $derived(q.data);
-	const items = $derived(iq.data?.items ?? []);
 
 	let error = $state(''), cnLines = $state<Line[]>([blankLine()]), cnDate = $state(todayISO()), cnMemo = $state(''), wh = $state('');
 	let sent = $state('');
@@ -79,7 +77,7 @@
 					<WarehouseSelect bind:value={wh} />
 					<label class="text-sm">{t('sl.memo')}<input bind:value={cnMemo} maxlength="500" class="mt-1 block w-64 rounded border px-2 py-1" /></label>
 				</div>
-				<SalesLines bind:lines={cnLines} {items} mode="sale" />
+				<SalesLines bind:lines={cnLines} mode="sale" />
 				<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('sl.createCreditNote')}</button>
 			</form>
 		{/if}

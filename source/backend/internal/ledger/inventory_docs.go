@@ -422,16 +422,14 @@ func avgValue(bq int64, bv Money, q int64) Money {
 	return muldiv(bq, int64(bv), q)
 }
 
-func (s *Service) StockDocs(ctx context.Context, cl auth.Claims, kind string) (out []StockDoc, err error) {
+func (s *Service) StockDocs(ctx context.Context, cl auth.Claims, kind string, pg *Page) (out []StockDoc, err error) {
 	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT d.id, d.kind, d.number, to_char(d.doc_date,'YYYY-MM-DD'), w.code, t.code, p.name, d.memo,
+		out, err = listPage(ctx, tx, pg, `SELECT d.id, d.kind, d.number, to_char(d.doc_date,'YYYY-MM-DD'), w.code, t.code, p.name, d.memo,
 			(COALESCE((SELECT sum(value) FROM stock_doc_lines WHERE doc_id=d.id),0)*100)::bigint
 			FROM stock_docs d JOIN warehouses w ON w.id=d.warehouse_id LEFT JOIN warehouses t ON t.id=d.to_warehouse_id LEFT JOIN partners p ON p.id=d.partner_id
-			WHERE ($1='' OR d.kind=$1) ORDER BY d.doc_date DESC, d.number DESC LIMIT 500`, kind)
-		if err != nil {
-			return err
-		}
-		out, err = pgx.CollectRows(rows, pgx.RowToStructByPos[StockDoc])
+			WHERE ($1='' OR d.kind=$1)`,
+			"d.doc_date, d.number, d.id", "d.number, w.code, p.name, d.memo", true, []any{kind}, pgx.RowToStructByPos[StockDoc],
+			func(v StockDoc) (string, string, uuid.UUID) { return v.Date, v.Number, v.ID })
 		return err
 	})
 	if out == nil {

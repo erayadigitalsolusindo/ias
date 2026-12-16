@@ -87,7 +87,7 @@ func TestW25SPT(t *testing.T) {
 	serials := []string{"01" + "00" + yy + "00000000301", "01" + "00" + yy + "00000000302", "01" + "00" + yy + "00000000303", "01" + "01" + yy + "00000000304"}
 	_, err = svc.AddTaxSerials(ctx, a, TaxSerialsInput{Year: atoiYear(day("05")), Numbers: serials})
 	must(err)
-	list, err := svc.TaxSerials(ctx, a, 0)
+	list, err := svc.TaxSerials(ctx, a, 0, "", &Page{})
 	must(err)
 	serID := map[string]uuid.UUID{}
 	for _, s := range list {
@@ -169,21 +169,21 @@ func TestW25SPT(t *testing.T) {
 	}
 
 	// --- setoran menutup slip; ringkasan W24 ikut terisi
-	deps, err := svc.TaxDeposits(ctx, a, period)
+	deps, err := svc.TaxDeposits(ctx, a, period, &Page{})
 	must(err)
 	if len(deps) != 0 {
 		t.Fatalf("setoran awal: %+v", deps)
 	}
-	slips, err := svc.WithholdingSlips(ctx, a, period)
+	slips, err := svc.WithholdingSlips(ctx, a, period, &Page{})
 	must(err)
 	depID, err := svc.CreateTaxDeposit(ctx, a, DepositInput{TaxKind: "pph23", Period: period, Amount: 2_00, BillingCode: "123456789012345", NTPN: "abc1234567890123", PaidDate: day("10"), SlipIDs: []uuid.UUID{slips[0].ID}})
 	must(err)
-	deps, err = svc.TaxDeposits(ctx, a, period)
+	deps, err = svc.TaxDeposits(ctx, a, period, &Page{})
 	must(err)
 	if len(deps) != 1 || deps[0].Slips != 1 || deps[0].Covered != 2_00 {
 		t.Fatalf("setoran tertaut: %+v", deps)
 	}
-	slips, err = svc.WithholdingSlips(ctx, a, period)
+	slips, err = svc.WithholdingSlips(ctx, a, period, &Page{})
 	must(err)
 	if slips[0].DepositID == nil || *slips[0].DepositID != depID {
 		t.Fatalf("slip tanpa setoran: %+v", slips[0])
@@ -268,7 +268,7 @@ func TestW25SPT(t *testing.T) {
 	if err := svc.UnassignSlip(ctx, a, depID, slips[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	slips, err = svc.WithholdingSlips(ctx, a, period)
+	slips, err = svc.WithholdingSlips(ctx, a, period, &Page{})
 	must(err)
 	if slips[0].DepositID != nil {
 		t.Fatalf("tautan tidak lepas: %+v", slips[0])

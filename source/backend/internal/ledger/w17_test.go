@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"reflect"
 	"sync"
 	"testing"
 	"time"
@@ -249,7 +250,7 @@ func TestW17Inventory(t *testing.T) {
 	invariant()
 
 	// --- laporan
-	card, err := svc.StockCard(ctx, a, x, nil, "", day("01"), day("28"))
+	card, err := svc.StockCard(ctx, a, x, nil, "", day("01"), day("28"), &Page{})
 	must(err)
 	if card.CloseQty != 14 || card.CloseValue != v2 || len(card.Rows) < 8 || card.Rows[0].Ref == "" {
 		t.Fatalf("kartu stok: close %v/%s rows %d", card.CloseQty, card.CloseValue, len(card.Rows))
@@ -257,12 +258,28 @@ func TestW17Inventory(t *testing.T) {
 	if card.Rows[0].LegalOwner == nil || *card.Rows[0].LegalOwner != "Pemilik Barang" {
 		t.Fatalf("dimensi kepemilikan di kartu stok: %+v", card.Rows[0])
 	}
-	cardW, err := svc.StockCard(ctx, a, x, &wh2, "", day("01"), day("28"))
+	// per halaman: saldo akhir tetap saldo seluruh rentang, saldo berjalan bersambung, tidak ada baris hilang/ganda
+	var paged []StockCardRow
+	for pg := (&Page{Limit: 3}); ; pg = (&Page{Limit: 3, Cursor: pg.Next}) {
+		c, err := svc.StockCard(ctx, a, x, nil, "", day("01"), day("28"), pg)
+		must(err)
+		if c.CloseQty != card.CloseQty || c.CloseValue != card.CloseValue {
+			t.Fatalf("saldo akhir halaman: %v/%s", c.CloseQty, c.CloseValue)
+		}
+		paged = append(paged, c.Rows...)
+		if pg.Next = c.NextCursor; pg.Next == "" {
+			break
+		}
+	}
+	if !reflect.DeepEqual(paged, card.Rows) {
+		t.Fatalf("kartu stok per halaman: %+v != %+v", paged, card.Rows)
+	}
+	cardW, err := svc.StockCard(ctx, a, x, &wh2, "", day("01"), day("28"), &Page{})
 	must(err)
 	if cardW.CloseQty != 4 || len(cardW.Rows) != 1 {
 		t.Fatalf("kartu stok per gudang: %+v", cardW)
 	}
-	cardLate, err := svc.StockCard(ctx, a, x, nil, "", day("20"), day("28"))
+	cardLate, err := svc.StockCard(ctx, a, x, nil, "", day("20"), day("28"), &Page{})
 	must(err)
 	if cardLate.OpenQty != 14 || len(cardLate.Rows) != 0 {
 		t.Fatalf("saldo awal kartu: %+v", cardLate)
@@ -318,7 +335,7 @@ func TestW17Inventory(t *testing.T) {
 	if len(l) != 1 || l[0].ID != whB {
 		t.Fatalf("gudang b: %+v", l)
 	}
-	_, err = svc.StockCard(ctx, b, x, nil, "", day("01"), day("28"))
+	_, err = svc.StockCard(ctx, b, x, nil, "", day("01"), day("28"), &Page{})
 	is(err, ErrNotFound, "kartu stok barang perusahaan lain")
 	supB, _ := svc.CreatePartner(ctx, b, PartnerInput{Kind: "supplier", Code: "S1", Name: "PB"})
 	apB, expB := codeB["2101"], codeB["5102"]

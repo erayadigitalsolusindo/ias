@@ -3,6 +3,8 @@
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
+	import { paged } from '#lib/paged.svelte.ts';
+	import More from '#lib/More.svelte';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
 	import { can } from '#lib/permissions.svelte.ts';
@@ -14,7 +16,7 @@
 	const qc = useQueryClient();
 	let asOf = $state(todayISO());
 	const rq = createQuery(() => ({ queryKey: ['r-consign', co.active, asOf], queryFn: () => api<{ rows: R[] }>(`/api/reports/consignment?as_of=${asOf}`) }));
-	const pq = createQuery(() => ({ queryKey: ['consign-payments', co.active], queryFn: () => api<{ payments: P[] }>('/api/stock/consign-payments') }));
+	const pq = paged<P>(() => ({ key: ['consign-payments', co.active], path: '/api/stock/consign-payments', field: 'payments', limit: 500 }));
 	const cq = createQuery(() => ({ queryKey: ['cash-accounts', co.active], queryFn: () => api<{ accounts: { id: string; code: string; name: string }[] }>('/api/banking/accounts') }));
 	let partner = $state(''), cash = $state(''), amount = $state(''), date = $state(todayISO()), memo = $state(''), error = $state('');
 	const n = (x: number) => x.toLocaleString('id-ID', { maximumFractionDigits: 4 });
@@ -57,7 +59,8 @@
 	{/if}
 	<h2 class="mt-6 font-medium">{t('inv.settlements')}</h2>
 	<table class="mt-2 w-full text-sm"><tbody>
-		{#each pq.data?.payments ?? [] as p (p.id)}<tr class="border-t"><td class="py-1 font-mono text-xs">{p.number}</td><td>{p.date}</td><td>{p.partner}</td><td>{p.memo}</td><td class={cell}>{fmtMoney(p.amount)}</td></tr>
+		{#each pq.rows as p (p.id)}<tr class="border-t"><td class="py-1 font-mono text-xs">{p.number}</td><td>{p.date}</td><td>{p.partner}</td><td>{p.memo}</td><td class={cell}>{fmtMoney(p.amount)}</td></tr>
 		{:else}<tr><td class="py-2 text-slate-500">{t('mst.none')}</td></tr>{/each}
 	</tbody></table>
+	<More q={pq} />
 </div>

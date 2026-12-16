@@ -4,6 +4,10 @@
 	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
 	import { ask } from '#lib/alerts.svelte.ts';
 	import { api } from '#lib/api.ts';
+	import { paged } from '#lib/paged.svelte.ts';
+	import More from '#lib/More.svelte';
+	import Search from '#lib/Search.svelte';
+	import MasterSelect from '#lib/MasterSelect.svelte';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
 	import { fmtMoney, toCents } from '#lib/money.ts';
@@ -18,7 +22,7 @@
 	const loc = $derived(i18n.locale === 'en' ? 'en-US' : 'id-ID');
 	const units = createQuery(() => ({ queryKey: ['units', co.active], queryFn: () => api<{ units: Unit[] }>('/api/units') }));
 	const cats = createQuery(() => ({ queryKey: ['item-categories', co.active], queryFn: () => api<{ categories: Cat[] }>('/api/item-categories') }));
-	const items = createQuery(() => ({ queryKey: ['items', co.active], queryFn: () => api<{ items: Item[] }>('/api/items') }));
+	const items = paged<Item>(() => ({ key: ['items', co.active], path: '/api/items', field: 'items' }));
 	const aq = createQuery(() => ({ queryKey: ['accounts', co.active], queryFn: () => api<{ accounts: Acct[] }>('/api/accounts') }));
 	const acctList = $derived((aq.data?.accounts ?? []).filter((a) => !a.is_group && a.active));
 	// dibaca di tingkat atas (bukan di dalam baris tabel) agar ikut diperbarui
@@ -89,10 +93,11 @@
 
 	<section class="mt-6">
 		<h2 class="font-medium">{t('mst.items')}</h2>
-		<table class="mt-2 w-full bg-white text-sm">
+		<Search q={items} />
+		<table data-nofilter={items.partial || undefined} class="mt-2 w-full bg-white text-sm">
 			<thead><tr class="text-left text-slate-500"><th class="py-1">{t('mst.code')}</th><th>{t('mst.name')}</th><th>{t('mst.kind')}</th><th>{t('mst.unit')}</th><th>{t('mst.category')}</th><th class="text-right">{t('mst.salePrice')}</th><th class="text-right">{t('mst.buyPrice')}</th><th>{t('inv.tracked')}</th><th></th></tr></thead>
 			<tbody>
-				{#each items.data?.items ?? [] as i (i.id)}
+				{#each items.rows as i (i.id)}
 					<tr class="border-t {i.active ? '' : 'text-slate-400'}">
 						<td class="py-1 font-mono text-xs">{i.code}</td><td>{i.name}{#if !i.active} <span class="text-xs">({t('mst.inactive')})</span>{/if}</td><td>{t(`mst.${i.kind}`)}</td>
 						<td>{unitName(i.unit_id)}</td><td>{catName(i.category_id)}</td>
@@ -107,6 +112,7 @@
 				{/each}
 			</tbody>
 		</table>
+		<More q={items} />
 		{#if w}
 			<form class="mt-3 flex flex-wrap items-end gap-2 rounded border bg-white p-4" onsubmit={saveItem}>
 				<label class="text-sm">{t('mst.code')}<input bind:value={iCode} maxlength="30" required class="mt-1 block w-28 rounded border px-2 py-1" /></label>
@@ -146,7 +152,7 @@
 						<h3 class="font-medium">{t('inv.bom')}</h3>
 						<p class="text-xs text-slate-500">{t('inv.bomHint')}</p>
 						{#each bRows as b, k (k)}
-							<div class="mt-1 flex items-center gap-2"><select bind:value={b.component_id} class="rounded border px-1 py-1"><option value="">{t('bank.choose')}</option>{#each (items.data?.items ?? []).filter((x) => x.track_stock && x.id !== iEdit) as x (x.id)}<option value={x.id}>{x.code}</option>{/each}</select>
+							<div class="mt-1 flex items-center gap-2"><MasterSelect bind:value={b.component_id} src="item" filter={{ track: 'true' }} skip={iEdit} label={(r) => r.code} class="rounded border px-1 py-1" />
 								×<input bind:value={b.qty} inputmode="decimal" class="w-20 rounded border px-1 py-1 text-right" /><button type="button" class="text-red-600" onclick={() => (bRows = bRows.filter((_, j) => j !== k))}>×</button></div>
 						{/each}
 						<button type="button" class="mt-1 text-orange-700 hover:underline" onclick={() => bRows.push({ component_id: '', qty: '1' })}><i class="icon-plus mr-1"></i>{t('sl.addLine')}</button>

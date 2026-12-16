@@ -575,3 +575,17 @@ P6 templat Coretax ────────────────────�
 - Kamus ja/ko/zh dilengkapi (397 teks per bahasa) dan bertipe lengkap, bukan lagi `Partial`. `i18n.test.ts` menolak kunci yang kurang dan teks yang ditulis langsung di halaman.
 - Judul kolom unduhan CSV mengikuti bahasa aktif, kecuali 1721-A1 dan log aktivitas (nama kolom teknis).
 - Belum lima bahasa: Referensi API (id/en), email sistem, dan kalimat hasil pemeriksaan pajak dari server (validasi Coretax, kepatuhan data).
+
+*Keputusan daftar berkursor (2026-12-16):*
+- Semua daftar dokumen (penjualan, pembelian, stok, pajak, bukti potong) memakai `listPage` (`ledger/page.go`): `limit` (bawaan dan maksimal 500) dan `cursor`, respons memuat `next_cursor`. Daftar baru wajib memakainya, bukan `LIMIT 500`.
+- Daftar `/api/tax/*` yang tadinya larik polos kini objek (`docs`, `returns`, `serials`, `slips`, `payments`, `deposits`) supaya muat `next_cursor`. API publik `/api/v1` hanya bertambah isian.
+- Pilihan di layar disaring server, bukan dari daftar terbaru: `only=open` (belum lunas), `only=untaxed` (belum punya faktur pajak/nota retur/pajak masukan), `status=available` (nomor seri).
+- Kartu stok: saldo akhir dihitung dari seluruh mutasi rentang; baris berhalaman.
+- Web: `paged()` + `More.svelte`.
+
+*Keputusan data master dan Idempotency-Key (2026-12-16):*
+- Pelanggan, pemasok, dan barang berhalaman (`q`, `active`, `id`, `track`, `limit`, `cursor`). Pilihan di layar memakai `MasterSelect.svelte` (50 teratas, sisanya dicari di server); jangan memuat seluruh mitra/barang ke `<select>`.
+- `GET /api/v1/partners` dan `/items` tanpa `limit`/`cursor` tetap mengembalikan semuanya (kontrak lama API publik).
+- Bagan akun sengaja tetap dimuat utuh: pohonnya dibutuhkan lengkap dan jumlahnya tidak tumbuh bersama transaksi (5.000 akun = 4 ms di database).
+- NFR-05: header `Idempotency-Key` di semua POST pembukuan (`company/idempotency.go`). Kunci diklaim di transaksi tulis pertama `company.Do`, jadi dokumen baru otomatis terlindungi selama lewat `Do` dan rute yang memakai middleware `Idempotent`. Berlaku 7 hari per perusahaan dan akun.
+- Web mengirim kunci otomatis di `api()`: kunci dipertahankan selama hasilnya belum pasti (jaringan putus, 5xx), dibuang setelah ada jawaban pasti.
