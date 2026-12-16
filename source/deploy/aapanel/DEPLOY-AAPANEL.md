@@ -117,7 +117,7 @@ Server ini memakai **Apache** (sama seperti ARUS). Website → Add site → `ias
 1. **SSL**: Let's Encrypt + Force HTTPS. Di balik Cloudflare: mode **Full (strict)**; bila validasi gagal, matikan proxy oranye sementara.
 2. **Site directory** → `/www/wwwroot/ias/web`. **Matikan "Anti-cross-site attack"** (`open_basedir`): bila menyala aaPanel menaruh `.user.ini` terkunci dan `rsync --delete` di `update.sh` gagal.
 3. **Config** → tempel isi `apache-site.conf` di dalam `<VirtualHost *:443>`.
-4. **URL rewrite** → tempel isi `apache-web-rewrite.conf` (fallback SPA).
+4. **URL rewrite**: tidak perlu diisi. `build-release.sh` membawa `apache-web-rewrite.conf` sebagai `web/.htaccess` di setiap rilis (jadi tidak hilang oleh `rsync --delete`). Syarat: berkas itu ada di `/www/wwwroot/ias/deploy/aapanel/`.
 
 Uji:
 ```bash

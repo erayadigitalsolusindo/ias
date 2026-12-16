@@ -33,6 +33,7 @@ func (h *Handler) Routes(r chi.Router) {
 
 		r.Get("/api/company", h.get)
 		r.Patch("/api/company", h.update)
+		r.Delete("/api/company", h.remove)
 		r.Get("/api/company/members", h.members)
 		r.Post("/api/company/invitations", h.invite)
 		r.Delete("/api/company/invitations/{id}", h.revokeInvite)
@@ -65,6 +66,8 @@ func fail(w http.ResponseWriter, err error) {
 		code, msg = http.StatusNotFound, "not_found"
 	case errors.Is(err, ErrConflict), IsUniqueViolation(err):
 		code, msg = http.StatusConflict, "conflict"
+	case errors.Is(err, ErrWebhookPending):
+		code, msg = http.StatusConflict, "WEBHOOK_UNDELIVERED"
 	case errors.Is(err, ErrNoCompany):
 		code, msg = http.StatusConflict, "no_company"
 	case errors.Is(err, ErrPlanLimit), errors.Is(err, ErrPlanExpired):
@@ -114,6 +117,23 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	write(w, 201, map[string]any{"company": c, "access_token": access})
+}
+
+// remove menghapus perusahaan aktif (owner saja). confirm_name harus sama persis dengan nama perusahaan.
+func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ConfirmName string `json:"confirm_name"`
+		Force       bool   `json:"force"`
+	}
+	if !body(w, r, &in) {
+		return
+	}
+	access, err := h.svc.Delete(r.Context(), claims(r), in.ConfirmName, in.Force)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	write(w, 200, map[string]string{"access_token": access})
 }
 
 func (h *Handler) switchCompany(w http.ResponseWriter, r *http.Request) {

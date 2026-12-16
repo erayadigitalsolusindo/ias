@@ -14,8 +14,10 @@ echo "==> 1/3 build API (Go; migrasi ikut ter-embed)"
 echo "==> 2/3 build web (SvelteKit SPA)"
 ( cd "$SRC/web" && bun install --frozen-lockfile && bun run build )
 mkdir -p "$OUT/web" && cp -r "$SRC/web/build/." "$OUT/web/"
+# Fallback SPA (Apache) ikut tiap rilis: update.sh memakai rsync --delete, jadi .htaccess buatan tangan/panel akan terhapus.
+cp /www/wwwroot/ias/deploy/aapanel/apache-web-rewrite.conf "$OUT/web/.htaccess"
 
 echo "==> 3/3 cek isi dan kemas"
-for f in siak-api web/index.html; do [ -e "$OUT/$f" ] || { echo "GAGAL: $f tidak ada"; exit 1; }; done
+for f in siak-api web/index.html web/.htaccess; do [ -e "$OUT/$f" ] || { echo "GAGAL: $f tidak ada"; exit 1; }; done
 tar -czf "$HOME/release.tar.gz" -C "$OUT" .
 ls -lh "$HOME/release.tar.gz"; echo "SELESAI"

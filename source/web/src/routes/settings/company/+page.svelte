@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
-	import { api } from '#lib/api.ts';
+	import { api, setToken } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co, loadCompanies } from '#lib/company.svelte.ts';
 	import { can } from '#lib/permissions.svelte.ts';
@@ -20,6 +21,21 @@
 			saved = true;
 		} catch (x) { error = errKey(x); } finally { busy = false; }
 	}
+
+	let confirmName = $state(''), delError = $state(''), delBusy = $state(false), canForce = $state(false), force = $state(false);
+	async function remove(e: Event) {
+		e.preventDefault();
+		delError = ''; delBusy = true;
+		try {
+			const r = await api<{ access_token: string }>('/api/company', { confirm_name: confirmName, force }, 'DELETE');
+			if (r.access_token) setToken(r.access_token);
+			await loadCompanies();
+			goto(co.list.length ? '/' : '/company/new');
+		} catch (x) {
+			delError = errKey(x);
+			canForce = delError === 'err.WEBHOOK_UNDELIVERED';
+		} finally { delBusy = false; }
+	}
 </script>
 
 <div class="mx-auto max-w-5xl space-y-4 p-8">
@@ -32,4 +48,14 @@
 		{#if saved}<p class="text-sm text-green-700" role="status">{t('common.saved')}</p>{/if}
 		{#if can('company.profile', 'edit')}<button disabled={busy} class="h-9 rounded bg-orange-600 px-4 text-sm text-white hover:bg-orange-700 disabled:opacity-50">{t('common.save')}</button>{/if}
 	</form>
+	{#if me?.role === 'owner'}
+		<form class="max-w-xl space-y-3 rounded border border-red-300 bg-white p-4" onsubmit={remove}>
+			<h2 class="font-semibold text-red-700">{t('company.delete.title')}</h2>
+			<p class="text-sm text-slate-600">{t('company.delete.warn')}</p>
+			<label class="block text-sm">{t('company.delete.confirm')}: <b>{me.name}</b><input bind:value={confirmName} autocomplete="off" class="h-10 w-full border px-3" /></label>
+			{#if delError}<p class="text-sm text-red-600" role="alert">{te(delError)}</p>{/if}
+			{#if canForce}<label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={force} />{t('company.delete.force')}</label>{/if}
+			<button disabled={delBusy || confirmName.trim() !== me.name} class="h-9 rounded bg-red-600 px-4 text-sm text-white hover:bg-red-700 disabled:opacity-50">{t('company.delete.button')}</button>
+		</form>
+	{/if}
 </div>

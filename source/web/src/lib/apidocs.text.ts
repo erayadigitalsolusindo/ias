@@ -14,6 +14,9 @@ export const EVENT_GROUPS: { title: Text; events: { key: string; text: Text }[] 
 		{ key: 'period.closed', text: ['Periode ditutup', 'Period closed'] },
 		{ key: 'period.reopened', text: ['Periode dibuka kembali', 'Period reopened'] }
 	] },
+	{ title: ['Perusahaan', 'Company'], events: [
+		{ key: 'company.deleted', text: ['Perusahaan dihapus beserta seluruh datanya; detail memuat id, name, code. Dikirim sebelum data hilang, jadi sistem penerima bisa membersihkan datanya', 'Company deleted with all its data; detail holds id, name, code. Sent before the data is removed so the receiving system can clean up']  }
+	] },
 	{ title: ['Penjualan', 'Sales'], events: [
 		{ key: 'invoice.created', text: ['Faktur penjualan dibuat', 'Sales invoice created'] },
 		{ key: 'invoice.emailed', text: ['Faktur dikirim lewat email', 'Invoice sent by email'] },
@@ -213,6 +216,7 @@ export const DESC: Record<string, Text> = {
 	'POST /api/companies': ['Membuat perusahaan baru dan menjadikan pemanggil pemiliknya. Jawabannya memuat token untuk perusahaan itu.', 'Creates a company and makes the caller its owner. The reply holds a token for that company.'],
 	'GET /api/company': ['Profil perusahaan aktif dan daftar langkah awal (onboarding).', 'Active company profile and its onboarding steps.'],
 	'PATCH /api/company': ['Mengubah profil perusahaan. Kirim seluruh isian, bukan hanya yang berubah; company_type tidak dapat diganti.', 'Updates the company profile. Send every field, not just the changed ones; company_type cannot change.'],
+	'DELETE /api/company': ['Menghapus perusahaan aktif beserta SELURUH datanya (tidak bisa dibatalkan); hanya pemilik perusahaan, bukan kunci API. Peristiwa webhook company.deleted dikirim lebih dulu (menunggu hingga 20 detik); bila belum diterima endpoint, jawabannya 409 WEBHOOK_UNDELIVERED kecuali force=true. Jawabannya memuat token untuk perusahaan lain milik akun (kosong bila tak ada).', 'Deletes the active company and ALL its data (irreversible); company owner only, not API keys. The company.deleted webhook event is sent first (waits up to 20 seconds); if an endpoint has not received it the answer is 409 WEBHOOK_UNDELIVERED unless force=true. The answer carries a token for another company of the account (empty if none).'],
 	'GET /api/company/members': ['Daftar anggota dan undangan yang belum diterima.', 'Lists members and pending invitations.'],
 	'PATCH /api/company/members/{id}': ['Mengganti peran anggota. Perusahaan harus tetap punya minimal satu pemilik.', 'Changes a member’s role. The company must keep at least one owner.'],
 	'DELETE /api/company/members/{id}': ['Mengeluarkan anggota dari perusahaan. Pemilik terakhir tidak dapat dikeluarkan.', 'Removes a member from the company. The last owner cannot be removed.'],
@@ -978,6 +982,8 @@ export const FIELDS: Record<string, Text> = {
 	recovery_codes: ['8 kode pemulihan sekali pakai.', '8 single-use recovery codes.'],
 	otpauth_url: ['URL untuk kode QR autentikator.', 'URL for the authenticator QR code.'],
 	company_id: ['Id perusahaan.', 'Company id.'],
+	'DELETE /api/company#confirm_name': ['Nama perusahaan persis seperti tercatat (konfirmasi penghapusan).', 'Company name exactly as recorded (deletion confirmation).'],
+	'DELETE /api/company#force': ['true = tetap hapus walau webhook company.deleted belum diterima endpoint. Bawaan false.', 'true = delete even if an endpoint has not received the company.deleted webhook. Default false.'],
 	role_id: ['Id peran dari GET /api/company/roles.', 'Role id from GET /api/company/roles.'],
 	role: ['Kunci peran.', 'Role key.'],
 	permissions: ['Daftar izin.', 'Permission list.'],

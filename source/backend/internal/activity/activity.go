@@ -140,6 +140,8 @@ var webhookEvents = map[string]string{
 	"fx.rate.import": "fx_rate.updated",
 	"fx.revalue":     "fx.revalued",
 
+	"company.delete": "company.deleted",
+
 	"period.close":  "period.closed",
 	"period.reopen": "period.reopened",
 }
