@@ -179,6 +179,11 @@ func TestClearModules(t *testing.T) {
 	is(err, ErrForbidden, "pratinjau bukan pemilik")
 
 	// --- penghalang
+	yes := true
+	for _, cl := range []auth.Claims{a, B.cl} {
+		_, err = svc.CreateAccount(ctx, cl, AccountInput{Code: "1900", Name: "Investasi", Class: "asset", Noncurrent: &yes})
+		must(err)
+	}
 	tpl, err := svc.SaveCOATemplate(ctx, a, "Standar")
 	must(err)
 	wantBlock("coa", "sales", "purchase", "inventory", "items")
@@ -225,7 +230,7 @@ func TestClearModules(t *testing.T) {
 	is(svc.ApplyCOATemplate(ctx, B.cl, tpl), ErrNotFound, "templat perusahaan lain")
 	must(svc.ApplyCOATemplate(ctx, a, tpl))
 	is(svc.ApplyCOATemplate(ctx, a, tpl), ErrCOANotEmpty, "COA berisi")
-	const shape = `SELECT md5(string_agg(concat_ws('|', a.code, a.name, a.class, p.code, a.is_group, a.is_cash_bank, a.pl_section, a.is_contra, a.must_have, a.sys_key, a.subledger, a.depr_method, a.currency), ',' ORDER BY a.code)) FROM gl_accounts a LEFT JOIN gl_accounts p ON p.id = a.parent_id`
+	const shape = `SELECT md5(string_agg(concat_ws('|', a.code, a.name, a.class, p.code, a.is_group, a.is_cash_bank, a.pl_section, a.is_contra, a.must_have, a.sys_key, a.subledger, a.depr_method, a.currency, a.noncurrent), ',' ORDER BY a.code)) FROM gl_accounts a LEFT JOIN gl_accounts p ON p.id = a.parent_id`
 	var sa, sb string
 	in(a, shape, &sa)
 	in(B.cl, shape, &sb) // B memakai COA yang sama

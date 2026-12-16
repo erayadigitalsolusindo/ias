@@ -11,7 +11,7 @@ Panduan singkat untuk pemakaian harian. Tangkapan layar belum ada.
 - **Kas & Bank**: penerimaan, pengeluaran, transfer. Tiap transaksi langsung menjadi jurnal posted. Rekonsiliasi bank dicatat per akun.
 - **Jurnal**: buat draf, periksa, posting. Jurnal posted tidak bisa diubah; koreksi memakai jurnal balik. Posting massal dan templat jurnal tersedia.
 - **Saldo awal**: isi sekali di periode pertama tahun buku, lalu posting.
-- **Impor CSV**: akun, saldo awal, pelanggan/pemasok. Pratinjau menunjukkan galat per baris; satu baris salah = tidak ada yang tersimpan.
+- **Impor CSV**: akun, saldo awal, pelanggan/pemasok. Pratinjau menunjukkan galat per baris; satu baris salah = tidak ada yang tersimpan. Untuk akun, kolom `noncurrent` (opsional, isi 1) menandai aset tidak lancar atau kewajiban jangka panjang.
 
 ## 3. Penjualan dan pembelian
 - **Penjualan**: penawaran → faktur; penerimaan pembayaran dengan alokasi; uang muka; nota kredit. Cetak faktur dari browser; kirim email berisi ringkasan (tanpa lampiran PDF).
@@ -88,6 +88,8 @@ Pemilik/admin organisasi dapat membuat akun grup, memetakan akun tiap perusahaan
 
 ## 8. Laporan
 Neraca saldo, buku besar, jurnal umum, laba rugi, neraca, arus kas, umur piutang/hutang, nilai persediaan, rekonsiliasi buku pembantu, saldo valas, rekap pajak per kode PPh (`/reports/tax-recap`), rekap SPT (`/tax/spt`), kalender pajak (`/tax/calendar`), dan laporan UMKM. Ekspor CSV atau cetak ke PDF dari browser. Tambahan W36:
+- **Laba rugi** (`/reports/income`): pendapatan bersih, HPP, laba kotor, beban operasional, laba usaha, pendapatan/beban lain, lalu laba bersih, berikut persen terhadap pendapatan. Bisa dibandingkan dengan periode sebelumnya atau tahun lalu, dan ditampilkan rinci per akun atau ringkas per kelompok.
+- **Neraca** (`/reports/balance-sheet`): aset lancar dan tidak lancar, kewajiban jangka pendek dan jangka panjang, serta ekuitas, dengan jumlah per kelompok akun. Aset tetap (dan akun lain dalam kelompok yang sama) dihitung tidak lancar. Pinjaman dari menu **Pinjaman & pembiayaan** dibagi otomatis: pokok yang jatuh tempo dalam 12 bulan masuk jangka pendek, sisanya jangka panjang. Akun lain dihitung lancar/jangka pendek, kecuali ditandai **Aset tidak lancar** atau **Kewajiban jangka panjang** di **Akuntansi → Bagan akun** (ubah akun, centang penandanya). Penanda pada folder berlaku untuk semua akun di dalamnya.
 - **Rekap gaji & PPh 21** (`/reports/payroll`): per karyawan, per bulan, atau rincian satu masa. Hanya gaji bruto yang tercatat; tunjangan dan BPJS tidak dirinci. Laporan ini dan honorarium hanya terlihat oleh peran yang punya izin **Penggajian**.
 - **Honorarium & PPh 26** (`/reports/honorarium`): pembayaran ke bukan pegawai, pekerja harian, dan pihak luar negeri beserta pajaknya.
 - **Penjualan & laba per barang** (`/reports/item-sales`): penjualan sebelum PPN, HPP dari kartu stok, laba kotor, dan margin. Jasa atau barang tanpa stok tidak punya HPP, jadi tidak masuk hitungan laba.

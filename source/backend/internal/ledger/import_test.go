@@ -152,6 +152,25 @@ func TestW9Imports(t *testing.T) {
 		t.Fatalf("akun bertambah %d, mau 3", len(after)-len(before))
 	}
 
+	// --- kolom noncurrent opsional: terbaca, dan ditolak di luar aset/kewajiban ---
+	ncHead := "code;name;class;parent_code;is_group;is_cash_bank;noncurrent\r\n"
+	n, issues, err = svc.CommitImport(ctx, a, ImportInput{Type: "coa", Content: ncHead + "9400;Investasi Uji;asset;;0;0;1\r\n9401;Piutang Uji;asset;;0;0;"})
+	must(err)
+	if n != 2 || len(issues) != 0 {
+		t.Fatalf("commit noncurrent: %d %+v", n, issues)
+	}
+	if after, err = svc.Accounts(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range after {
+		if x.Code == "9400" && !x.Noncurrent || x.Code == "9401" && x.Noncurrent {
+			t.Fatalf("penanda dari impor: %+v", x)
+		}
+	}
+	if pv, err = svc.PreviewImport(ctx, a, ImportInput{Type: "coa", Content: ncHead + "9402;Modal Uji;equity;;0;0;1"}); err != nil || pv.Invalid != 1 {
+		t.Fatalf("noncurrent di ekuitas: %+v %v", pv, err)
+	}
+
 	// --- COA: satu baris salah = tidak ada yang ditulis (bukan separuh) ---
 	badCOA := "code;name;class;parent_code;is_group;is_cash_bank\r\n" +
 		"9300;Grup Baru;asset;;1;0\r\n" +

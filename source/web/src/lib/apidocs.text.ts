@@ -854,6 +854,7 @@ export const FIELDS: Record<string, Text> = {
 	is_group: ['true = akun grup, tidak dapat dijurnal.', 'true = group account, cannot be posted to.'],
 	is_cash_bank: ['true = akun kas/bank; hanya kelas asset.', 'true = cash/bank account; asset class only.'],
 	is_contra: ['true = akun kontra, saldo normalnya berlawanan.', 'true = contra account with the opposite normal balance.'],
+	noncurrent: ['true = aset tidak lancar atau kewajiban jangka panjang di neraca; pada akun grup berlaku untuk semua akun di bawahnya. Hanya kelas asset dan liability.', 'true = non-current asset or liability on the balance sheet; on a group account it applies to every account below it. Asset and liability classes only.'],
 	subledger: ['Buku pembantu yang terhubung.', 'Linked subledger.'],
 	must_have: ['true = akun wajib sistem.', 'true = required system account.'],
 	locked: ['true = akun terkunci.', 'true = locked account.'],

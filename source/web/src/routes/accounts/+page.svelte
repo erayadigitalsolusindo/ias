@@ -8,7 +8,7 @@
 	import { co } from '#lib/company.svelte.ts';
 	import { can } from '#lib/permissions.svelte.ts';
 
-	type Acct = { id: string; code: string; name: string; class: string; parent_id: string | null; is_group: boolean; is_cash_bank: boolean; currency: string; active: boolean; normal_balance: string; in_use: boolean; pl_section: string | null; must_have: boolean; locked: boolean };
+	type Acct = { id: string; code: string; name: string; class: string; parent_id: string | null; is_group: boolean; is_cash_bank: boolean; currency: string; active: boolean; normal_balance: string; in_use: boolean; pl_section: string | null; must_have: boolean; locked: boolean; noncurrent: boolean };
 	// Enam kartu pilihan di formulir; cogs & expense sama-sama kelas "expense" di server.
 	const picks = ['asset', 'liability', 'equity', 'revenue', 'cogs', 'expense'] as const;
 	type Pick = (typeof picks)[number];
@@ -46,7 +46,7 @@
 	const resetFilters = () => (search = fClass = fStatus = fKind = '');
 
 	// ---- formulir (id kosong = tambah) ----
-	type Form = { id: string; pick: Pick; is_group: boolean; name: string; code: string; parent_id: string; is_cash_bank: boolean; currency: string; other: boolean; active: boolean };
+	type Form = { id: string; pick: Pick; is_group: boolean; name: string; code: string; parent_id: string; is_cash_bank: boolean; currency: string; other: boolean; active: boolean; noncurrent: boolean };
 	let form = $state<Form | null>(null);
 	let codeTouched = false;
 	let error = $state(''), info = $state(''), formError = $state('');
@@ -68,18 +68,19 @@
 
 	function openNew(parent?: Acct) {
 		codeTouched = false; formError = '';
-		const f: Form = { id: '', pick: parent ? pickOf(parent.class, parent.pl_section) : 'asset', is_group: false, name: '', code: '', parent_id: parent?.id ?? '', is_cash_bank: false, currency: '', other: !!parent?.pl_section?.startsWith('other'), active: true };
+		const f: Form = { id: '', pick: parent ? pickOf(parent.class, parent.pl_section) : 'asset', is_group: false, name: '', code: '', parent_id: parent?.id ?? '', is_cash_bank: false, currency: '', other: !!parent?.pl_section?.startsWith('other'), active: true, noncurrent: false };
 		f.code = suggest(f);
 		form = f;
 	}
 	function openEdit(a: Acct) {
 		codeTouched = true; formError = '';
-		form = { id: a.id, pick: pickOf(a.class, a.pl_section), is_group: a.is_group, name: a.name, code: a.code, parent_id: a.parent_id ?? '', is_cash_bank: a.is_cash_bank, currency: a.currency && a.currency !== 'IDR' ? a.currency : '', other: !!a.pl_section?.startsWith('other'), active: a.active };
+		form = { id: a.id, pick: pickOf(a.class, a.pl_section), is_group: a.is_group, name: a.name, code: a.code, parent_id: a.parent_id ?? '', is_cash_bank: a.is_cash_bank, currency: a.currency && a.currency !== 'IDR' ? a.currency : '', other: !!a.pl_section?.startsWith('other'), active: a.active, noncurrent: a.noncurrent };
 	}
 	function choose(p: Pick) {
 		if (!form || form.id) return;
 		form.pick = p; form.parent_id = '';
 		if (p !== 'asset') form.is_cash_bank = false;
+		if (p !== 'asset' && p !== 'liability') form.noncurrent = false;
 		refit();
 	}
 
@@ -92,7 +93,7 @@
 		const parent = f.parent_id ? byId.get(f.parent_id) : undefined;
 		// Bagian laba rugi: ikut induk bila induk punya; kalau tidak, dari pilihan kartu.
 		const section = parent?.pl_section ?? (f.pick === 'cogs' ? 'cogs' : f.pick === 'expense' ? (f.other ? 'other_expense' : 'opex') : f.pick === 'revenue' ? (f.other ? 'other_revenue' : 'revenue') : '');
-		const body = { code: f.code.trim(), name: f.name.trim(), class: classOf(f.pick), parent_id: f.parent_id || null, is_group: f.is_group, is_cash_bank: f.is_cash_bank, currency: f.is_cash_bank ? f.currency.trim().toUpperCase() || 'IDR' : 'IDR', active: f.active, pl_section: section };
+		const body = { code: f.code.trim(), name: f.name.trim(), class: classOf(f.pick), parent_id: f.parent_id || null, is_group: f.is_group, is_cash_bank: f.is_cash_bank, currency: f.is_cash_bank ? f.currency.trim().toUpperCase() || 'IDR' : 'IDR', active: f.active, pl_section: section, noncurrent: f.noncurrent };
 		error = info = '';
 		try {
 			if (f.id) await api(`/api/accounts/${f.id}`, body, 'PUT'); else await api('/api/accounts', body);
@@ -135,6 +136,7 @@
 				<span class={a.is_group ? 'font-semibold' : ''}>{a.name}</span>
 				{#if a.locked}<i class="icon-lock text-xs text-slate-400" title={t('coa.locked')}></i>{/if}
 				{#if a.is_cash_bank}<span class="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800"><i class="icon-wallet"></i>{t('coa.cashbank')}</span>{/if}
+				{#if a.noncurrent}<span class="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-semibold text-violet-800">{t(a.class === 'asset' ? 'coa.ncAsset' : 'coa.ncLiab')}</span>{/if}
 				{#if a.must_have}<span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">{t('coa.mustHave')}</span>{/if}
 				{#if !a.active}<span class="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] text-slate-600">{t('coa.inactive')}</span>{/if}
 			</span>
@@ -297,6 +299,12 @@
 									<input bind:value={form.currency} maxlength="3" placeholder="IDR" class="mt-1 w-full rounded-lg border px-3 py-2 font-mono font-normal uppercase" />
 									<span class="mt-1 block text-xs font-normal normal-case text-slate-500">{t('coa.f.currencyHint')}</span></label>
 							{/if}
+						{/if}
+						{#if form.pick === 'asset' || form.pick === 'liability'}
+							<label class="flex gap-3 rounded-lg border p-3 text-sm sm:col-span-2 {form.noncurrent ? 'border-primary-600 bg-primary-50' : ''}">
+								<input type="checkbox" bind:checked={form.noncurrent} class="mt-1" />
+								<span><span class="font-medium">{t(form.pick === 'asset' ? 'coa.ncAsset' : 'coa.ncLiab')}</span><span class="block text-xs font-normal normal-case text-slate-500">{t(form.pick === 'asset' ? 'coa.ncAssetHint' : 'coa.ncLiabHint')}{#if form.is_group} {t('coa.ncGroup')}{/if}</span></span>
+							</label>
 						{/if}
 						{#if (form.pick === 'revenue' || form.pick === 'expense') && !form.is_group}
 							<label class="flex gap-3 rounded-lg border p-3 text-sm sm:col-span-2 {form.other ? 'border-primary-600 bg-primary-50' : ''}">

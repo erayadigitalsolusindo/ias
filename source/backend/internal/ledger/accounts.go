@@ -42,6 +42,7 @@ type Account struct {
 	Locked        bool       `json:"locked"`
 	Subledger     string     `json:"subledger"`
 	DeprMethod    *string    `json:"depr_method"`
+	Noncurrent    bool       `json:"noncurrent"`
 }
 
 type AccountInput struct {
@@ -57,6 +58,7 @@ type AccountInput struct {
 	IsContra   bool       `json:"is_contra"`
 	Subledger  string     `json:"subledger"`   // none|contact|item|fixed_asset|bank|prepaid; kosong = none
 	DeprMethod string     `json:"depr_method"` // hanya untuk fixed_asset
+	Noncurrent *bool      `json:"noncurrent"`  // aset tidak lancar / kewajiban jangka panjang; kosong saat mengubah = tetap
 	sysKey     string
 }
 
@@ -73,6 +75,11 @@ func (in *AccountInput) normalize() error {
 	return nil
 }
 
+// termOK: penanda jangka panjang hanya untuk aset dan kewajiban.
+func (in *AccountInput) termOK(class string) bool {
+	return in.Noncurrent == nil || !*in.Noncurrent || class == "asset" || class == "liability"
+}
+
 // enableCurrencyTx memastikan kode mata uang ada dan aktif untuk perusahaan (dipanggil dari COA).
 func enableCurrencyTx(ctx context.Context, tx pgx.Tx, company uuid.UUID, code string) error {
 	if code == "IDR" {
@@ -87,13 +94,13 @@ func enableCurrencyTx(ctx context.Context, tx pgx.Tx, company uuid.UUID, code st
 func (s *Service) Accounts(ctx context.Context, cl auth.Claims) (out []Account, err error) {
 	err = s.co.Do(ctx, cl, "coa", "view", func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT a.id, a.code, a.name, a.class, a.parent_id, a.is_group, a.is_cash_bank, a.currency, a.active,
-			EXISTS (SELECT 1 FROM journal_lines l WHERE l.account_id = a.id), a.pl_section, a.is_contra, a.must_have, a.locked, a.subledger, a.depr_method FROM gl_accounts a ORDER BY a.code`)
+			EXISTS (SELECT 1 FROM journal_lines l WHERE l.account_id = a.id), a.pl_section, a.is_contra, a.must_have, a.locked, a.subledger, a.depr_method, a.noncurrent FROM gl_accounts a ORDER BY a.code`)
 		if err != nil {
 			return err
 		}
 		out, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (a Account, err error) {
 			err = r.Scan(&a.ID, &a.Code, &a.Name, &a.Class, &a.ParentID, &a.IsGroup, &a.IsCashBank, &a.Currency, &a.Active, &a.InUse,
-				&a.PlSection, &a.IsContra, &a.MustHave, &a.Locked, &a.Subledger, &a.DeprMethod)
+				&a.PlSection, &a.IsContra, &a.MustHave, &a.Locked, &a.Subledger, &a.DeprMethod, &a.Noncurrent)
 			a.NormalBalance = NormalBalance(a.Class, a.IsContra)
 			return
 		})
@@ -143,7 +150,7 @@ func markCOA(ctx context.Context, tx pgx.Tx, company uuid.UUID) error {
 // createAccountTx applies the same rules as a manual account entry (validation, parent check,
 // onboarding step, activity log). Imports reuse it so they never bypass the rules.
 func createAccountTx(ctx context.Context, tx pgx.Tx, cl auth.Claims, id uuid.UUID, in AccountInput) error {
-	if err := in.normalize(); err != nil || !validClass(in.Class) || in.IsCashBank && in.Class != "asset" {
+	if err := in.normalize(); err != nil || !validClass(in.Class) || in.IsCashBank && in.Class != "asset" || !in.termOK(in.Class) {
 		return ErrInvalid
 	}
 	pSection, err := checkParent(ctx, tx, id, in.ParentID, in.Class)
@@ -163,9 +170,9 @@ func createAccountTx(ctx context.Context, tx pgx.Tx, cl auth.Claims, id uuid.UUI
 	if err := enableCurrencyTx(ctx, tx, cl.Company, in.Currency); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO gl_accounts (id, company_id, code, name, class, parent_id, is_group, is_cash_bank, currency, pl_section, is_contra, sys_key, subledger, depr_method)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10,''),$11,NULLIF($12,''),$13,NULLIF($14,''))`,
-		id, cl.Company, in.Code, in.Name, in.Class, in.ParentID, in.IsGroup, in.IsCashBank, in.Currency, pl, in.IsContra, in.sysKey, in.Subledger, in.DeprMethod); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO gl_accounts (id, company_id, code, name, class, parent_id, is_group, is_cash_bank, currency, pl_section, is_contra, sys_key, subledger, depr_method, noncurrent)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10,''),$11,NULLIF($12,''),$13,NULLIF($14,''),COALESCE($15,false))`,
+		id, cl.Company, in.Code, in.Name, in.Class, in.ParentID, in.IsGroup, in.IsCashBank, in.Currency, pl, in.IsContra, in.sysKey, in.Subledger, in.DeprMethod, in.Noncurrent); err != nil {
 		return err
 	}
 	if err := markCOA(ctx, tx, cl.Company); err != nil {
@@ -200,6 +207,9 @@ func (s *Service) UpdateAccount(ctx context.Context, cl auth.Claims, id uuid.UUI
 		} else if err != nil {
 			return err
 		}
+		if !in.termOK(class) {
+			return ErrInvalid
+		}
 		if in.IsCashBank && class != "asset" || inUse && (in.Code != code || in.IsGroup || in.Currency != currency) || hasKids && !in.IsGroup {
 			return ErrAccountInUse
 		}
@@ -217,8 +227,8 @@ func (s *Service) UpdateAccount(ctx context.Context, cl auth.Claims, id uuid.UUI
 		if in.Active != nil {
 			active = *in.Active
 		}
-		if _, err := tx.Exec(ctx, `UPDATE gl_accounts SET code=$2, name=$3, parent_id=$4, is_group=$5, is_cash_bank=$6, active=$7, currency=$8 WHERE id=$1`,
-			id, in.Code, in.Name, in.ParentID, in.IsGroup, in.IsCashBank, active, in.Currency); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE gl_accounts SET code=$2, name=$3, parent_id=$4, is_group=$5, is_cash_bank=$6, active=$7, currency=$8, noncurrent=COALESCE($9, noncurrent) WHERE id=$1`,
+			id, in.Code, in.Name, in.ParentID, in.IsGroup, in.IsCashBank, active, in.Currency, in.Noncurrent); err != nil {
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "account.update", "account", in.Code, map[string]any{"id": id, "active": active})

@@ -560,3 +560,8 @@ P6 templat Coretax ────────────────────�
 - Buku besar di rekap SPT dan rekap PPN/PPh hanya menghitung pajak yang timbul (`taxBook`); setoran dan kompensasi dikenali dari bentuk jurnal, bukan tautan.
 - Cetak: `dreams.css` menyembunyikan seluruh isi halaman saat cetak; dipulihkan di `app.css`, dan mode gelap dicetak dengan warna terang.
 - Belum: rincian gaji (tunjangan, BPJS, potongan) karena payroll hanya menyimpan bruto; stok di bawah minimum (dilewati atas permintaan).
+
+*Keputusan neraca dan laba rugi (2026-12-16):*
+- Neraca dipisah lancar/tidak lancar dan jangka pendek/panjang (`statement.go`): aset tidak lancar = akun aset tetap dan kelompoknya; kewajiban jangka panjang = pokok pinjaman pembiayaan yang jatuh tempo lebih dari 12 bulan. Akun lain lancar kecuali ditandai `gl_accounts.noncurrent` (migration 00045; pada folder berlaku untuk isinya); akun berjadwal pinjaman tetap mengikuti jadwal.
+- Laba rugi menampilkan laba usaha (`operating_profit`). Beban pajak penghasilan belum dipisah karena bagan akun belum punya bagiannya.
+- Pembanding dan persen (FR-RP-02) dihitung di klien dengan memanggil endpoint yang sama dua kali. Isian baru di API v1 hanya tambahan. Lembarnya `StatementSheet.svelte`, penyusun baris `statement.ts`.

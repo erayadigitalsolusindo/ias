@@ -339,7 +339,10 @@ type IncomeRow struct {
 	Code      string    `json:"code"`
 	Name      string    `json:"name"`
 	Class     string    `json:"-"`
-	Amount    Money     `json:"amount"` // selalu positif menurut sifat akun (pendapatan: kredit, beban: debit)
+	Amount    Money     `json:"amount"`     // selalu positif menurut sifat akun (pendapatan: kredit, beban: debit)
+	GroupCode string    `json:"group_code"` // kelompok akun; kosong = tanpa kelompok
+	GroupName string    `json:"group_name"`
+	Contra    bool      `json:"contra"` // akun pengurang
 }
 
 // IncomeStatement = laba rugi satu rentang tanggal. Akun nominal tidak punya saldo awal;
@@ -356,6 +359,7 @@ type IncomeStatement struct {
 	TotalCogs         Money       `json:"total_cogs"`
 	GrossProfit       Money       `json:"gross_profit"`
 	TotalExpense      Money       `json:"total_expense"`
+	OperatingProfit   Money       `json:"operating_profit"` // laba kotor − beban operasional
 	TotalOtherRevenue Money       `json:"total_other_revenue"`
 	TotalOtherExpense Money       `json:"total_other_expense"`
 	NetProfit         Money       `json:"net_profit"`
@@ -452,11 +456,15 @@ func (s *Service) CashFlow(ctx context.Context, cl auth.Claims, from, to string)
 }
 
 type BalanceRow struct {
-	AccountID uuid.UUID `json:"account_id"`
-	Code      string    `json:"code"`
-	Name      string    `json:"name"`
-	Class     string    `json:"-"`
-	Amount    Money     `json:"amount"` // aset: debit positif; kewajiban/ekuitas: kredit positif
+	AccountID  uuid.UUID `json:"account_id"`
+	Code       string    `json:"code"`
+	Name       string    `json:"name"`
+	Class      string    `json:"-"`
+	Amount     Money     `json:"amount"`     // aset: debit positif; kewajiban/ekuitas: kredit positif
+	GroupCode  string    `json:"group_code"` // kelompok akun; kosong = tanpa kelompok
+	GroupName  string    `json:"group_name"`
+	Contra     bool      `json:"contra"`     // akun pengurang
+	Noncurrent Money     `json:"noncurrent"` // bagian tidak lancar / jangka panjang dari amount
 }
 
 type BalanceSection struct {
@@ -474,7 +482,9 @@ type BalanceSheet struct {
 	CurrentEarnings        Money          `json:"current_earnings"`
 	TotalAssets            Money          `json:"total_assets"`
 	TotalLiabilities       Money          `json:"total_liabilities"`
-	TotalEquity            Money          `json:"total_equity"` // akun ekuitas + laba berjalan
+	NoncurrentAssets       Money          `json:"noncurrent_assets"`      // sisanya aset lancar
+	NoncurrentLiabilities  Money          `json:"noncurrent_liabilities"` // sisanya jangka pendek
+	TotalEquity            Money          `json:"total_equity"`           // akun ekuitas + laba berjalan
 	TotalLiabilitiesEquity Money          `json:"total_liabilities_equity"`
 	Balanced               bool           `json:"balanced"`
 }
@@ -487,7 +497,11 @@ func (s *Service) BalanceSheet(ctx context.Context, cl auth.Claims, asOf string)
 	out.AsOf = asOf
 	out.Assets.Rows, out.Liabilities.Rows, out.Equity.Rows = []BalanceRow{}, []BalanceRow{}, []BalanceRow{}
 	err = s.co.Do(ctx, cl, "reports", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT a.id, a.code, a.name, a.class,
+		groups, err := accountGroups(ctx, tx)
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT a.id, a.code, a.name, a.class, a.is_contra,
 			COALESCE(SUM(((l.debit - l.credit)*100)::bigint), 0)::bigint
 			FROM gl_accounts a
 			JOIN journal_lines l ON l.account_id = a.id
@@ -500,9 +514,10 @@ func (s *Service) BalanceSheet(ctx context.Context, cl auth.Claims, asOf string)
 		for rows.Next() {
 			var r BalanceRow
 			var amt int64
-			if err := rows.Scan(&r.AccountID, &r.Code, &r.Name, &r.Class, &amt); err != nil {
+			if err := rows.Scan(&r.AccountID, &r.Code, &r.Name, &r.Class, &r.Contra, &amt); err != nil {
 				return err
 			}
+			r.GroupCode, r.GroupName = groups[r.AccountID].Code, groups[r.AccountID].Name
 			if amt == 0 {
 				continue
 			}
@@ -519,6 +534,9 @@ func (s *Service) BalanceSheet(ctx context.Context, cl auth.Claims, asOf string)
 			}
 		}
 		if err := rows.Err(); err != nil {
+			return err
+		}
+		if err := splitTerms(ctx, tx, d, groups, out.Assets.Rows, out.Liabilities.Rows); err != nil {
 			return err
 		}
 		var earnings int64
@@ -539,6 +557,12 @@ func (s *Service) BalanceSheet(ctx context.Context, cl auth.Claims, asOf string)
 		return
 	}
 	out.Assets.Total, out.Liabilities.Total, out.Equity.Total = sum(out.Assets.Rows), sum(out.Liabilities.Rows), sum(out.Equity.Rows)
+	for _, r := range out.Assets.Rows {
+		out.NoncurrentAssets += r.Noncurrent
+	}
+	for _, r := range out.Liabilities.Rows {
+		out.NoncurrentLiabilities += r.Noncurrent
+	}
 	out.TotalAssets = out.Assets.Total
 	out.TotalLiabilities = out.Liabilities.Total
 	out.TotalEquity = out.Equity.Total + out.CurrentEarnings
@@ -556,7 +580,11 @@ func (s *Service) IncomeStatement(ctx context.Context, cl auth.Claims, from, to 
 	out.Revenue, out.Cogs, out.Expense = []IncomeRow{}, []IncomeRow{}, []IncomeRow{}
 	out.OtherRevenue, out.OtherExpense = []IncomeRow{}, []IncomeRow{}
 	err = s.co.Do(ctx, cl, "reports", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT a.id, a.code, a.name, `+sectionSQL+`,
+		groups, err := accountGroups(ctx, tx)
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT a.id, a.code, a.name, `+sectionSQL+`, a.is_contra,
 			COALESCE(SUM(((l.credit - l.debit)*100)::bigint), 0)::bigint
 			FROM gl_accounts a
 			JOIN journal_lines l ON l.account_id = a.id
@@ -570,9 +598,10 @@ func (s *Service) IncomeStatement(ctx context.Context, cl auth.Claims, from, to 
 		for rows.Next() {
 			var r IncomeRow
 			var amt int64
-			if err := rows.Scan(&r.AccountID, &r.Code, &r.Name, &r.Class, &amt); err != nil {
+			if err := rows.Scan(&r.AccountID, &r.Code, &r.Name, &r.Class, &r.Contra, &amt); err != nil {
 				return err
 			}
+			r.GroupCode, r.GroupName = groups[r.AccountID].Code, groups[r.AccountID].Name
 			if amt == 0 {
 				continue
 			}
@@ -604,6 +633,7 @@ func (s *Service) IncomeStatement(ctx context.Context, cl auth.Claims, from, to 
 	out.TotalRevenue, out.TotalCogs, out.TotalExpense = sum(out.Revenue), sum(out.Cogs), sum(out.Expense)
 	out.TotalOtherRevenue, out.TotalOtherExpense = sum(out.OtherRevenue), sum(out.OtherExpense)
 	out.GrossProfit = out.TotalRevenue - out.TotalCogs
-	out.NetProfit = out.GrossProfit - out.TotalExpense + out.TotalOtherRevenue - out.TotalOtherExpense
+	out.OperatingProfit = out.GrossProfit - out.TotalExpense
+	out.NetProfit = out.OperatingProfit + out.TotalOtherRevenue - out.TotalOtherExpense
 	return
 }

@@ -129,6 +129,7 @@ body {
 		--surface-base: #fff;
 		--surface-raised: #fff;
 		--surface-sunken: #fff;
+		--color-primary-900: #1b3e5e;
 	}
 	:root[data-theme='dark'] :is(h1, h2, h3, h4) {
 		color: #1e293b !important;

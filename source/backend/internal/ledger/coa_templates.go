@@ -125,10 +125,10 @@ func (s *Service) ApplyCOATemplate(ctx context.Context, cl auth.Claims, id uuid.
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `INSERT INTO gl_accounts (company_id, code, name, class, is_group, is_cash_bank, active, currency, pl_section, is_contra, must_have, sys_key, subledger, depr_method, locked)
-			SELECT $1, x.code, x.name, x.class, x.is_group, x.is_cash_bank, x.active, x.currency, x.pl_section, x.is_contra, x.must_have, x.sys_key, x.subledger, x.depr_method, $3
+		rows, err := tx.Query(ctx, `INSERT INTO gl_accounts (company_id, code, name, class, is_group, is_cash_bank, active, currency, pl_section, is_contra, must_have, sys_key, subledger, depr_method, locked, noncurrent)
+			SELECT $1, x.code, x.name, x.class, x.is_group, x.is_cash_bank, x.active, x.currency, x.pl_section, x.is_contra, x.must_have, x.sys_key, x.subledger, x.depr_method, $3, COALESCE(x.noncurrent, false)
 			FROM jsonb_to_recordset($2::jsonb) AS x(code text, name text, class text, is_group bool, is_cash_bank bool, active bool, currency text, pl_section text,
-				is_contra bool, must_have bool, sys_key text, subledger text, depr_method text) RETURNING currency`, cl.Company, accounts, locked)
+				is_contra bool, must_have bool, sys_key text, subledger text, depr_method text, noncurrent bool) RETURNING currency`, cl.Company, accounts, locked)
 		if err != nil {
 			return err
 		}

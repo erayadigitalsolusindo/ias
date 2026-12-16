@@ -15776,6 +15776,12 @@
     "name": "depr_method",
     "type": "string",
     "note": "hanya untuk fixed_asset"
+   },
+   {
+    "name": "noncurrent",
+    "type": "boolean",
+    "opt": true,
+    "note": "aset tidak lancar / kewajiban jangka panjang; kosong saat mengubah = tetap"
    }
   ],
   "Activity": [
@@ -16194,6 +16200,25 @@
     "name": "amount",
     "type": "money",
     "note": "aset: debit positif; kewajiban/ekuitas: kredit positif"
+   },
+   {
+    "name": "group_code",
+    "type": "string",
+    "note": "kelompok akun; kosong = tanpa kelompok"
+   },
+   {
+    "name": "group_name",
+    "type": "string"
+   },
+   {
+    "name": "contra",
+    "type": "boolean",
+    "note": "akun pengurang"
+   },
+   {
+    "name": "noncurrent",
+    "type": "money",
+    "note": "bagian tidak lancar / jangka panjang dari amount"
    }
   ],
   "BalanceSection": [
@@ -16234,6 +16259,16 @@
    {
     "name": "total_liabilities",
     "type": "money"
+   },
+   {
+    "name": "noncurrent_assets",
+    "type": "money",
+    "note": "sisanya aset lancar"
+   },
+   {
+    "name": "noncurrent_liabilities",
+    "type": "money",
+    "note": "sisanya jangka pendek"
    },
    {
     "name": "total_equity",
@@ -18347,6 +18382,20 @@
     "name": "amount",
     "type": "money",
     "note": "selalu positif menurut sifat akun (pendapatan: kredit, beban: debit)"
+   },
+   {
+    "name": "group_code",
+    "type": "string",
+    "note": "kelompok akun; kosong = tanpa kelompok"
+   },
+   {
+    "name": "group_name",
+    "type": "string"
+   },
+   {
+    "name": "contra",
+    "type": "boolean",
+    "note": "akun pengurang"
    }
   ],
   "IncomeStatement": [
@@ -18393,6 +18442,11 @@
    {
     "name": "total_expense",
     "type": "money"
+   },
+   {
+    "name": "operating_profit",
+    "type": "money",
+    "note": "laba kotor − beban operasional"
    },
    {
     "name": "total_other_revenue",
@@ -23447,6 +23501,10 @@
     "name": "depr_method",
     "type": "string",
     "opt": true
+   },
+   {
+    "name": "noncurrent",
+    "type": "boolean"
    }
   ],
   "orgCompany": [

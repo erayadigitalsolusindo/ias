@@ -1,113 +1,68 @@
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
+	import ReportPage from '#lib/ReportPage.svelte';
+	import StatementSheet from '#lib/StatementSheet.svelte';
+	import { t } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
-	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
-	import { fmtMoney } from '#lib/money.ts';
-	import { fiscalStartISO, todayISO } from '#lib/dates.ts';
-	import { downloadCsv, printPage } from '#lib/export.ts';
+	import { fmtCents, toCents } from '#lib/money.ts';
+	import { fiscalStartISO, longDate, shortDate, todayISO } from '#lib/dates.ts';
+	import { downloadCsv } from '#lib/export.ts';
+	import { grouped, lastYear, lower, pair, prevPeriod, sum, type Acc, type Line } from '#lib/statement.ts';
 
-	type Row = { account_id: string; code: string; name: string; amount: string };
-	type Income = {
-		from: string;
-		to: string;
-		revenue: Row[];
-		cogs: Row[];
-		expense: Row[];
-		other_revenue: Row[];
-		other_expense: Row[];
-		total_revenue: string;
-		total_cogs: string;
-		gross_profit: string;
-		total_expense: string;
-		total_other_revenue: string;
-		total_other_expense: string;
-		net_profit: string;
-	};
+	type Income = { revenue: Acc[]; cogs: Acc[]; expense: Acc[]; other_revenue: Acc[]; other_expense: Acc[]; total_revenue: string; gross_profit: string; operating_profit: string; net_profit: string };
 
 	// Default: awal tahun buku perusahaan aktif (bukan 1 Januari) s/d hari ini, tanggal lokal.
-	const start = fiscalStartISO(co.list.find((c) => c.id === co.active)?.fiscal_year_start_month ?? 1);
-	const today = todayISO();
-	let from = $state(start);
-	let to = $state(today);
-	let applied = $state({ from: start, to: today });
-	const q = createQuery(() => ({
-		queryKey: ['rpt-income', co.active, applied.from, applied.to],
-		queryFn: () => api<Income>(`/api/reports/income?from=${applied.from}&to=${applied.to}`)
-	}));
-	const loc = $derived(i18n.locale === 'en' ? 'en-US' : 'id-ID');
-	const sections = $derived(
-		q.data
-			? [
-					{ title: 'rpt.revenue', rows: q.data.revenue, total: q.data.total_revenue },
-					{ title: 'rpt.cogs', rows: q.data.cogs, total: q.data.total_cogs },
-					{ title: 'rpt.gross', rows: [], total: q.data.gross_profit, strong: true },
-					{ title: 'rpt.expense', rows: q.data.expense, total: q.data.total_expense },
-					{ title: 'rpt.otherRevenue', rows: q.data.other_revenue, total: q.data.total_other_revenue },
-					{ title: 'rpt.otherExpense', rows: q.data.other_expense, total: q.data.total_other_expense },
-					{ title: 'rpt.netProfit', rows: [], total: q.data.net_profit, strong: true }
-				]
-			: []
-	);
+	let from = $state(fiscalStartISO(co.list.find((c) => c.id === co.active)?.fiscal_year_start_month ?? 1)), to = $state(todayISO());
+	let versus = $state<'' | 'prev' | 'year'>(''), brief = $state(false);
+	const ready = $derived(!!from && !!to && from <= to);
+	const past = $derived(!ready || !versus ? null : versus === 'prev' ? prevPeriod(from, to) : { from: lastYear(from), to: lastYear(to) });
+	const load = (r: { from: string; to: string }) => api<Income>(`/api/reports/income?from=${r.from}&to=${r.to}`);
+	const q = createQuery(() => ({ queryKey: ['rpt-income', co.active, from, to], enabled: ready, queryFn: () => load({ from, to }) }));
+	const p = createQuery(() => ({ queryKey: ['rpt-income', co.active, past?.from, past?.to], enabled: !!past, queryFn: () => load(past!) }));
+	const v = $derived(q.data), w = $derived(past ? p.data : undefined);
+
+	const both = (k: 'total_revenue' | 'gross_profit' | 'operating_profit' | 'net_profit') => ({ amt: toCents(v![k]), prev: w ? toCents(w[k]) : 0 });
+	const lines = $derived.by((): Line[] => {
+		if (!v) return [];
+		const T = t('st.totalOf');
+		const rev = pair(v.revenue, w?.revenue), cogs = pair(v.cogs, w?.cogs), exp = pair(v.expense, w?.expense);
+		const orev = pair(v.other_revenue, w?.other_revenue);
+		// Beban lain ditulis sebagai pengurang, supaya satu bagian bisa langsung dijumlahkan.
+		const oexp = pair(v.other_expense, w?.other_expense, (r) => -toCents(r.amount));
+		const part = (title: string, rows: typeof rev, total: string): Line[] => [{ kind: 'head', label: title }, ...flat(rows), { kind: 'subtotal', label: total, ...sum(rows) }];
+		const flat = (rows: typeof rev) => (brief ? grouped(rows, true, T) : rows.map((r): Line => ({ kind: 'row', label: r.name, code: r.code, amt: r.amt, prev: r.prev })));
+		return [
+			...part(t('st.revenue'), rev, t('st.netRevenue')),
+			...(cogs.length ? [...part(t('rpt.cogs'), cogs, `${T} ${lower(t('rpt.cogs'))}`), { kind: 'total', label: t('rpt.gross'), ...both('gross_profit') } as Line] : []),
+			...part(t('st.opex'), exp, `${T} ${lower(t('st.opex'))}`),
+			{ kind: 'total', label: t('st.operating'), ...both('operating_profit') },
+			...(orev.length + oexp.length ? [{ kind: 'head', label: t('st.other') } as Line, ...flat(orev), ...flat(oexp), { kind: 'subtotal', label: t('st.otherNet'), ...sum([...orev, ...oexp]) } as Line] : []),
+			{ kind: 'grand', label: t('rpt.netProfit'), ...both('net_profit') }
+		];
+	});
+	const margin = (c: string) => (v && toCents(v.total_revenue) > 0 ? `${((toCents(c) / toCents(v.total_revenue)) * 100).toLocaleString('id-ID', { maximumFractionDigits: 1 })}% ${t('st.ofRevenue')}` : undefined);
+	const stats = $derived(v ? [
+		{ label: t('st.netRevenue'), value: fmtCents(toCents(v.total_revenue)) },
+		{ label: t('rpt.gross'), value: fmtCents(toCents(v.gross_profit)), note: margin(v.gross_profit), warn: toCents(v.gross_profit) < 0 },
+		{ label: t('st.operating'), value: fmtCents(toCents(v.operating_profit)), note: margin(v.operating_profit), warn: toCents(v.operating_profit) < 0 },
+		{ label: t('rpt.netProfit'), value: fmtCents(toCents(v.net_profit)), note: margin(v.net_profit), warn: toCents(v.net_profit) < 0 }
+	] : []);
+	const span = (r: { from: string; to: string }) => `${shortDate(r.from)} – ${shortDate(r.to)}`;
+	const plain = (c?: number) => (c === undefined ? '' : (c / 100).toFixed(2));
+	const csv = () => downloadCsv(`laba-rugi-${from}-${to}.csv`, ['Kode', 'Keterangan', `${from} s/d ${to}`, ...(past ? [`${past.from} s/d ${past.to}`, 'Perubahan'] : [])],
+		lines.map((l) => [l.code ?? '', l.label, plain(l.amt), ...(past ? [plain(l.prev), l.amt === undefined ? '' : plain(l.amt - (l.prev ?? 0))] : [])]));
 </script>
 
-<div class="mx-auto max-w-4xl p-8">
-	<h1 class="text-2xl font-semibold">{t('rpt.income')}</h1>
-	<form
-		class="mt-4 flex flex-wrap items-end gap-2 text-sm"
-		onsubmit={(e) => {
-			e.preventDefault();
-			applied = { from, to };
-		}}
-	>
-		<label>{t('rpt.from')}<input type="date" bind:value={from} class="mt-1 block rounded border bg-white px-2 py-1" /></label>
-		<label>{t('rpt.to')}<input type="date" bind:value={to} class="mt-1 block rounded border bg-white px-2 py-1" /></label>
-		<button class="rounded bg-orange-600 px-3 py-2 text-white hover:bg-orange-700">{t('rpt.show')}</button>
-		<button
-			type="button"
-			class="rounded border bg-white px-3 py-2 hover:bg-slate-100"
-			onclick={() => {
-				const d = q.data;
-				if (!d) return;
-				const rows: (string | number)[][] = [];
-				for (const s of [
-					{ k: 'rpt.revenue', rows: d.revenue, total: d.total_revenue },
-					{ k: 'rpt.cogs', rows: d.cogs, total: d.total_cogs },
-					{ k: 'rpt.gross', rows: [], total: d.gross_profit },
-					{ k: 'rpt.expense', rows: d.expense, total: d.total_expense },
-					{ k: 'rpt.otherRevenue', rows: d.other_revenue, total: d.total_other_revenue },
-					{ k: 'rpt.otherExpense', rows: d.other_expense, total: d.total_other_expense },
-					{ k: 'rpt.netProfit', rows: [], total: d.net_profit }
-				]) {
-					rows.push([te(s.k), '', '', s.total]);
-					for (const r of s.rows) rows.push([te(s.k), r.code, r.name, r.amount]);
-				}
-				downloadCsv(`laba-rugi-${applied.to}.csv`, ['Kelompok', 'Kode', 'Nama', 'Jumlah'], rows);
-			}}>{t('exp.csv')}</button
-		>
-		<button type="button" class="rounded border bg-white px-3 py-2 hover:bg-slate-100" onclick={printPage}>{t('exp.print')}</button>
-		<span class="text-slate-500">{t('rpt.postedOnly')}</span>
-	</form>
-	{#if q.isError}<p class="mt-4 text-red-600">{te(errKey(q.error))}</p>{/if}
-	{#if q.data}
-		<table class="mt-4 w-full bg-white text-sm">
-			<tbody>
-				{#each sections as s (s.title)}
-					<tr class="border-t bg-slate-50 font-medium {s.strong ? 'text-slate-900' : 'text-slate-600'}">
-						<td class="py-2 pl-2" colspan="2">{te(s.title)}</td>
-						<td class="pr-2 text-right">{fmtMoney(s.total, loc)}</td>
-					</tr>
-					{#each s.rows as r (r.account_id)}
-						<tr class="border-t">
-							<td class="w-24 py-1.5 pl-6 font-mono text-xs">{r.code}</td>
-							<td>{r.name}</td>
-							<td class="pr-2 text-right">{fmtMoney(r.amount, loc)}</td>
-						</tr>
-					{/each}
-				{/each}
-			</tbody>
-		</table>
-		<p class="mt-3 text-xs text-slate-500">{t('rpt.incomeHint')}</p>
+<ReportPage title={t('rpt.income')} hint={t('st.incomeHint')} period="" sheet error={q.error ?? (past ? p.error : null)} loading={ready && (q.isPending || (!!past && p.isPending))} {stats} csv={v ? csv : undefined}>
+	{#snippet filters()}
+		<label class="text-sm">{t('rpt.from')}<input type="date" bind:value={from} class="ml-1 rounded border px-2 py-1" /></label>
+		<label class="text-sm">{t('rpt.to')}<input type="date" bind:value={to} class="ml-1 rounded border px-2 py-1" /></label>
+		<label class="text-sm">{t('st.compare')}<select bind:value={versus} class="ml-1 rounded border px-2 py-1"><option value="">{t('st.noCompare')}</option><option value="prev">{t('st.prevPeriod')}</option><option value="year">{t('st.lastYear')}</option></select></label>
+		<label class="text-sm">{t('ro.view')}<select bind:value={brief} class="ml-1 rounded border px-2 py-1"><option value={false}>{t('st.detail')}</option><option value={true}>{t('st.brief')}</option></select></label>
+	{/snippet}
+	{#if v}
+		<StatementSheet title={t('st.incomeTitle')} period={`${t('st.forPeriod')} ${longDate(from)} – ${longDate(to)}`} {lines} curLabel={span({ from, to })} prevLabel={past ? span(past) : ''}
+			base={toCents(v.total_revenue)} basePrev={w ? toCents(w.total_revenue) : 0} pctLabel={t('st.pctRevenue')} />
 	{/if}
-</div>
+</ReportPage>

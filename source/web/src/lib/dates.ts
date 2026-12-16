@@ -21,3 +21,7 @@ export const reportYears = () => Array.from({ length: 6 }, (_, i) => new Date().
 
 // "2026-05" → "Mei 2026" menurut bahasa aktif.
 export const monthName = (period: string) => new Date(`${period}-01T00:00:00`).toLocaleDateString(i18n.locale, { month: 'long', year: 'numeric' });
+
+const fmtDate = (iso: string, month: 'long' | 'short') => new Date(`${iso}T00:00:00`).toLocaleDateString(i18n.locale, { day: 'numeric', month, year: 'numeric' });
+export const longDate = (iso: string) => fmtDate(iso, 'long');
+export const shortDate = (iso: string) => fmtDate(iso, 'short');

@@ -1,4 +1,5 @@
 <script lang="ts">
+	// sheet: isi halaman sudah punya kop sendiri (StatementSheet), dicetak tegak tanpa kartu ringkasan.
 	// Kerangka halaman laporan: judul, filter, CSV/cetak, kartu ringkasan, dan kepala cetak berisi nama perusahaan.
 	import type { Snippet } from 'svelte';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
@@ -8,20 +9,20 @@
 	import { printPage } from '#lib/export.ts';
 
 	type Stat = { label: string; value: string; note?: string; warn?: boolean };
-	let { title, hint, period, error = null, loading = false, stats = [], csv, filters, children }: {
-		title: string; hint: string; period: string; error?: unknown; loading?: boolean; stats?: Stat[]; csv?: () => void; filters: Snippet; children: Snippet;
+	let { title, hint, period, error = null, loading = false, stats = [], sheet = false, csv, filters, children }: {
+		title: string; hint: string; period: string; error?: unknown; loading?: boolean; stats?: Stat[]; sheet?: boolean; csv?: () => void; filters: Snippet; children: Snippet;
 	} = $props();
 	const company = $derived(co.list.find((c) => c.id === co.active)?.name ?? '');
 </script>
 
-<svelte:head>{@html '<style>@page { size: A4 landscape; margin: 12mm; }</style>'}</svelte:head>
+<svelte:head>{@html `<style>@page { size: A4 ${sheet ? 'portrait' : 'landscape'}; margin: 12mm; }</style>`}</svelte:head>
 
 <div class="rp mx-auto max-w-6xl p-8">
-	<header class="mb-4 hidden border-b pb-3 print:block">
+	{#if !sheet}<header class="mb-4 hidden border-b pb-3 print:block">
 		<p class="text-lg font-semibold">{company}</p>
 		<p class="text-base font-medium">{title}</p>
 		<p class="text-xs text-slate-500">{period} · {t('ro.printed')} {todayISO()}</p>
-	</header>
+	</header>{/if}
 	<div class="print:hidden">
 		<h1 class="text-2xl font-semibold">{title}</h1>
 		<p class="mt-1 text-sm text-slate-500">{hint}</p>
@@ -35,7 +36,7 @@
 	{:else if loading}<p class="mt-6 text-sm text-slate-500">{t('ro.loading')}</p>
 	{:else}
 		{#if stats.length}
-			<div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 print:grid-cols-4">
+			<div class="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 {sheet ? 'print:hidden' : 'print:grid-cols-4'}">
 				{#each stats as s (s.label)}
 					<div class="rounded border bg-white p-3 text-sm">
 						<div class="text-slate-500">{s.label}</div>
