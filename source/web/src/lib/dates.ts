@@ -1,3 +1,5 @@
+import { i18n } from '#lib/i18n/index.svelte.ts';
+
 // Tanggal lokal, bukan UTC: toISOString() bisa memberi tanggal kemarin di WIB.
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -13,3 +15,9 @@ export function fiscalStartISO(startMonth = 1, now = new Date()): string {
 	const year = now.getMonth() + 1 >= m ? now.getFullYear() : now.getFullYear() - 1;
 	return `${year}-${pad(m)}-01`;
 }
+
+// Pilihan tahun laporan: tahun ini dan lima tahun ke belakang.
+export const reportYears = () => Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
+
+// "2026-05" → "Mei 2026" menurut bahasa aktif.
+export const monthName = (period: string) => new Date(`${period}-01T00:00:00`).toLocaleDateString(i18n.locale, { month: 'long', year: 'numeric' });

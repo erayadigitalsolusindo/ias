@@ -6767,6 +6767,44 @@
   },
   {
    "method": "GET",
+   "path": "/api/payroll/honorarium-report",
+   "auth": "bearer",
+   "perms": [
+    "purchase.payroll:view"
+   ],
+   "query": [
+    {
+     "name": "year",
+     "type": "integer"
+    }
+   ],
+   "responses": [
+    {
+     "status": 200,
+     "type": "{HonorariumReport}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/payroll/pph26",
    "auth": "bearer",
    "perms": [
@@ -6866,6 +6904,44 @@
     {
      "status": 422,
      "code": "PAYROLL_JOURNAL_POSTED"
+    }
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/payroll/report",
+   "auth": "bearer",
+   "perms": [
+    "purchase.payroll:view"
+   ],
+   "query": [
+    {
+     "name": "year",
+     "type": "integer"
+    }
+   ],
+   "responses": [
+    {
+     "status": 200,
+     "type": "{PayrollReport}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
     }
    ]
   },
@@ -8891,6 +8967,44 @@
   },
   {
    "method": "GET",
+   "path": "/api/reports/expenses",
+   "auth": "bearer",
+   "perms": [
+    "reports.financial:view"
+   ],
+   "query": [
+    {
+     "name": "year",
+     "type": "integer"
+    }
+   ],
+   "responses": [
+    {
+     "status": 200,
+     "type": "{ExpenseReport}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/reports/income",
    "auth": "bearer",
    "perms": [
@@ -8952,6 +9066,48 @@
     {
      "status": 200,
      "type": "{StockValue}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/reports/item-sales",
+   "auth": "bearer",
+   "perms": [
+    "reports.subledger:view"
+   ],
+   "query": [
+    {
+     "name": "from",
+     "type": "date"
+    },
+    {
+     "name": "to",
+     "type": "date"
+    }
+   ],
+   "responses": [
+    {
+     "status": 200,
+     "type": "{ItemSalesReport}"
     }
    ],
    "errors": [
@@ -13720,6 +13876,44 @@
   },
   {
    "method": "GET",
+   "path": "/api/tax/withholding/report",
+   "auth": "bearer",
+   "perms": [
+    "purchase.tax:view"
+   ],
+   "query": [
+    {
+     "name": "year",
+     "type": "integer"
+    }
+   ],
+   "responses": [
+    {
+     "status": 200,
+     "type": "{WithholdingReport}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/tax/withholding/slips",
    "auth": "bearer",
    "perms": [
@@ -17572,6 +17766,77 @@
     "type": "string"
    }
   ],
+  "ExpenseReport": [
+   {
+    "name": "year",
+    "type": "integer"
+   },
+   {
+    "name": "rows",
+    "type": "{ExpenseReportRow}[]"
+   },
+   {
+    "name": "months",
+    "type": "money[]"
+   },
+   {
+    "name": "total",
+    "type": "money"
+   },
+   {
+    "name": "suppliers",
+    "type": "{ExpenseReportSupplier}[]",
+    "note": "jumlahnya = total"
+   }
+  ],
+  "ExpenseReportRow": [
+   {
+    "name": "account_id",
+    "type": "uuid"
+   },
+   {
+    "name": "code",
+    "type": "string"
+   },
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "section",
+    "type": "string",
+    "note": "opex | other_expense"
+   },
+   {
+    "name": "months",
+    "type": "money[]",
+    "note": "12 angka, Januari–Desember"
+   },
+   {
+    "name": "total",
+    "type": "money"
+   }
+  ],
+  "ExpenseReportSupplier": [
+   {
+    "name": "supplier_id",
+    "type": "uuid",
+    "opt": true,
+    "note": "kosong = jurnal tanpa pemasok"
+   },
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "docs",
+    "type": "integer"
+   },
+   {
+    "name": "total",
+    "type": "money"
+   }
+  ],
   "ExtJournal": [
    {
     "name": "id",
@@ -17960,6 +18225,37 @@
    {
     "name": "note",
     "type": "string"
+   }
+  ],
+  "HonorariumReport": [
+   {
+    "name": "year",
+    "type": "integer"
+   },
+   {
+    "name": "honoraria",
+    "type": "{Honorarium}[]"
+   },
+   {
+    "name": "foreign",
+    "type": "{PPh26}[]",
+    "note": "pembayaran ke wajib pajak luar negeri"
+   },
+   {
+    "name": "honor_gross",
+    "type": "money"
+   },
+   {
+    "name": "honor_pph21",
+    "type": "money"
+   },
+   {
+    "name": "foreign_gross",
+    "type": "money"
+   },
+   {
+    "name": "foreign_pph26",
+    "type": "money"
    }
   ],
   "ImportInput": [
@@ -18417,6 +18713,82 @@
    {
     "name": "tracking",
     "type": "string"
+   }
+  ],
+  "ItemSalesReport": [
+   {
+    "name": "rows",
+    "type": "{ItemSalesRow}[]"
+   },
+   {
+    "name": "revenue",
+    "type": "money"
+   },
+   {
+    "name": "costed_revenue",
+    "type": "money",
+    "note": "penjualan yang HPP-nya tercatat; dasar persen margin"
+   },
+   {
+    "name": "cost",
+    "type": "money"
+   },
+   {
+    "name": "margin",
+    "type": "money",
+    "note": "costed_revenue − cost"
+   }
+  ],
+  "ItemSalesRow": [
+   {
+    "name": "item_id",
+    "type": "uuid",
+    "opt": true,
+    "note": "kosong = baris faktur tanpa barang"
+   },
+   {
+    "name": "code",
+    "type": "string"
+   },
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "kind",
+    "type": "string"
+   },
+   {
+    "name": "unit",
+    "type": "string"
+   },
+   {
+    "name": "docs",
+    "type": "integer"
+   },
+   {
+    "name": "qty",
+    "type": "number",
+    "note": "terjual − retur; barang berstok memakai satuan dasar"
+   },
+   {
+    "name": "revenue",
+    "type": "money",
+    "note": "sebelum PPN, sudah dikurangi nota kredit"
+   },
+   {
+    "name": "costed",
+    "type": "boolean",
+    "note": "HPP tercatat di kartu stok"
+   },
+   {
+    "name": "cost",
+    "type": "money"
+   },
+   {
+    "name": "margin",
+    "type": "money",
+    "note": "hanya bermakna bila costed"
    }
   ],
   "ItemUnit": [
@@ -19527,6 +19899,67 @@
     "type": "money"
    }
   ],
+  "PayrollMonthRow": [
+   {
+    "name": "period",
+    "type": "month"
+   },
+   {
+    "name": "employees",
+    "type": "integer"
+   },
+   {
+    "name": "gross",
+    "type": "money"
+   },
+   {
+    "name": "pph21",
+    "type": "money"
+   },
+   {
+    "name": "dtp_amount",
+    "type": "money"
+   },
+   {
+    "name": "net",
+    "type": "money"
+   },
+   {
+    "name": "journal_status",
+    "type": "string",
+    "note": "draft | posted | kosong = tanpa jurnal"
+   }
+  ],
+  "PayrollReport": [
+   {
+    "name": "year",
+    "type": "integer"
+   },
+   {
+    "name": "employees",
+    "type": "{PayrollYearRow}[]"
+   },
+   {
+    "name": "months",
+    "type": "{PayrollMonthRow}[]"
+   },
+   {
+    "name": "gross",
+    "type": "money"
+   },
+   {
+    "name": "pph21",
+    "type": "money"
+   },
+   {
+    "name": "dtp_amount",
+    "type": "money"
+   },
+   {
+    "name": "net",
+    "type": "money"
+   }
+  ],
   "PayrollRun": [
    {
     "name": "period",
@@ -19573,6 +20006,54 @@
     "name": "cash_account_id",
     "type": "uuid",
     "opt": true
+   }
+  ],
+  "PayrollYearRow": [
+   {
+    "name": "employee_id",
+    "type": "uuid"
+   },
+   {
+    "name": "code",
+    "type": "string"
+   },
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "npwp",
+    "type": "string"
+   },
+   {
+    "name": "nik",
+    "type": "string"
+   },
+   {
+    "name": "ptkp_status",
+    "type": "string"
+   },
+   {
+    "name": "months",
+    "type": "integer",
+    "note": "jumlah masa yang sudah dihitung"
+   },
+   {
+    "name": "gross",
+    "type": "money"
+   },
+   {
+    "name": "pph21",
+    "type": "money"
+   },
+   {
+    "name": "dtp_amount",
+    "type": "money"
+   },
+   {
+    "name": "net",
+    "type": "money",
+    "note": "bruto − PPh 21 yang dipotong"
    }
   ],
   "Period": [
@@ -22599,6 +23080,113 @@
    {
     "name": "note",
     "type": "string"
+   }
+  ],
+  "WithholdingReport": [
+   {
+    "name": "year",
+    "type": "integer"
+   },
+   {
+    "name": "slips",
+    "type": "{WithholdingReportSlip}[]"
+   },
+   {
+    "name": "months",
+    "type": "{WithholdingReportSum}[]"
+   },
+   {
+    "name": "codes",
+    "type": "{WithholdingReportSum}[]"
+   },
+   {
+    "name": "total",
+    "type": "{WithholdingReportSum}"
+   },
+   {
+    "name": "missing_count",
+    "type": "integer",
+    "note": "pembayaran ber-PPh yang belum punya bukti potong"
+   },
+   {
+    "name": "missing_amount",
+    "type": "money"
+   }
+  ],
+  "WithholdingReportSlip": [
+   {
+    "name": "number",
+    "type": "string"
+   },
+   {
+    "name": "date",
+    "type": "date"
+   },
+   {
+    "name": "period",
+    "type": "month"
+   },
+   {
+    "name": "partner_name",
+    "type": "string"
+   },
+   {
+    "name": "partner_npwp",
+    "type": "string"
+   },
+   {
+    "name": "pph_code",
+    "type": "string"
+   },
+   {
+    "name": "pph_rate",
+    "type": "string"
+   },
+   {
+    "name": "dpp",
+    "type": "money"
+   },
+   {
+    "name": "pph_amount",
+    "type": "money"
+   },
+   {
+    "name": "ntpn",
+    "type": "string",
+    "note": "kosong = belum ditautkan ke setoran"
+   },
+   {
+    "name": "paid_date",
+    "type": "date"
+   }
+  ],
+  "WithholdingReportSum": [
+   {
+    "name": "key",
+    "type": "string",
+    "note": "masa (YYYY-MM) atau kode PPh"
+   },
+   {
+    "name": "slips",
+    "type": "integer"
+   },
+   {
+    "name": "dpp",
+    "type": "money"
+   },
+   {
+    "name": "withheld",
+    "type": "money"
+   },
+   {
+    "name": "deposited",
+    "type": "money",
+    "note": "PPh pada bukti potong yang sudah tertaut setoran"
+   },
+   {
+    "name": "outstanding",
+    "type": "money",
+    "note": "withheld − deposited"
    }
   ],
   "WithholdingSlip": [

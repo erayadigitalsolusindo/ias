@@ -132,6 +132,7 @@ func (h *Handler) Routes(r chi.Router) {
 		h.prepaymentRoutes(r)
 		h.bankDetailRoutes(r)
 		h.w36Routes(r)
+		h.reportsOpsRoutes(r)
 	r.Get("/api/tax/spt", h.sptReport)
 	r.Get("/api/tax/coretax/check", h.coretaxCheck)
 	r.Get("/api/tax/coretax/export", h.coretaxExport)

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { fmtCents, fmtMoney, toCents } from './money.ts';
+import { fmtCents, fmtMoney, fmtWhole, toCents } from './money.ts';
 
 describe('toCents', () => {
 	test('reads decimal strings', () => {
@@ -36,4 +36,9 @@ describe('formatting', () => {
 	test('NaN is visible, not silent zero', () => {
 		expect(fmtCents(NaN)).toBe('NaN');
 	});
+});
+
+test('rupiah penuh: bulat, negatif dalam kurung', () => {
+	expect(fmtWhole('1234567.50')).toBe('1.234.568');
+	expect(fmtWhole('-2000.00')).toBe('(2.000)');
 });

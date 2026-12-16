@@ -17,3 +17,5 @@ export const fmtCents = (c: number, locale = 'id-ID') => {
 	return c < 0 ? `(${s})` : s;
 };
 export const fmtMoney = (s: string, locale = 'id-ID') => fmtCents(toCents(s), locale);
+// Dibulatkan ke rupiah penuh, untuk tabel berkolom banyak.
+export const fmtWhole = (s: string) => fmtCents(Math.round(toCents(s) / 100) * 100).replace(',00', '');

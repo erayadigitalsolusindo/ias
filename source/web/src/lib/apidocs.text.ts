@@ -405,6 +405,8 @@ export const DESC: Record<string, Text> = {
 	'GET /api/payroll/ter/template': ['Templat tabel TER sebagai teks.', 'TER table template as text.'],
 	'GET /api/payroll/ter/status': ['Apakah tabel TER sudah dicocokkan dengan tabel resmi.', 'Whether the TER table has been checked against the official one.'],
 	'POST /api/payroll/ter/verify': ['Mencocokkan tabel TER dengan tabel resmi dan mencatat hasilnya bila sama. Tanpa badan permintaan.', 'Compares the TER table with the official one and records the result if equal. No request body.'],
+	'GET /api/payroll/report': ['Rekap gaji bruto dan PPh 21 satu tahun, per karyawan dan per masa.', 'Gross pay and PPh 21 of a year, per employee and per period.'],
+	'GET /api/payroll/honorarium-report': ['Honorarium nonkaryawan (PPh 21) dan pembayaran ke luar negeri (PPh 26) satu tahun beserta totalnya.', 'Non-employee honoraria (PPh 21) and foreign payments (PPh 26) of a year with totals.'],
 	'GET /api/payroll/runs': ['Daftar perhitungan gaji satu tahun.', 'Lists payroll runs of a year.'],
 	'GET /api/payroll/run': ['Perhitungan gaji satu masa beserta rincian per karyawan.', 'Payroll run of one period with lines per employee.'],
 	'POST /api/payroll/runs': ['Menghitung PPh 21 dan menyimpan gaji satu masa. Perhitungan masa yang sama dapat diganti selama jurnalnya belum diposting. Maks 5000 karyawan.', 'Calculates PPh 21 and saves one period’s payroll. The same period can be replaced while its journal is unposted. At most 5000 employees.'],
@@ -461,6 +463,7 @@ export const DESC: Record<string, Text> = {
 	'GET /api/tax/withholding/in': ['Daftar bukti potong yang diterima dari pelanggan, paling banyak 500.', 'Lists withholding slips received from customers, at most 500.'],
 	'POST /api/tax/withholding/in': ['Mencatat bukti potong yang diterima dari pelanggan.', 'Records a withholding slip received from a customer.'],
 	'DELETE /api/tax/withholding/in/{id}': ['Menghapus catatan bukti potong yang diterima.', 'Deletes a received withholding slip.'],
+	'GET /api/tax/withholding/report': ['Bukti potong satu tahun beserta status setorannya, diringkas per masa dan per kode PPh.', 'Withholding slips of a year with deposit status, summarised per period and PPh code.'],
 	'GET /api/tax/withholding/summary': ['Total PPh dipotong dibanding setoran pada satu masa.', 'Total withheld versus deposited for a period.'],
 
 	// ---- Kurs ----
@@ -492,6 +495,8 @@ export const DESC: Record<string, Text> = {
 	'GET /api/reports/receivables-card': ['Kartu piutang satu pelanggan dengan saldo berjalan.', 'Receivables card of a customer with running balance.'],
 	'GET /api/reports/payables-aging': ['Umur hutang per pemasok. Bentuknya sama dengan umur piutang; pemasok ada di customer_id dan customer_name.', 'Payables aging per supplier. Same shape as receivables aging; the supplier is in customer_id and customer_name.'],
 	'GET /api/reports/payables-card': ['Kartu hutang satu pemasok dengan saldo berjalan; nama pemasok ada di customer_name.', 'Payables card of a supplier with running balance; the supplier name is in customer_name.'],
+	'GET /api/reports/item-sales': ['Penjualan, HPP, dan laba kotor per barang; nota kredit mengurangi.', 'Sales, cost and gross profit per item; credit notes reduce them.'],
+	'GET /api/reports/expenses': ['Biaya satu tahun per akun dan bulan, serta per pemasok. Tanpa HPP dan jurnal penutup.', 'Expenses of a year per account and month, and per supplier. Excludes cost of sales and closing entries.'],
 	'GET /api/reports/sales': ['Laporan penjualan beserta total per pelanggan; nota kredit bernilai negatif.', 'Sales report with totals per customer; credit notes are negative.'],
 	'GET /api/reports/purchases': ['Laporan pembelian beserta total per pemasok; nota debit bernilai negatif. Nama pemasok ada di customer_name.', 'Purchase report with totals per supplier; debit notes are negative. The supplier name is in customer_name.'],
 	'GET /api/reports/stock-card': ['Kartu stok satu barang dengan saldo jumlah dan nilai, paling banyak 5000 mutasi.', 'Stock card of an item with running quantity and value, at most 5000 movements.'],

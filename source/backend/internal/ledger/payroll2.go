@@ -241,25 +241,32 @@ func (s *Service) SaveHonorarium(ctx context.Context, cl auth.Claims, in Honorar
 }
 
 func (s *Service) Honoraria(ctx context.Context, cl auth.Claims) (out []Honorarium, err error) {
-	out = []Honorarium{}
-	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, to_char(hdate,'YYYY-MM-DD'), kind, recipient, npwp,
-			(gross*100)::bigint, (dpp*100)::bigint, (pph21*100)::bigint, note, journal_id
-			FROM payroll_honoraria ORDER BY hdate DESC, created_at DESC`)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var h Honorarium
-			if err := rows.Scan(&h.ID, &h.Date, &h.Kind, &h.Recipient, &h.NPWP, &h.Gross, &h.DPP, &h.PPH21, &h.Note, &h.JournalID); err != nil {
-				return err
-			}
-			out = append(out, h)
-		}
-		return rows.Err()
+	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) (err error) {
+		out, err = loadHonoraria(ctx, tx, 0)
+		return err
 	})
 	return out, err
+}
+
+// loadHonoraria: year 0 = semua tahun.
+func loadHonoraria(ctx context.Context, tx pgx.Tx, year int) ([]Honorarium, error) {
+	out := []Honorarium{}
+	rows, err := tx.Query(ctx, `SELECT id, to_char(hdate,'YYYY-MM-DD'), kind, recipient, npwp,
+		(gross*100)::bigint, (dpp*100)::bigint, (pph21*100)::bigint, note, journal_id
+		FROM payroll_honoraria
+		WHERE $1 = 0 OR EXTRACT(YEAR FROM hdate) = $1 ORDER BY hdate DESC, created_at DESC`, year)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var h Honorarium
+		if err := rows.Scan(&h.ID, &h.Date, &h.Kind, &h.Recipient, &h.NPWP, &h.Gross, &h.DPP, &h.PPH21, &h.Note, &h.JournalID); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
 }
 
 func (s *Service) DeleteHonorarium(ctx context.Context, cl auth.Claims, id uuid.UUID) error {

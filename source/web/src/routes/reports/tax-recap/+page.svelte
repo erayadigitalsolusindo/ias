@@ -16,7 +16,7 @@
 	const q = createQuery(() => ({ queryKey: ['r-tax-recap', co.active, from, to], enabled: !!from && !!to, queryFn: () => api<V>(`/api/reports/tax-recap?from=${from}&to=${to}`) }));
 	const v = $derived(q.data);
 	const cell = 'text-right font-mono';
-	const pct = (r: string) => (r ? (Number(r) / 10000).toLocaleString('id-ID') + '%' : '');
+	const pct = (r: string) => (r ? Number(r).toLocaleString('id-ID') + '%' : '');
 	function csv() {
 		if (!v) return;
 		const rows: (string | number)[][] = [];

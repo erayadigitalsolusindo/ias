@@ -552,3 +552,11 @@ P6 templat Coretax ────────────────────�
 - Payload: `detail.id` = uuid objek (kecuali proses massal); jurnal asal API membawa `detail.source`/`detail.ref` di semua peristiwa. Jurnal draf dari penggajian/penyusutan kini juga tercatat di log (`journal.create|update|delete`).
 - Penyempurnaan jurnal API (2026-12-16): `POST /api/v1/journals` menolak (422) jurnal baru yang tidak seimbang, kurang dari 2 baris, atau memakai akun nonaktif/grup, atau bertanggal di periode tertutup. `PUT` dan `DELETE /api/v1/journals/{source}/{ref}` mengganti/menghapus draf (terposting → 422 `JOURNAL_POSTED`). Peristiwa jurnal pembalik membawa `detail.reverses`, `reverses_source`, `reverses_ref`. Respons jurnal API memuat `date`, `total`, `lines`, `reversal_status`.
 - Sengaja tidak ada: anggota/izin/kunci API, pengaturan, laporan tersimpan, honorarium/PPh 26/1721-A1 per orang, kurs yang diambil otomatis.
+
+*Keputusan laporan operasional (2026-12-16):*
+- Enam laporan baru di menu Laporan, hanya membaca, tanpa tabel baru (`reports_ops.go`): gaji & PPh 21, honorarium & PPh 26, laba per barang, bukti potong PPh, biaya, dan aset (memakai API aset yang ada). Kerangka layarnya `ReportPage.svelte`.
+- Izin mengikuti modul datanya: gaji dan honorarium = `purchase.payroll`, bukti potong = `purchase.tax`, aset = `purchase.assets`; laba per barang = `reports.subledger`, biaya = `reports.financial`.
+- Laba per barang: HPP dari `stock_moves`; baris tanpa HPP (jasa, barang tanpa stok) tidak masuk laba dan margin. Rekap biaya tidak memuat HPP.
+- Buku besar di rekap SPT dan rekap PPN/PPh hanya menghitung pajak yang timbul (`taxBook`); setoran dan kompensasi dikenali dari bentuk jurnal, bukan tautan.
+- Cetak: `dreams.css` menyembunyikan seluruh isi halaman saat cetak; dipulihkan di `app.css`, dan mode gelap dicetak dengan warna terang.
+- Belum: rincian gaji (tunjangan, BPJS, potongan) karena payroll hanya menyimpan bruto; stok di bawah minimum (dilewati atas permintaan).

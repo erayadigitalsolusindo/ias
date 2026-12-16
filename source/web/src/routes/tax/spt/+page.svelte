@@ -6,7 +6,7 @@
 	import { co } from '#lib/company.svelte.ts';
 	import { fmtMoney } from '#lib/money.ts';
 	import { todayISO } from '#lib/dates.ts';
-	import { downloadCsv, printPage } from '#lib/export.ts';
+	import { downloadCsv, excelText, printPage } from '#lib/export.ts';
 
 	type Line = { date: string; number: string; partner: string; npwp: string; kind: string; dpp: string; ppn: string };
 	type Section = { lines: Line[]; count: number; dpp: string; ppn: string };
@@ -35,13 +35,11 @@
 		] : []
 	);
 	const glName = $derived<Record<string, string>>({ ppn_out: t('spt.glOut'), ppn_in: t('spt.glIn'), pph: t('spt.glPph') });
-	// Rumus ="…" agar Excel tidak membulatkan nomor panjang (NPWP 16 digit, nomor faktur).
-	const text = (v: string) => (v ? `="${v}"` : '');
 	function csv() {
 		if (!r) return;
 		const rows: string[][] = [];
 		for (const p of parts) {
-			for (const l of p.s?.lines ?? []) rows.push([p.title, l.date, text(l.number), l.partner, text(l.npwp), l.dpp, l.ppn, '']);
+			for (const l of p.s?.lines ?? []) rows.push([p.title, l.date, excelText(l.number), l.partner, excelText(l.npwp), l.dpp, l.ppn, '']);
 			rows.push([`${p.title} - Total`, '', '', '', '', p.s?.dpp ?? '0.00', p.s?.ppn ?? '0.00', '']);
 		}
 		const value = (label: string, v: string) => rows.push([label, '', '', '', '', '', '', v]);

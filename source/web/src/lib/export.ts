@@ -11,4 +11,7 @@ export function downloadCsv(filename: string, header: string[], rows: (string | 
 	URL.revokeObjectURL(url);
 }
 
+// Rumus ="…" agar Excel tidak membulatkan nomor panjang (NPWP, NIK, nomor faktur, NTPN).
+export const excelText = (v: string) => (v ? `="${v}"` : '');
+
 export const printPage = () => window.print();

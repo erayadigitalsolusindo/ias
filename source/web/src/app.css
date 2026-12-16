@@ -15,11 +15,37 @@
 }
 
 @media print {
+	/* dreams.css menyembunyikan semua isi saat cetak kecuali #printableCard, yang tidak dipakai di sini. */
+	html body * {
+		visibility: visible;
+	}
+	html body {
+		background: #fff;
+	}
 	body.a1-printing .a1-root > :not(.a1-sheet) {
 		display: none !important;
 	}
-	aside {
+	aside,
+	.tf {
 		display: none !important;
+	}
+	.rp {
+		padding: 0;
+	}
+	.rp table {
+		font-size: 8pt;
+	}
+	.rp table.wide {
+		font-size: 6.5pt;
+	}
+	.rp .overflow-x-auto {
+		overflow: visible;
+	}
+	.rp :is(th, td) {
+		padding: 2px 4px;
+	}
+	.rp tr {
+		break-inside: avoid;
 	}
 }
 
@@ -82,6 +108,31 @@ body {
 	--color-orange-50: #10213d;
 	--color-orange-600: #3b7de0;
 	--color-orange-700: #6aa3f0;
+}
+
+/* Cetak selalu di kertas putih: mode gelap kembali ke skala warna terang. */
+@media print {
+	:root[data-theme='dark'] {
+		color-scheme: light;
+		--color-white: #fff;
+		--color-slate-50: #f8fafc;
+		--color-slate-100: #f1f5f9;
+		--color-slate-200: #e2e8f0;
+		--color-slate-300: #cbd5e1;
+		--color-slate-400: #94a3b8;
+		--color-slate-500: #64748b;
+		--color-slate-600: #475569;
+		--color-slate-700: #334155;
+		--color-slate-800: #1e293b;
+		--color-slate-900: #0f172a;
+		--surface-canvas: #fff;
+		--surface-base: #fff;
+		--surface-raised: #fff;
+		--surface-sunken: #fff;
+	}
+	:root[data-theme='dark'] :is(h1, h2, h3, h4) {
+		color: #1e293b !important;
+	}
 }
 
 /* Judul/tombol/label: huruf pertama tiap kata kapital (Axxx Bxxx). */

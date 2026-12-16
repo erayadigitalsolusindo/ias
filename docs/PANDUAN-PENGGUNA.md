@@ -88,6 +88,12 @@ Pemilik/admin organisasi dapat membuat akun grup, memetakan akun tiap perusahaan
 
 ## 8. Laporan
 Neraca saldo, buku besar, jurnal umum, laba rugi, neraca, arus kas, umur piutang/hutang, nilai persediaan, rekonsiliasi buku pembantu, saldo valas, rekap pajak per kode PPh (`/reports/tax-recap`), rekap SPT (`/tax/spt`), kalender pajak (`/tax/calendar`), dan laporan UMKM. Ekspor CSV atau cetak ke PDF dari browser. Tambahan W36:
+- **Rekap gaji & PPh 21** (`/reports/payroll`): per karyawan, per bulan, atau rincian satu masa. Hanya gaji bruto yang tercatat; tunjangan dan BPJS tidak dirinci. Laporan ini dan honorarium hanya terlihat oleh peran yang punya izin **Penggajian**.
+- **Honorarium & PPh 26** (`/reports/honorarium`): pembayaran ke bukan pegawai, pekerja harian, dan pihak luar negeri beserta pajaknya.
+- **Penjualan & laba per barang** (`/reports/item-sales`): penjualan sebelum PPN, HPP dari kartu stok, laba kotor, dan margin. Jasa atau barang tanpa stok tidak punya HPP, jadi tidak masuk hitungan laba.
+- **Daftar aset & penyusutan** (`/reports/assets`): nilai per tanggal, diringkas per kategori.
+- **Rekap bukti potong PPh** (`/reports/withholding`): PPh yang dipotong dari pemasok, yang sudah dan belum disetor (berikut NTPN), serta pembayaran yang belum dibuatkan bukti potong.
+- **Rekap biaya** (`/reports/expenses`): beban operasional dan beban lain per akun, bulan, dan pemasok. Tanpa HPP.
 - **Anggaran vs realisasi** (`/reports/budget`): isi anggaran bulanan per akun laba rugi (angka positif untuk pendapatan maupun biaya; kolom "Setahun" membagi rata ke 12 bulan), lalu bandingkan dengan jurnal terposting sampai bulan terpilih. Untuk biaya, selisih positif berarti melebihi anggaran.
 - **Pusat biaya/laba** (`Pengaturan → Pusat biaya/laba`): label pada baris jurnal (kolom *Pusat* muncul di form jurnal bila ada pusat aktif). Label tidak menambah akun dan tidak bisa diubah setelah jurnal terposting; jurnal balik membawa label yang sama. Pusat yang sudah dipakai tidak bisa dihapus, hanya dinonaktifkan.
 - **Laporan kustom** (`/reports/custom`): pilih rentang, kelas akun, pusat biaya, pengelompokan (akun, kelas, bulan, pusat), dan kolom; simpan dengan nama lalu jalankan lagi kapan saja. Jurnal penutup tahun tidak dihitung. Bersih = kredit − debit.

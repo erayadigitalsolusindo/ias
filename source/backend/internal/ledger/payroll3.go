@@ -86,25 +86,32 @@ func (s *Service) SavePPH26(ctx context.Context, cl auth.Claims, in PPh26Input) 
 }
 
 func (s *Service) PPH26List(ctx context.Context, cl auth.Claims) (out []PPh26, err error) {
-	out = []PPh26{}
-	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, to_char(pdate,'YYYY-MM-DD'), recipient, country,
-			(gross*100)::bigint, rate::text, (pph26*100)::bigint, note, journal_id
-			FROM payroll_pph26 ORDER BY pdate DESC, created_at DESC`)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var p PPh26
-			if err := rows.Scan(&p.ID, &p.Date, &p.Recipient, &p.Country, &p.Gross, &p.Rate, &p.PPH26, &p.Note, &p.JournalID); err != nil {
-				return err
-			}
-			out = append(out, p)
-		}
-		return rows.Err()
+	err = s.co.Do(ctx, cl, "purchase", "view", func(tx pgx.Tx) (err error) {
+		out, err = loadPPH26(ctx, tx, 0)
+		return err
 	})
 	return out, err
+}
+
+// loadPPH26: year 0 = semua tahun.
+func loadPPH26(ctx context.Context, tx pgx.Tx, year int) ([]PPh26, error) {
+	out := []PPh26{}
+	rows, err := tx.Query(ctx, `SELECT id, to_char(pdate,'YYYY-MM-DD'), recipient, country,
+		(gross*100)::bigint, rate::text, (pph26*100)::bigint, note, journal_id
+		FROM payroll_pph26
+		WHERE $1 = 0 OR EXTRACT(YEAR FROM pdate) = $1 ORDER BY pdate DESC, created_at DESC`, year)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p PPh26
+		if err := rows.Scan(&p.ID, &p.Date, &p.Recipient, &p.Country, &p.Gross, &p.Rate, &p.PPH26, &p.Note, &p.JournalID); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 
 func (s *Service) DeletePPH26(ctx context.Context, cl auth.Claims, id uuid.UUID) error {
