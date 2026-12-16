@@ -999,6 +999,7 @@ export const FIELDS: Record<string, Text> = {
 	mfa_required: ['true = ulangi login dengan code.', 'true = repeat the login with code.'],
 	recovery_codes: ['8 kode pemulihan sekali pakai.', '8 single-use recovery codes.'],
 	otpauth_url: ['URL untuk kode QR autentikator.', 'URL for the authenticator QR code.'],
+	qr: ['Gambar kode QR (PNG) sebagai data URI, siap dipasang di <img>.', 'QR code image (PNG) as a data URI, ready for <img>.'],
 	company_id: ['Id perusahaan.', 'Company id.'],
 	'DELETE /api/company#confirm_name': ['Nama perusahaan persis seperti tercatat (konfirmasi penghapusan).', 'Company name exactly as recorded (deletion confirmation).'],
 	'POST /api/company/clear/{module}#confirm_name': ['Nama perusahaan persis seperti tercatat (konfirmasi penghapusan).', 'Company name exactly as recorded (deletion confirmation).'],

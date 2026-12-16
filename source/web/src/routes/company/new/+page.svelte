@@ -34,6 +34,8 @@
 		busy = true;
 		try {
 			const r = await api<{ access_token: string }>('/api/companies', { name, code, npwp: npwp.trim() || null, is_pkp: pkp, fiscal_year_start_month: month, company_type: isGroup ? 'group' : 'single', group_company_name: isGroup ? groupName.trim() : '' });
+			const desk = window.parent as any;
+			if (desk !== window) { await desk.__siakCreated(r.access_token); return; } // jendela: induk yang pindah perusahaan dan menutup tab ini
 			setToken(r.access_token);
 			qc.clear();
 			await loadCompanies();
@@ -63,7 +65,6 @@
 	<div class="w-full max-w-6xl">
 		<div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary-700 to-primary-500 p-6 text-[#fff] sm:p-8">
 			<i class="icon-building-2 pointer-events-none absolute -bottom-10 right-4 text-[11rem]! leading-none! opacity-10" aria-hidden="true"></i>
-			{#if co.list.length}<a href="/" class="mb-3 inline-flex w-fit items-center gap-1 text-sm opacity-85 hover:underline hover:opacity-100"><i class="icon-chevron-left"></i>{t('common.back')}</a>{/if}
 			<h1 class="text-2xl font-bold text-[#fff]!">{t('company.new.title')}</h1>
 			<p class="mt-1.5 max-w-xl text-sm opacity-90">{co.list.length ? '' : `${t('company.none')} `}{t('company.new.lead')}</p>
 		</div>

@@ -98,6 +98,7 @@ export const menu: { icon: string; label: Key; items: MenuItem[] }[] = [
 		label: 'nav.settings',
 		items: [
 			{ href: '/settings/company', icon: 'building-2', label: 'nav.companyProfile', module: 'company.profile' },
+			{ href: '/company/new', icon: 'circle-plus', label: 'win.addCompany' },
 			{ href: '/settings/tax', icon: 'badge-percent', label: 'nav.tax', module: 'settings.tax' },
 			{ href: '/settings/currency', icon: 'currency', label: 'nav.currency', module: 'settings.currency' },
 			{ href: '/settings/cost-centers', icon: 'split', label: 'nav.costCenters', module: 'coa.costcenters' },

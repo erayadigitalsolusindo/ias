@@ -5600,6 +5600,10 @@
       {
        "name": "otpauth_url",
        "type": "string"
+      },
+      {
+       "name": "qr",
+       "type": "string"
       }
      ]
     }

@@ -9,7 +9,7 @@
 	import { auth, initAuth, loadMe, logout } from '#lib/auth.svelte.ts';
 	import { co, loadCompanies, resetCompanies, switchCompany } from '#lib/company.svelte.ts';
 	import { initTheme, theme, toggleTheme } from '#lib/theme.svelte.ts';
-	import { getToken } from '#lib/api.ts';
+	import { getToken, setToken } from '#lib/api.ts';
 	import { menu } from '#lib/menu.ts';
 	import EmptyBg from '#lib/EmptyBg.svelte';
 	import SelectSearch from '#lib/SelectSearch.svelte';
@@ -189,7 +189,7 @@
 	});
 
 	const isPublic = $derived(publicPaths.includes(page.url.pathname));
-	const shell = $derived(!!auth.account && co.ready && co.list.length > 0 && !isPublic && page.url.pathname !== '/accept-invite' && page.url.pathname !== '/company/new');
+	const shell = $derived(!!auth.account && co.ready && co.list.length > 0 && !isPublic && page.url.pathname !== '/accept-invite');
 	const title = $derived.by(() => {
 		const w = shell ? wins.find((x) => x.id === activeId && !x.min) : undefined;
 		return w ? `${t(w.label)} · ${t('app.name')}` : t('app.name');
@@ -217,7 +217,11 @@
 			if (!isPublic) goto('/login');
 			return;
 		}
-		if (!co.ready) { loadCompanies(); return; }
+		if (!co.ready) {
+			// Alamat langsung /company/new: dibuka sebagai tab, kecuali untuk perusahaan pertama (belum ada meja kerja).
+			loadCompanies().then(() => { if (!embedded && co.list.length && path === '/company/new') { openWin(path, 'win.addCompany', 'circle-plus'); goto('/'); } });
+			return;
+		}
 		const pending = sessionStorage.getItem('pendingInvite');
 		if (pending && path !== '/accept-invite') goto(`/accept-invite?token=${encodeURIComponent(pending)}`);
 		else if (!co.list.length && path !== '/company/new' && path !== '/accept-invite' && !isPublic) goto('/company/new');
@@ -230,10 +234,21 @@
 	});
 	async function change(e: Event) {
 		await switchCompany((e.target as HTMLSelectElement).value);
+		entered();
+	}
+	function entered() {
 		client.clear();
 		notify('success', `${t('alert.switched')}: ${co.list.find((c) => c.id === co.active)?.name ?? ''}`);
 		goto('/');
 	}
+	// Dipanggil jendela Tambah Perusahaan: token baru harus dipakai induk juga, lalu semua jendela dimuat ulang.
+	if (!embedded) (window as any).__siakCreated = async (token: string) => {
+		setToken(token);
+		await loadCompanies();
+		const w = wins.find((x) => x.href === '/company/new');
+		if (w) closeWin(w.id);
+		entered();
+	};
 	async function out() {
 		await logout();
 		client.clear();
@@ -333,7 +348,7 @@
 											{#each co.list as c}<option class="bg-white" value={c.id}>{c.code ? `[${c.code}] ` : ''}{c.name}</option>{/each}
 										</select>
 									</label>
-									<a href="/company/new" class="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-primary-900 hover:bg-primary-50"><i class="icon-plus"></i>{t('win.addCompany')}</a>
+									<button type="button" onclick={() => openWin('/company/new', 'win.addCompany', 'circle-plus')} class="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-primary-900 hover:bg-primary-50"><i class="icon-plus"></i>{t('win.addCompany')}</button>
 								</div>
 								<div class="relative min-w-56 flex-1">
 									<i class="icon-search pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>

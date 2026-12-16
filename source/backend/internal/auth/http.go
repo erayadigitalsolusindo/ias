@@ -1,9 +1,12 @@
 package auth
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"image/png"
 	"log/slog"
 	"net"
 	"net/http"
@@ -12,6 +15,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/pquerna/otp"
 	"github.com/redis/go-redis/v9"
 )
 
@@ -303,7 +307,29 @@ func (h *Handler) mfaSetup(w http.ResponseWriter, r *http.Request) {
 		h.mapErr(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"secret": secret, "otpauth_url": url})
+	qr, err := qrDataURI(url)
+	if err != nil {
+		h.mapErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"secret": secret, "otpauth_url": url, "qr": qr})
+}
+
+// qrDataURI renders the otpauth URL server-side so the secret never goes to a third-party QR service.
+func qrDataURI(url string) (string, error) {
+	k, err := otp.NewKeyFromURL(url)
+	if err != nil {
+		return "", err
+	}
+	img, err := k.Image(264, 264)
+	if err != nil {
+		return "", err
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		return "", err
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(b.Bytes()), nil
 }
 
 func (h *Handler) mfaEnable(w http.ResponseWriter, r *http.Request) {

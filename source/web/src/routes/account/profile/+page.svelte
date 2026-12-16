@@ -152,7 +152,7 @@
 						</div>
 						<div class="space-y-3 pt-3">
 							{@render method('shield-check', t('sec.mfa'), a.has_password ? t('prof.mfaHint') : t('sec.mfa.sso'), a.mfa_enabled, t(a.mfa_enabled ? 'sec.mfa.on' : 'sec.mfa.off'))}
-							<a href="/account/security" class="inline-flex items-center gap-1.5 text-sm text-orange-700 hover:underline">{t('prof.security')}<i class="icon-arrow-right"></i></a>
+							<a href="/account/security" class="inline-flex items-center rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700"><i class="icon-shield-check mr-1.5"></i>{t('prof.security')}</a>
 						</div>
 					</div>
 				</section>
