@@ -25,6 +25,6 @@
 </div>
 
 <style>
-	.bg { background: linear-gradient(#4a92d0, #b4dcf5 45%, #fdf1d8 60%, #3f7a5a); }
+	.bg { background: linear-gradient(#4a92d0, #b4dcf5 45%, #fdf1d8 55%, #3a87c0 56%, #6cc9c6 68%, #eddcb3 74%); }
 	:global(:root[data-theme='dark']) .bg { background: linear-gradient(#040a1c, #10264f 45%, #2a4470 55%, #0b2447 62%, #1b2130); }
 </style>

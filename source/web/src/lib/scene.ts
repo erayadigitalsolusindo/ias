@@ -1,8 +1,8 @@
-// Latar 3D meja kerja (Three.js): pegunungan siang dan pantai malam dengan tenda serta api unggun.
+// Latar 3D meja kerja (Three.js): pantai dengan tenda; siang ada orang bekerja di laptop, malam ada api unggun.
 // Dimuat dengan import dinamis dari EmptyBg.svelte supaya tidak membebani halaman lain.
 import {
-	AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, DodecahedronGeometry, DoubleSide, Fog, Group,
-	HemisphereLight, InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry, PointLight, Points, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderer
+	AdditiveBlending, AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, CylinderGeometry, DirectionalLight, DodecahedronGeometry, DoubleSide, Group,
+	HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PointLight, Points, Scene, ShaderMaterial, ShadowMaterial, SphereGeometry, Vector2, Vector3, WebGLRenderer
 } from 'three';
 
 const NOISE = `
@@ -21,7 +21,7 @@ void main(){
 	c+=vec3(1.,.86,.55)*exp(-d*5.)*.42;
 	float a=atan(s.y,s.x); c+=vec3(1.,.9,.65)*exp(-d*2.8)*.16*smoothstep(.35,.9,noise(vec2(a*5.,uTime*.06)));
 	vec2 q=vec2((vUv.x-.5)*uAspect,1.)/(max(vUv.y-uHor,0.)+.16)*vec2(1.5,1.1)+vec2(uTime*.012,0.);
-	float n=fbm(q),m=fbm(q+vec2(-.12,.1)); float cl=smoothstep(.5,.78,n)*smoothstep(.04,.25,h);
+	float n=fbm(q),m=fbm(q+vec2(-.12,.1)); float cl=smoothstep(.45,.72,n)*smoothstep(.04,.25,h);
 	c=mix(c,mix(vec3(.80,.87,.94),vec3(1.),clamp(.75+(n-m)*3.2,0.,1.)),cl*.92);
 	c=mix(c,vec3(1.,1.,.96),smoothstep(.052,.04,d));
 	gl_FragColor=vec4(c,1.);
@@ -50,18 +50,21 @@ void main(){
 }`;
 
 const SHORE_VERT = `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
-const SHORE = `precision highp float; varying vec3 vW; uniform float uTime,uFlick; uniform vec3 uFire; uniform vec2 uRes; ${NOISE}
+const SHORE = `precision highp float; varying vec3 vW; uniform float uTime,uFlick,uDay; uniform vec3 uFire; uniform vec2 uRes; ${NOISE}
 void main(){
 	vec2 p=vW.xz; float sx=gl_FragCoord.x/uRes.x, far=smoothstep(-18.,-90.,p.y);
 	float line=-2.2+.5*sin(p.x*.28)+.3*sin(p.x*.63+1.3), swash=line+.55*sin(uTime*.55+p.x*.12)+.25*noise(vec2(p.x*1.4,uTime*.25));
 	// laut
 	float r=noise(vec2(p.x*1.1+uTime*.25,p.y*2.6-uTime*.5))*.6+noise(vec2(p.x*3.1-uTime*.3,p.y*6.+uTime*.6))*.4;
 	vec3 sea=mix(vec3(.03,.10,.19),vec3(.05,.13,.25),r); sea=mix(sea,vec3(.15,.26,.43),far);
+	vec3 daySea=mix(mix(vec3(.05,.40,.58),vec3(.11,.52,.68),r),vec3(.42,.80,.78),smoothstep(-7.,0.,p.y-line)*.8); daySea=mix(daySea,vec3(.22,.53,.76),far);
+	sea=mix(sea,daySea,uDay);
 	float col=exp(-pow((sx-.9)*(9.+far*8.),2.)); sea+=vec3(.75,.84,1.)*col*smoothstep(.52,.8,r)*(.9-.3*far);
 	sea+=vec3(.12,.17,.25)*smoothstep(.72,.95,noise(vec2(p.x*.5,p.y*1.6+uTime*.7)))*(1.-far);
 	// pasir, basah di dekat air
 	float g=fbm(p*1.3)*.5+hash(floor(p*70.))*.12; vec3 sand=mix(vec3(.10,.105,.14),vec3(.185,.18,.205),g);
-	sand=mix(vec3(.055,.075,.115),sand,smoothstep(0.,1.3,p.y-line-.5));
+	sand=mix(sand,mix(vec3(.80,.69,.50),vec3(.96,.88,.71),g*1.5),uDay);
+	sand=mix(mix(vec3(.055,.075,.115),vec3(.64,.54,.39),uDay),sand,smoothstep(0.,1.3,p.y-line-.5));
 	float fd=length(vW-uFire); sand+=vec3(1.,.42,.12)*(.35+g)*uFlick*1.5/(1.+fd*fd*.75);
 	float k=smoothstep(-.06,.06,p.y-swash); vec3 c=mix(sea,sand,k);
 	float foam=smoothstep(.3,0.,abs(p.y-swash))*(.45+.55*noise(p*5.+uTime*.3))+.5*smoothstep(.12,0.,abs(p.y-swash+1.5+.3*sin(p.x*.5+uTime*.4)))*noise(p*vec2(1.5,4.));
@@ -86,77 +89,23 @@ void main(){ float t=fract(uTime*(.16+.14*fract(seed*7.3))+seed); vec3 p=vec3((f
 	vec4 m=modelViewMatrix*vec4(p,1.); gl_PointSize=uScale*(.018+.03*fract(seed*3.7))/-m.z; gl_Position=projectionMatrix*m; }`;
 const EMBER = `precision highp float; varying float vA; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(vec3(1.,.55,.18)*smoothstep(.5,.1,d)*vA,1.); }`;
 
-// Derau nilai 2D di CPU untuk bentuk gunung.
+// Derau nilai 2D di CPU untuk variasi batu dan kedip api.
 const h2 = (x: number, y: number) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
 function n2(x: number, y: number) {
 	const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
 	return (h2(i, j) * (1 - a) + h2(i + 1, j) * a) * (1 - b) + (h2(i, j + 1) * (1 - a) + h2(i + 1, j + 1) * a) * b;
 }
-function ridged(x: number, y: number) {
-	let v = 0, a = 0.5, w = 1;
-	for (let k = 0; k < 6; k++) { const r = 1 - Math.abs(2 * n2(x, y) - 1), q = r * r * w; v += q * a; w = Math.min(1, q * 1.6); x = x * 2.03 + 5.2; y = y * 2.03 + 1.7; a *= 0.5; }
-	return v;
-}
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-// Lembah di depan, barisan gunung di belakang.
-const height = (x: number, z: number) => n2(x * 0.09 + 3, z * 0.12) * 2.6 - 1.6 + smooth(-16, -52, z) * (ridged(x * 0.026 + 1.7, z * 0.03) * 25 - 2);
 
-function dayScene() {
-	const scene = new Scene(), camera = new PerspectiveCamera(40, 1, 0.1, 300);
-	scene.fog = new Fog(0xc9dfee, 24, 118);
-	const geo = new PlaneGeometry(230, 96, 260, 120).rotateX(-Math.PI / 2).translate(0, 0, -42);
-	const pos = geo.attributes.position as BufferAttribute, col = new Float32Array(pos.count * 3), c = new Color(), e = 0.6;
-	const grass = new Color(0x2f6a4a), meadow = new Color(0x5d8f58), rock = new Color(0x71839a), snow = new Color(0xffffff);
-	for (let i = 0; i < pos.count; i++) {
-		const x = pos.getX(i), z = pos.getZ(i), y = height(x, z), slope = Math.hypot(height(x + e, z) - y, height(x, z + e) - y) / e;
-		pos.setY(i, y);
-		c.copy(grass).lerp(meadow, n2(x * 0.2, z * 0.2)).lerp(rock, smooth(3.5, 8, y + slope * 1.5)).lerp(snow, smooth(9, 12.5, y + n2(x * 0.5, z * 0.5) * 2.5) * (1 - 0.45 * smooth(1.1, 2.4, slope)));
-		c.toArray(col, i * 3);
-	}
-	geo.setAttribute('color', new BufferAttribute(col, 3));
-	geo.computeVertexNormals();
-	scene.add(new Mesh(geo, new MeshStandardMaterial({ vertexColors: true, roughness: 1 })));
-
-	const N = 620, pines = new InstancedMesh(new ConeGeometry(0.42, 1.7, 6).translate(0, 0.8, 0), new MeshStandardMaterial({ color: 0x1f5140, roughness: 1, flatShading: true }), N), o = new Object3D();
-	for (let i = 0; i < N; i++) {
-		const x = (h2(i, 1) - 0.5) * 90, z = 3 - h2(i, 2) ** 1.4 * 40, k = 0.4 + h2(i, 3) * 0.7;
-		o.position.set(x, height(x, z) - 0.1, z); o.scale.set(k, k * (0.9 + h2(i, 4) * 0.5), k); o.updateMatrix(); pines.setMatrixAt(i, o.matrix);
-	}
-	scene.add(pines);
-	const sunLight = new DirectionalLight(0xfff0cf, 2.6); sunLight.position.set(40, 26, 14);
-	scene.add(sunLight, new HemisphereLight(0xcfe6ff, 0x55705a, 1.5));
-
-	const wing = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0.16, 0, 0, -0.16, 0.5, 0.05, -0.02, 0.5, 0.05, -0.02, 0, 0, -0.16, 1.05, -0.02, -0.2]), 3));
-	const mat = new MeshBasicMaterial({ color: 0x24404f, side: DoubleSide, fog: false });
-	const birds = Array.from({ length: 11 }, (_, i) => {
-		const g = new Group(), l = new Mesh(wing, mat), r = new Mesh(wing, mat), side = i % 2 ? 1 : -1, row = Math.ceil(i / 2);
-		l.scale.x = -1; g.add(l, r); g.scale.setScalar(0.5 + h2(i, 8) * 0.16); g.rotation.set(0.5, -1.15, 0);
-		scene.add(g);
-		return { g, l, r, dx: -row * 1.15 + h2(i, 5) * 0.4, dy: -row * 0.28 * side * 0.6 + h2(i, 6) * 0.3, p: h2(i, 7) * 6 };
-	});
-	return {
-		scene, camera, sky: DAY_SKY, eye: new Vector3(0, 5.6, 15), look: new Vector3(0, 7.6, -20),
-		resize() {},
-		tick(t: number, aspect: number) {
-			const span = 9 * aspect + 7, x = ((t * 1.3) % (span * 2)) - span;
-			for (const b of birds) {
-				const f = Math.sin(t * 7 + b.p) * (0.55 + 0.35 * Math.sin(t * 0.8 + b.p)); // mengepak, sesekali melayang
-				b.l.rotation.z = -f; b.r.rotation.z = f;
-				b.g.position.set(x + b.dx, 12.4 + b.dy + Math.sin(t * 0.35) * 0.8 + Math.sin(t * 1.3 + b.p) * 0.08, -9);
-			}
-		}
-	};
-}
-
-function tent() {
+function tent(dark: boolean) {
 	const g = new Group(), W = 1.15, H = 1.62, L = 2.5, G = 0.42;
 	const tri = (...v: number[]) => { const b = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(v), 3)); b.computeVertexNormals(); return b; };
-	const cloth = new MeshStandardMaterial({ color: 0xc9793c, roughness: 0.95, side: DoubleSide, emissive: 0x3a1705, emissiveIntensity: 0.55 });
-	const flap = new MeshStandardMaterial({ color: 0xdd9450, roughness: 0.95, side: DoubleSide, emissive: 0x4a2008, emissiveIntensity: 0.6 });
+	const cloth = new MeshStandardMaterial({ color: 0xc9793c, roughness: 0.95, side: DoubleSide, emissive: 0x3a1705, emissiveIntensity: dark ? 0.55 : 0 });
+	const flap = new MeshStandardMaterial({ color: 0xdd9450, roughness: 0.95, side: DoubleSide, emissive: 0x4a2008, emissiveIntensity: dark ? 0.6 : 0 });
 	g.add(new Mesh(tri(-W, 0, 0, 0, H, 0, 0, H, -L, -W, 0, 0, 0, H, -L, -W, 0, -L), cloth), new Mesh(tri(W, 0, 0, 0, H, -L, 0, H, 0, W, 0, 0, W, 0, -L, 0, H, -L), cloth), new Mesh(tri(-W, 0, -L, 0, H, -L, W, 0, -L), cloth));
-	// Pintu terbuka: dua lembar kain tersingkap, cahaya lentera di dalam.
+	// Pintu terbuka: dua lembar kain tersingkap, cahaya lentera di dalam saat malam.
 	g.add(new Mesh(tri(0, H, 0.01, -W, 0, 0.01, -G, 0, 0.16), flap), new Mesh(tri(0, H, 0.01, G, 0, 0.16, W, 0, 0.01), flap));
-	g.add(new Mesh(tri(-W * 0.9, 0.01, -0.5, W * 0.9, 0.01, -0.5, 0, H * 0.9, -0.5), new MeshBasicMaterial({ color: 0xf3a64e })));
+	g.add(new Mesh(tri(-W * 0.9, 0.01, -0.5, W * 0.9, 0.01, -0.5, 0, H * 0.9, -0.5), new MeshBasicMaterial({ color: dark ? 0xf3a64e : 0x5b351c })));
 	const wood = new MeshStandardMaterial({ color: 0x4a3220, roughness: 1 });
 	for (const z of [0.02, -L]) { const p = new Mesh(new CylinderGeometry(0.025, 0.025, H + 0.22, 6), wood); p.position.set(0, (H + 0.22) / 2, z); g.add(p); }
 	for (const [x, z] of [[-1.75, 0.35], [1.75, 0.35], [-1.75, -L - 0.2], [1.75, -L - 0.2]]) {
@@ -166,42 +115,98 @@ function tent() {
 	return g;
 }
 
-function nightScene() {
-	const scene = new Scene(), camera = new PerspectiveCamera(45, 1, 0.1, 300), fire = new Vector3(), uFlick = { value: 1 }, uTime = { value: 0 }, uRes = { value: new Vector2(1, 1) }, uScale = { value: 600 };
-	scene.add(new Mesh(new PlaneGeometry(260, 150).rotateX(-Math.PI / 2).translate(0, 0, -64), new ShaderMaterial({ vertexShader: SHORE_VERT, fragmentShader: SHORE, uniforms: { uTime, uFlick, uRes, uFire: { value: fire } } })));
-	const moon = new DirectionalLight(0x9fbcff, 0.75); moon.position.set(14, 12, 2);
-	scene.add(moon, new AmbientLight(0x33466e, 1.3));
+// Orang duduk di kursi lipat menghadap +z, mengetik di laptop di atas meja kecil.
+function worker() {
+	const g = new Group(), mat = (color: number) => new MeshStandardMaterial({ color, roughness: 0.9, side: DoubleSide });
+	const skin = mat(0xb97c55), shirt = mat(0xf4f1ea), pants = mat(0x2f4a68), hair = mat(0x2a1c15), straw = mat(0xdcb873), wood = mat(0x9a6b42), canvas = mat(0x2e7d78), metal = mat(0xb9c0c8), dark = mat(0x30353c);
+	const box = (w: number, h: number, d: number, m: MeshStandardMaterial, x: number, y: number, z: number, rx = 0) => { const b = new Mesh(new BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.x = rx; return b; };
+	const limb = (a: Vector3, b: Vector3, r: number, m: MeshStandardMaterial) => {
+		const l = new Mesh(new CapsuleGeometry(r, a.distanceTo(b), 4, 10), m);
+		l.position.copy(a).add(b).multiplyScalar(0.5); l.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), b.clone().sub(a).normalize()); return l;
+	};
+	const p = (x: number, y: number, z: number) => new Vector3(x, y, z);
+	g.add(box(0.52, 0.03, 0.46, canvas, 0, 0.4, 0.02), box(0.52, 0.5, 0.03, canvas, 0, 0.7, -0.26, -0.18));
+	g.add(box(0.78, 0.03, 0.46, wood, 0, 0.64, 0.64));
+	g.add(box(0.36, 0.018, 0.25, metal, 0, 0.665, 0.6), box(0.3, 0.004, 0.11, dark, 0, 0.676, 0.63), box(0.36, 0.25, 0.012, metal, 0, 0.785, 0.765, 0.3));
+	const screen = new Mesh(new PlaneGeometry(0.33, 0.22), new MeshBasicMaterial({ color: 0xd9efff })); screen.position.set(0, 0.784, 0.757); screen.rotation.set(-0.3, Math.PI, 0, 'YXZ'); g.add(screen);
+	for (const s of [-1, 1]) {
+		g.add(limb(p(s * 0.25, 0.02, -0.22), p(s * 0.25, 0.4, 0.22), 0.014, dark), limb(p(s * 0.25, 0.02, 0.22), p(s * 0.25, 0.94, -0.31), 0.014, dark));
+		g.add(limb(p(s * 0.34, 0.02, 0.46), p(s * 0.34, 0.62, 0.82), 0.014, wood), limb(p(s * 0.34, 0.02, 0.82), p(s * 0.34, 0.62, 0.46), 0.014, wood));
+		g.add(limb(p(s * 0.09, 0.5, -0.04), p(s * 0.12, 0.5, 0.4), 0.075, pants), limb(p(s * 0.12, 0.49, 0.41), p(s * 0.13, 0.12, 0.5), 0.055, pants), limb(p(s * 0.13, 0.04, 0.47), p(s * 0.14, 0.04, 0.6), 0.042, skin));
+		g.add(limb(p(s * 0.18, 0.96, -0.08), p(s * 0.25, 0.75, 0.12), 0.052, shirt));
+	}
+	g.add(limb(p(0, 0.55, -0.07), p(0, 0.9, -0.09), 0.16, shirt), limb(p(0, 1.04, -0.07), p(0, 1.14, -0.05), 0.048, skin));
+	const arms = [-1, 1].map((s) => { const a = new Group(); a.position.set(s * 0.25, 0.75, 0.12); a.add(limb(p(0, 0, 0), p(s * -0.16, -0.03, 0.4), 0.036, skin), limb(p(s * -0.16, -0.03, 0.4), p(s * -0.17, -0.04, 0.48), 0.03, skin)); g.add(a); return a; });
+	const head = new Group(), face = new Mesh(new SphereGeometry(0.12, 20, 16), skin), back = new Mesh(new SphereGeometry(0.127, 20, 16), hair);
+	face.scale.set(0.92, 1.12, 1); back.position.set(0, 0.025, -0.022); back.scale.set(0.95, 1.08, 0.98);
+	const nose = new Mesh(new SphereGeometry(0.018, 8, 8), skin); nose.position.set(0, -0.01, 0.122);
+	const brim = new Mesh(new CylinderGeometry(0.25, 0.27, 0.014, 28), straw), crown = new Mesh(new CylinderGeometry(0.105, 0.135, 0.12, 24), straw), band = new Mesh(new CylinderGeometry(0.133, 0.138, 0.03, 24), canvas);
+	brim.position.y = 0.08; crown.position.y = 0.145; band.position.y = 0.1;
+	head.add(face, back, nose, brim, crown, band); head.position.set(0, 1.25, -0.01); g.add(head);
+	return {
+		g,
+		tick(t: number) {
+			arms.forEach((a, i) => { a.rotation.x = 0.03 * Math.sin(t * 11 + i * 2.1) * smooth(-0.5, 0.2, Math.sin(t * 0.7)); }); // mengetik, sesekali berhenti membaca
+			head.rotation.set(0.24 + 0.03 * Math.sin(t * 0.9), 0.1 * Math.sin(t * 0.45), 0);
+		}
+	};
+}
 
-	const camp = tent(); camp.rotation.y = 0.5; scene.add(camp);
-	const pit = new Group(), bark = new MeshStandardMaterial({ color: 0x5a3a22, roughness: 1, emissive: 0x611c04, emissiveIntensity: 0.5 }), stone = new MeshStandardMaterial({ color: 0x6d6f78, roughness: 1, flatShading: true });
+function beachScene(dark: boolean) {
+	const scene = new Scene(), camera = new PerspectiveCamera(45, 1, 0.1, 300), fire = new Vector3(), uFlick = { value: dark ? 1 : 0 }, uTime = { value: 0 }, uRes = { value: new Vector2(1, 1) }, uScale = { value: 600 };
+	scene.add(new Mesh(new PlaneGeometry(260, 150).rotateX(-Math.PI / 2).translate(0, 0, -64), new ShaderMaterial({ vertexShader: SHORE_VERT, fragmentShader: SHORE, uniforms: { uTime, uFlick, uRes, uDay: { value: dark ? 0 : 1 }, uFire: { value: fire } } })));
+	const sun = new DirectionalLight(dark ? 0x9fbcff : 0xfff0d2, dark ? 0.75 : 3), sunDir = new Vector3(14, 12, 2); sun.position.copy(sunDir);
+	scene.add(sun, sun.target, dark ? new AmbientLight(0x33466e, 1.3) : new HemisphereLight(0xd6ecff, 0xe0c695, 1.7));
+
+	const camp = tent(dark); camp.rotation.y = 0.5; scene.add(camp);
+	const pit = new Group(), bark = new MeshStandardMaterial({ color: dark ? 0x5a3a22 : 0x3b332e, roughness: 1, emissive: 0x611c04, emissiveIntensity: dark ? 0.5 : 0 }), stone = new MeshStandardMaterial({ color: 0x6d6f78, roughness: 1, flatShading: true });
 	for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2, l = new Mesh(new CylinderGeometry(0.055, 0.075, 0.95, 7), bark); l.position.set(Math.cos(a) * 0.2, 0.2, Math.sin(a) * 0.2); l.rotation.set(Math.sin(a) * -0.95, 0, Math.cos(a) * 0.95); pit.add(l); }
 	for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2, s = new Mesh(new DodecahedronGeometry(0.11 + h2(i, 9) * 0.05), stone); s.position.set(Math.cos(a) * 0.58, 0.05, Math.sin(a) * 0.5); s.rotation.set(i, i * 2, i); pit.add(s); }
-	const add = { transparent: true, depthWrite: false, blending: AdditiveBlending };
-	const flame = new Mesh(new PlaneGeometry(1.25, 1.75).translate(0, 0.9, 0), new ShaderMaterial({ vertexShader: UV_VERT, fragmentShader: FLAME, uniforms: { uTime }, ...add }));
-	const glow = new Mesh(new PlaneGeometry(5.4, 5.4).translate(0, 0.7, -0.15), new ShaderMaterial({ vertexShader: UV_VERT, fragmentShader: GLOW, uniforms: { uFlick }, ...add, depthTest: false }));
-	const eg = new BufferGeometry(), seeds = Float32Array.from({ length: 46 }, (_, i) => h2(i, 21));
-	eg.setAttribute('position', new BufferAttribute(new Float32Array(46 * 3), 3)); eg.setAttribute('seed', new BufferAttribute(seeds, 1));
-	const embers = new Points(eg, new ShaderMaterial({ vertexShader: EMBER_VERT, fragmentShader: EMBER, uniforms: { uTime, uScale }, ...add })); embers.frustumCulled = false; embers.position.y = 0.4;
-	const light = new PointLight(0xff8136, 20, 16, 1.7); light.position.set(0, 0.85, 0.35);
-	pit.add(glow, flame, embers, light); scene.add(pit);
+	scene.add(pit);
+	let light: PointLight | undefined, person: ReturnType<typeof worker> | undefined;
+	if (dark) {
+		const add = { transparent: true, depthWrite: false, blending: AdditiveBlending };
+		const flame = new Mesh(new PlaneGeometry(1.25, 1.75).translate(0, 0.9, 0), new ShaderMaterial({ vertexShader: UV_VERT, fragmentShader: FLAME, uniforms: { uTime }, ...add }));
+		const glow = new Mesh(new PlaneGeometry(5.4, 5.4).translate(0, 0.7, -0.15), new ShaderMaterial({ vertexShader: UV_VERT, fragmentShader: GLOW, uniforms: { uFlick }, ...add, depthTest: false }));
+		const eg = new BufferGeometry(), seeds = Float32Array.from({ length: 46 }, (_, i) => h2(i, 21));
+		eg.setAttribute('position', new BufferAttribute(new Float32Array(46 * 3), 3)); eg.setAttribute('seed', new BufferAttribute(seeds, 1));
+		const embers = new Points(eg, new ShaderMaterial({ vertexShader: EMBER_VERT, fragmentShader: EMBER, uniforms: { uTime, uScale }, ...add })); embers.frustumCulled = false; embers.position.y = 0.4;
+		light = new PointLight(0xff8136, 20, 16, 1.7); light.position.set(0, 0.85, 0.35);
+		pit.add(glow, flame, embers, light);
+	} else {
+		const ash = new Mesh(new CircleGeometry(0.46, 24).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0x77706a, roughness: 1 })); ash.position.y = 0.015; pit.add(ash);
+		person = worker(); person.g.rotation.y = 0.95; scene.add(person.g);
+		for (const o of [camp, pit, person.g]) o.traverse((m) => { m.castShadow = m.receiveShadow = true; });
+		// Pasir memakai shader sendiri, jadi bayangan ditangkap bidang transparan di atasnya.
+		const shade = new Mesh(new PlaneGeometry(60, 12).rotateX(-Math.PI / 2).translate(0, 0.01, 4), new ShadowMaterial({ color: 0x3a2a18, opacity: 0.38 })); shade.receiveShadow = true; scene.add(shade);
+		const c = sun.shadow.camera; c.left = c.bottom = -6; c.right = c.top = 6; c.far = 40;
+		sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.02;
+	}
 	return {
-		scene, camera, sky: NIGHT_SKY, eye: new Vector3(0, 2.1, 9), look: new Vector3(0, 2.75, -10),
+		scene, camera, sky: dark ? NIGHT_SKY : DAY_SKY, eye: new Vector3(0, 2.1, 9), look: new Vector3(0, 2.75, -10),
 		resize(aspect: number, w: number, hgt: number) {
 			// Tenda dan api di tepi kiri supaya tidak tertutup jendela di tengah.
 			camp.position.set(-3.15 * aspect * 0.8, 0, 1.5); pit.position.set(-2.45 * aspect * 0.66, 0, 3.1); fire.copy(pit.position).setY(0.5);
+			person?.g.position.set(camp.position.x + Math.min(2.2, 1.5 + aspect * 0.5), 0, 1.3); // merapat di layar sempit supaya laptop tidak terpotong
+			sun.target.position.copy(camp.position); sun.position.copy(camp.position).add(sunDir);
 			uRes.value.set(w, hgt); uScale.value = hgt * 1.2;
 		},
-		tick(t: number) { uTime.value = t; uFlick.value = 0.85 + 0.16 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.1 * n2(t * 7, 3); light.intensity = 20 * uFlick.value; }
+		tick(t: number) {
+			uTime.value = t; person?.tick(t);
+			if (!light) return;
+			uFlick.value = 0.85 + 0.16 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.1 * n2(t * 7, 3); light.intensity = 20 * uFlick.value;
+		}
 	};
 }
 
 export function createScene(canvas: HTMLCanvasElement, opts: { dark: () => boolean; paused: () => boolean }) {
 	const gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
 	gl.autoClear = false;
+	gl.shadowMap.enabled = true;
 	gl.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 	const still = matchMedia('(prefers-reduced-motion: reduce)').matches, worlds: Record<string, ReturnType<typeof make>> = {}, mouse = new Vector2(), drift = new Vector2(), v = new Vector3();
 	function make(dark: boolean) {
-		const w = dark ? nightScene() : dayScene(), u = { uTime: { value: 0 }, uAspect: { value: 1 }, uHor: { value: 0.5 } };
+		const w = beachScene(dark), u = { uTime: { value: 0 }, uAspect: { value: 1 }, uHor: { value: 0.5 } };
 		const sky = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({ vertexShader: SKY_VERT, fragmentShader: w.sky, uniforms: u, depthTest: false, depthWrite: false }));
 		sky.frustumCulled = false; sky.renderOrder = -1; w.scene.add(sky);
 		return { ...w, u };
@@ -222,7 +227,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { dark: () => boole
 		s.camera.position.set(s.eye.x + drift.x * 0.35, s.eye.y - drift.y * 0.15, s.eye.z);
 		s.camera.lookAt(s.look); s.camera.updateMatrixWorld();
 		s.u.uTime.value = t; s.u.uAspect.value = aspect; s.u.uHor.value = v.set(0, s.camera.position.y, -1000).project(s.camera).y * 0.5 + 0.5;
-		s.tick(t, aspect);
+		s.tick(t);
 		gl.clear(); gl.render(s.scene, s.camera);
 	}
 	const move = (e: PointerEvent) => mouse.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
