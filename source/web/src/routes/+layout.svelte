@@ -49,7 +49,7 @@
 	let cat = $state<Key | ''>('');
 	let langEl = $state<HTMLDialogElement>();
 	// Menu yang boleh dilihat; pencarian mencakup judul dan keterangan di semua kelompok.
-	const allowed = $derived(menu.map((g) => ({ ...g, items: g.items.filter((i) => (i.operator ? perms.operator : !i.module || can(i.module))) })).filter((g) => g.items.length));
+	const allowed = $derived(menu.map((g) => ({ ...g, items: g.items.filter((i) => (i.operator ? perms.operator : i.owner ? perms.role === 'owner' : !i.module || can(i.module))) })).filter((g) => g.items.length));
 	const shown = $derived.by(() => {
 		const s = q.trim().toLowerCase();
 		if (!s) return allowed.filter((g) => !cat || g.label === cat);

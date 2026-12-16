@@ -52,6 +52,12 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Put("/api/accounts/{id}", h.updateAccount)
 		r.Delete("/api/accounts/{id}", h.deleteAccount)
 		r.Post("/api/accounts/template", h.template)
+		r.Get("/api/accounts/templates", h.coaTemplates)
+		r.Post("/api/accounts/templates", h.saveCOATemplate)
+		r.Delete("/api/accounts/templates/{id}", h.deleteCOATemplate)
+		r.Post("/api/accounts/templates/{id}/apply", h.applyCOATemplate)
+		r.Get("/api/company/clear", h.clearPreview)
+		r.Post("/api/company/clear/{module}", h.clearModule)
 		r.Get("/api/partners", h.partners)
 		r.Post("/api/partners", h.createPartner)
 		r.Put("/api/partners/{id}", h.updatePartner)
@@ -224,6 +230,60 @@ func done(w http.ResponseWriter, err error) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) coaTemplates(w http.ResponseWriter, r *http.Request) {
+	l, err := h.svc.COATemplates(r.Context(), claims(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"templates": l})
+}
+
+func (h *Handler) saveCOATemplate(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name string `json:"name"`
+	}
+	if !body(w, r, &in) {
+		return
+	}
+	id, err := h.svc.SaveCOATemplate(r.Context(), claims(r), in.Name)
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	write(w, 201, map[string]any{"id": id})
+}
+
+func (h *Handler) deleteCOATemplate(w http.ResponseWriter, r *http.Request) {
+	if id, ok := pathID(w, r); ok {
+		done(w, h.svc.DeleteCOATemplate(r.Context(), claims(r), id))
+	}
+}
+
+func (h *Handler) applyCOATemplate(w http.ResponseWriter, r *http.Request) {
+	if id, ok := pathID(w, r); ok {
+		done(w, h.svc.ApplyCOATemplate(r.Context(), claims(r), id))
+	}
+}
+
+func (h *Handler) clearPreview(w http.ResponseWriter, r *http.Request) {
+	l, err := h.svc.ClearPreview(r.Context(), claims(r))
+	if err != nil {
+		fail(w, err)
+		return
+	}
+	write(w, 200, map[string]any{"modules": l})
+}
+
+func (h *Handler) clearModule(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ConfirmName string `json:"confirm_name"`
+	}
+	if body(w, r, &in) {
+		done(w, h.svc.ClearModule(r.Context(), claims(r), chi.URLParam(r, "module"), in.ConfirmName))
+	}
 }
 
 func (h *Handler) accounts(w http.ResponseWriter, r *http.Request) {

@@ -1062,11 +1062,12 @@ func (s *Service) ApplyAdvance(ctx context.Context, cl auth.Claims, receiptID, i
 				jl = append(jl, Line{AccountID: *loss, Debit: -diff})
 			}
 		}
-		if _, err := postAuto(ctx, tx, cl, d, "Alokasi uang muka", jl); err != nil {
+		jid, err := postAuto(ctx, tx, cl, d, "Alokasi uang muka", jl)
+		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO sales_allocations (company_id, receipt_id, invoice_id, amount, alloc_date, amount_foreign, fx_diff) VALUES ($1,$2,$3,$4::bigint/100.0,$5,$6::bigint/100.0,$7::bigint/100.0)`,
-			cl.Company, receiptID, invoiceID, int64(relief), d, int64(foreign), int64(diff)); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO sales_allocations (company_id, receipt_id, invoice_id, amount, alloc_date, amount_foreign, fx_diff, journal_id) VALUES ($1,$2,$3,$4::bigint/100.0,$5,$6::bigint/100.0,$7::bigint/100.0,$8)`,
+			cl.Company, receiptID, invoiceID, int64(relief), d, int64(foreign), int64(diff), jid); err != nil {
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "sales_receipt.apply", "sales_receipt", receiptID.String(), map[string]any{"invoice": invoiceID, "amount": amount.String()})

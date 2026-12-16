@@ -2,7 +2,7 @@ import type { Key } from '#lib/i18n/index.svelte.ts';
 
 // Keterangan tiap menu ada di kamus dengan kunci `d.<label>`.
 // Menu per modul: item tersembunyi bila pengguna tidak punya izin `view` modulnya.
-export type MenuItem = { href: string; icon: string; label: Key; module?: string; operator?: boolean };
+export type MenuItem = { href: string; icon: string; label: Key; module?: string; operator?: boolean; owner?: boolean };
 export const menu: { icon: string; label: Key; items: MenuItem[] }[] = [
 	{ icon: 'house', label: 'nav.dashboard', items: [{ href: '/', icon: 'house', label: 'nav.dashboard' }] },
 	{
@@ -100,7 +100,8 @@ export const menu: { icon: string; label: Key; items: MenuItem[] }[] = [
 			{ href: '/settings/billing', icon: 'wallet-cards', label: 'nav.billing', module: 'settings.billing' },
 			{ href: '/settings/api', icon: 'key-round', label: 'nav.api', module: 'settings.api' },
 			{ href: '/settings/members', icon: 'user-cog', label: 'nav.members', module: 'members.users' },
-			{ href: '/settings/activity', icon: 'history', label: 'nav.activity', module: 'audit' }
+			{ href: '/settings/activity', icon: 'history', label: 'nav.activity', module: 'audit' },
+			{ href: '/settings/danger', icon: 'triangle-alert', label: 'nav.danger', owner: true }
 		]
 	}
 ];

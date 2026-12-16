@@ -257,16 +257,8 @@ func (s *Service) ApplyTemplate(ctx context.Context, cl auth.Claims, key string)
 		return ErrInvalid
 	}
 	return s.co.Do(ctx, cl, "coa", "create", func(tx pgx.Tx) error {
-		var n int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM gl_accounts`).Scan(&n); err != nil {
-			return err
-		}
-		if n > 0 {
-			return ErrCOANotEmpty
-		}
-		// Anggota grup mewarisi COA bawaan dalam keadaan terkunci (tak bisa diubah/dihapus).
-		var locked bool
-		if err := tx.QueryRow(ctx, `SELECT company_type = 'group' FROM companies WHERE id = $1`, cl.Company).Scan(&locked); err != nil {
+		locked, err := emptyCOA(ctx, tx, cl.Company)
+		if err != nil {
 			return err
 		}
 		ids, pls := map[string]uuid.UUID{}, map[string]string{}

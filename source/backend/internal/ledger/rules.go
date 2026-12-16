@@ -23,6 +23,7 @@ var (
 	ErrAccountInUse   = errors.New("ACCOUNT_IN_USE")
 	ErrAccountLocked  = errors.New("ACCOUNT_LOCKED") // akun must-have/terkunci: tak boleh dihapus/dinonaktifkan/diubah
 	ErrCOANotEmpty    = errors.New("COA_NOT_EMPTY")
+	ErrClearBlocked   = errors.New("CLEAR_BLOCKED")
 
 	ErrRateMissing        = errors.New("FX_RATE_MISSING")
 	ErrFXCurrency         = errors.New("FX_CURRENCY_INVALID")
@@ -242,7 +243,7 @@ func parseDate(s string) (time.Time, error) { return time.Parse("2006-01-02", s)
 
 // domainErrs adalah galat aturan bisnis: dikirim sebagai HTTP 422 dengan kodenya (kunci i18n err.<KODE>).
 var domainErrs = []error{ErrUnbalanced, ErrMinLines, ErrPeriodClosed, ErrNoPeriod, ErrAccountInvalid, ErrJournalPosted, ErrAccountInUse, ErrAccountLocked,
-	ErrCOANotEmpty, ErrPeriodOrder, ErrPeriodDrafts, ErrAlreadyReversed, ErrNotPosted, ErrOpeningPeriod,
+	ErrCOANotEmpty, ErrClearBlocked, ErrPeriodOrder, ErrPeriodDrafts, ErrAlreadyReversed, ErrNotPosted, ErrOpeningPeriod,
 	ErrClosingNothing, ErrClosingStale, ErrEquityAccount, ErrImportTooLarge, ErrImportTooManyRows, ErrImportEmpty, ErrImportHeader, ErrImportInvalidRows, ErrInUse, ErrTaxDisabled, ErrSalesSettings, ErrNoTaxCode, ErrOverAllocated, ErrQuoteLocked, ErrMailUnavailable, ErrPurchaseSettings, ErrOrderLocked,
 	ErrStockInsufficient, ErrWarehouseRequired, ErrStockReturn, ErrStockItem, ErrBOMEmpty, ErrBatchRequired, ErrBatchInsufficient, ErrInventorySettings,
 	ErrRateMissing, ErrFXCurrency, ErrFXCurrencyMismatch, ErrFXSettings, ErrNothingToRevalue,

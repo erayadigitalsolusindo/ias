@@ -21,6 +21,7 @@
 ## Konvensi
 - `company_id` & user dari token di server, bukan body. Akses data tenant hanya lewat `db.WithCompany`.
 - Uang `NUMERIC(18,2)`; satu use-case = satu transaksi; aturan bisnis di service Go, bukan trigger; jurnal posted immutable; log aktivitas append-only dalam transaksi yang sama.
+- Pengecualian sadar: **Danger Zone** (`ledger/clear.go`, khusus pemilik) menghapus data per modul termasuk jurnal posted dan mutasi stok, hanya lewat fungsi DB `clear_journals`/`clear_stock_moves`. Tabel dokumen atau jurnal otomatis baru wajib didaftarkan di `clearModules`.
 - Tabel bertenant: `company_id uuid NOT NULL`, `ENABLE ROW LEVEL SECURITY`, policy memakai `NULLIF(current_setting('app.company_id', true), '')::uuid` (tanpa NULLIF, koneksi pool yang pernah dipakai error cast).
 - Dua jenis tabel: **bertenant** (punya `company_id`, RLS, diakses lewat `db.WithCompany`/`company.Service.Do` yang juga memeriksa keanggotaan+izin) dan **direktori** (akun, organisasi, perusahaan, keanggotaan, undangan: tanpa RLS, dijaga service dengan filter akun/token). Perusahaan aktif ada di token (`cid`), diganti lewat `/api/session/company`.
 - Log aktivitas: `activity.Log` di tx yang sama; tabel hanya boleh INSERT/SELECT.

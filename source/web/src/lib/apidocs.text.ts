@@ -215,6 +215,12 @@ export const DESC: Record<string, Text> = {
 	'POST /api/me/mfa/disable': ['Mematikan MFA; kata sandi dan kode keduanya wajib.', 'Disables MFA; both the password and a code are required.'],
 
 	// ---- Perusahaan ----
+	'GET /api/company/clear': ['Danger Zone: jumlah data tiap modul dan penghalangnya. Hanya pemilik perusahaan, bukan kunci API.', 'Danger zone: data counts per module and what blocks clearing. Company owner only, not API keys.'],
+	'POST /api/company/clear/{module}': ['Menghapus permanen semua data satu modul beserta jurnalnya (tidak bisa dibatalkan). Hanya pemilik perusahaan. CLEAR_BLOCKED bila masih ada penghalang.', 'Permanently deletes all data of one module with its journals (cannot be undone). Company owner only. CLEAR_BLOCKED while something blocks it.'],
+	'GET /api/accounts/templates': ['Templat COA yang disimpan perusahaan ini.', 'COA templates saved by this company.'],
+	'POST /api/accounts/templates': ['Menyimpan seluruh COA saat ini sebagai templat. Nama harus unik.', 'Saves the whole current COA as a template. The name must be unique.'],
+	'DELETE /api/accounts/templates/{id}': ['Menghapus templat COA tersimpan; akun yang sudah ada tidak berubah.', 'Deletes a saved COA template; existing accounts are unchanged.'],
+	'POST /api/accounts/templates/{id}/apply': ['Mengisi COA dari templat tersimpan. Hanya bila COA kosong. Tanpa badan permintaan.', 'Fills the COA from a saved template. Only when the COA is empty. No request body.'],
 	'GET /api/companies': ['Semua perusahaan tempat akun ini menjadi anggota, beserta perannya dan perusahaan yang sedang aktif.', 'Every company this account belongs to, with its role and the currently active company.'],
 	'POST /api/companies': ['Membuat perusahaan baru dan menjadikan pemanggil pemiliknya. Jawabannya memuat token untuk perusahaan itu.', 'Creates a company and makes the caller its owner. The reply holds a token for that company.'],
 	'GET /api/company': ['Profil perusahaan aktif dan daftar langkah awal (onboarding).', 'Active company profile and its onboarding steps.'],
@@ -574,6 +580,7 @@ export const PATH_PARAMS: Record<string, Text> = {
 	id: ['Id data (UUID) dari endpoint daftar.', 'Record id (UUID) from the list endpoint.'],
 	year: ['Tahun buku, mis. 2026.', 'Fiscal year, e.g. 2026.'],
 	period: ['Masa, mis. 2026-01.', 'Period, e.g. 2026-01.'],
+	module: ['Modul: sales, purchase, inventory, assets, payroll, equity, journal, items, partners, atau coa.', 'Module: sales, purchase, inventory, assets, payroll, equity, journal, items, partners or coa.'],
 	code: ['Kode mata uang 3 huruf, mis. USD.', '3-letter currency code, e.g. USD.'],
 	source: ['Nama sistem pengirim, sama seperti saat mengirim.', 'Sending system name, as used when sending.'],
 	ref: ['Nomor transaksi di sistem Anda.', 'Transaction number in your system.'],
@@ -988,6 +995,7 @@ export const FIELDS: Record<string, Text> = {
 	otpauth_url: ['URL untuk kode QR autentikator.', 'URL for the authenticator QR code.'],
 	company_id: ['Id perusahaan.', 'Company id.'],
 	'DELETE /api/company#confirm_name': ['Nama perusahaan persis seperti tercatat (konfirmasi penghapusan).', 'Company name exactly as recorded (deletion confirmation).'],
+	'POST /api/company/clear/{module}#confirm_name': ['Nama perusahaan persis seperti tercatat (konfirmasi penghapusan).', 'Company name exactly as recorded (deletion confirmation).'],
 	'DELETE /api/company#force': ['true = tetap hapus walau webhook company.deleted belum diterima endpoint. Bawaan false.', 'true = delete even if an endpoint has not received the company.deleted webhook. Default false.'],
 	role_id: ['Id peran dari GET /api/company/roles.', 'Role id from GET /api/company/roles.'],
 	role: ['Kunci peran.', 'Role key.'],

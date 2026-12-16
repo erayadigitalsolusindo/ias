@@ -113,6 +113,156 @@
    ]
   },
   {
+   "method": "GET",
+   "path": "/api/accounts/templates",
+   "auth": "bearer",
+   "perms": [
+    "coa.accounts:view"
+   ],
+   "responses": [
+    {
+     "status": 200,
+     "fields": [
+      {
+       "name": "templates",
+       "type": "{COATemplate}[]"
+      }
+     ]
+    }
+   ],
+   "errors": [
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/templates",
+   "auth": "bearer",
+   "perms": [
+    "coa.accounts:create"
+   ],
+   "fields": [
+    {
+     "name": "name",
+     "type": "string"
+    }
+   ],
+   "responses": [
+    {
+     "status": 201,
+     "fields": [
+      {
+       "name": "id",
+       "type": "uuid"
+      }
+     ]
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/accounts/templates/{id}",
+   "auth": "bearer",
+   "perms": [
+    "coa.accounts:delete"
+   ],
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/accounts/templates/{id}/apply",
+   "auth": "bearer",
+   "perms": [
+    "coa.accounts:create"
+   ],
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    },
+    {
+     "status": 422,
+     "code": "COA_NOT_EMPTY"
+    }
+   ]
+  },
+  {
    "method": "PUT",
    "path": "/api/accounts/{id}",
    "auth": "bearer",
@@ -2333,6 +2483,84 @@
     {
      "status": 409,
      "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/company/clear",
+   "auth": "bearer",
+   "perms": [
+    "company.profile:edit"
+   ],
+   "responses": [
+    {
+     "status": 200,
+     "fields": [
+      {
+       "name": "modules",
+       "type": "{ClearStatus}[]"
+      }
+     ]
+    }
+   ],
+   "errors": [
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/company/clear/{module}",
+   "auth": "bearer",
+   "perms": [
+    "company.profile:edit"
+   ],
+   "fields": [
+    {
+     "name": "confirm_name",
+     "type": "string"
+    }
+   ],
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    },
+    {
+     "status": 422,
+     "code": "CLEAR_BLOCKED"
     }
    ]
   },
@@ -16195,6 +16423,25 @@
     "opt": true
    }
   ],
+  "COATemplate": [
+   {
+    "name": "id",
+    "type": "uuid"
+   },
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "accounts",
+    "type": "integer",
+    "note": "jumlah akun"
+   },
+   {
+    "name": "created_at",
+    "type": "datetime"
+   }
+  ],
   "CalendarMonth": [
    {
     "name": "period",
@@ -16390,6 +16637,31 @@
    {
     "name": "name",
     "type": "string"
+   }
+  ],
+  "ClearCount": [
+   {
+    "name": "name",
+    "type": "string",
+    "note": "nama tabel"
+   },
+   {
+    "name": "count",
+    "type": "integer"
+   }
+  ],
+  "ClearStatus": [
+   {
+    "name": "module",
+    "type": "string"
+   },
+   {
+    "name": "counts",
+    "type": "{ClearCount}[]"
+   },
+   {
+    "name": "blocked_by",
+    "type": "string[]"
    }
   ],
   "Company": [

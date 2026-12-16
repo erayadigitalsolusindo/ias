@@ -1010,11 +1010,12 @@ func (s *Service) ApplyPurchaseAdvance(ctx context.Context, cl auth.Claims, paym
 				jl = append(jl, Line{AccountID: *gain, Credit: -diff})
 			}
 		}
-		if _, err := postAuto(ctx, tx, cl, d, "Alokasi uang muka pembelian", jl); err != nil {
+		jid, err := postAuto(ctx, tx, cl, d, "Alokasi uang muka pembelian", jl)
+		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO purchase_allocations (company_id, payment_id, bill_id, amount, alloc_date, amount_foreign, fx_diff) VALUES ($1,$2,$3,$4::bigint/100.0,$5,$6::bigint/100.0,$7::bigint/100.0)`,
-			cl.Company, paymentID, billID, int64(relief), d, int64(foreign), int64(diff)); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO purchase_allocations (company_id, payment_id, bill_id, amount, alloc_date, amount_foreign, fx_diff, journal_id) VALUES ($1,$2,$3,$4::bigint/100.0,$5,$6::bigint/100.0,$7::bigint/100.0,$8)`,
+			cl.Company, paymentID, billID, int64(relief), d, int64(foreign), int64(diff), jid); err != nil {
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "purchase_payment.apply", "purchase_payment", paymentID.String(), map[string]any{"bill": billID, "amount": amount.String()})

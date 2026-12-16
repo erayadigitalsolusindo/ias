@@ -2,7 +2,7 @@
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import type { Key } from '#lib/i18n/index.svelte.ts';
-	import { ask } from '#lib/alerts.svelte.ts';
+	import { ask, notify } from '#lib/alerts.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
@@ -101,7 +101,24 @@
 		} catch (x) { formError = errKey(x); }
 	}
 	const remove = async (a: Acct) => (await ask(t('coa.confirmDelete'), 'danger')) && run(() => api(`/api/accounts/${a.id}`, undefined, 'DELETE'));
-	const template = (key: string) => run(() => api('/api/accounts/template', { template: key }));
+	// ---- templat: bawaan (jasa/dagang) dan simpanan perusahaan; keduanya hanya untuk COA kosong ----
+	type Tpl = { id: string; name: string; accounts: number; created_at: string };
+	const tq = createQuery(() => ({ queryKey: ['coa-templates', co.active], queryFn: () => api<{ templates: Tpl[] }>('/api/accounts/templates') }));
+	const templates = $derived(tq.data?.templates ?? []);
+	const grouped = $derived(co.list.find((c) => c.id === co.active)?.company_type === 'group');
+	let tplDlg = $state<HTMLDialogElement>(), tplName = $state(''), tplError = $state('');
+	const confirmApply = (name: string) => ask(`${t('coa.tpl.ask')} "${name}"? ${t('coa.tpl.askHint')}${grouped ? ` ${t('coa.tpl.askGroup')}` : ''}`);
+	const template = async (key: 'jasa' | 'dagang') => (await confirmApply(t(`coa.template.${key}`))) && run(() => api('/api/accounts/template', { template: key }), 'coa.tpl.applied');
+	const applyTpl = async (x: Tpl) => (await confirmApply(x.name)) && run(() => api(`/api/accounts/templates/${x.id}/apply`, {}), 'coa.tpl.applied');
+	async function tplDo(fn: () => Promise<unknown>) {
+		tplError = '';
+		try { await fn(); qc.invalidateQueries({ queryKey: ['coa-templates'] }); return true; } catch (x) { tplError = errKey(x) === 'err.conflict' ? 'coa.tpl.dup' : errKey(x); return false; }
+	}
+	async function saveTpl(e: Event) {
+		e.preventDefault();
+		if (await tplDo(() => api('/api/accounts/templates', { name: tplName }))) { tplName = ''; notify('success', t('coa.tpl.saved')); }
+	}
+	const removeTpl = async (x: Tpl) => (await ask(`${t('coa.tpl.del')} "${x.name}"?`, 'danger')) && tplDo(() => api(`/api/accounts/templates/${x.id}`, undefined, 'DELETE'));
 	const lock = $derived(!!(editing?.in_use || editing?.must_have));
 	const ph = (p: Pick) => ({ t: t(`coa.c.${p}.t` as Key), d: t(`coa.c.${p}.d` as Key), e: t(`coa.c.${p}.e` as Key) });
 </script>
@@ -133,6 +150,36 @@
 	{#if !folded.has(a.id) || filtering}{#each sub as c (c.id)}{@render node(c, depth + 1)}{/each}{/if}
 {/snippet}
 
+{#snippet tplList()}
+	<p class="text-sm font-semibold">{t('coa.tpl.mine')}</p>
+	<ul class="mt-2 divide-y divide-slate-100 rounded-lg border border-slate-200">
+		{#each templates as x (x.id)}
+			<li class="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+				<i class="icon-bookmark text-primary-700" aria-hidden="true"></i>
+				<span class="min-w-0 flex-1 break-words font-medium">{x.name} <span class="font-normal text-slate-500">· {x.accounts} {t('coa.count')}</span></span>
+				{#if can('coa.accounts', 'create') && !list.length}<button type="button" class="rounded border px-3 py-1.5 text-xs hover:bg-slate-100" onclick={() => applyTpl(x)}><i class="icon-clipboard-paste mr-1"></i>{t('coa.tpl.apply')}</button>{/if}
+				{#if can('coa.accounts', 'delete')}<button type="button" class="ic text-red-600" title={t('common.delete')} aria-label="{t('common.delete')}: {x.name}" onclick={() => removeTpl(x)}><i class="icon-trash-2"></i></button>{/if}
+			</li>
+		{:else}<li class="px-3 py-3 text-sm text-slate-500">{t('coa.tpl.none')}</li>{/each}
+	</ul>
+{/snippet}
+
+<dialog bind:this={tplDlg} aria-labelledby="tpl-title" class="m-auto w-[min(94vw,32rem)] rounded-2xl border border-slate-200 bg-white p-0 text-slate-800 shadow-2xl backdrop:bg-slate-950/50">
+	<div class="flex items-center justify-between border-b border-slate-200 px-5 py-3"><p id="tpl-title" class="font-semibold">{t('coa.tpl.title')}</p><button type="button" class="ic" title={t('win.close')} onclick={() => tplDlg?.close()}><i class="icon-x"></i></button></div>
+	<div class="space-y-4 p-5">
+		{#if can('coa.accounts', 'create')}
+			<form class="flex gap-2" onsubmit={saveTpl}>
+				<input bind:value={tplName} required maxlength="100" placeholder={t('coa.tpl.name')} aria-label={t('coa.tpl.name')} class="h-10 min-w-0 flex-1 border px-3 text-sm" />
+				<button disabled={!tplName.trim()} class="h-10 rounded bg-orange-600 px-4 text-sm text-white hover:bg-orange-700 disabled:opacity-50"><i class="icon-save mr-1.5"></i>{t('coa.tpl.save')}</button>
+			</form>
+			<p class="text-xs text-slate-500">{t('coa.tpl.hint')}</p>
+		{/if}
+		{#if tplError}<p class="text-sm text-red-600" role="alert">{te(tplError)}</p>{/if}
+		{@render tplList()}
+		<p class="text-xs text-slate-500">{t('coa.tpl.needEmpty')}</p>
+	</div>
+</dialog>
+
 <div class="mx-auto w-full p-4 sm:p-6">
 	<div class="flex flex-wrap items-end justify-between gap-3">
 		<div class="min-w-0">
@@ -144,6 +191,7 @@
 				<i class="icon-search pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
 				<input type="search" bind:value={search} placeholder={t('coa.search')} class="w-64 rounded-lg border bg-white py-2 pl-9 pr-3 text-sm" />
 			</div>
+			{#if list.length}<button class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-100" onclick={() => { tplError = ''; tplDlg?.showModal(); }}><i class="icon-bookmark"></i>{t('coa.tpl.title')}</button>{/if}
 			<a href="/opening" class="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-slate-100"><i class="icon-scale"></i>{t('coa.opening')}</a>
 			{#if can('coa.accounts', 'create')}<button class="inline-flex items-center gap-2 rounded-lg bg-orange-600 px-4 py-2 text-sm font-medium text-white shadow hover:bg-orange-700" onclick={() => openNew()}><i class="icon-plus"></i>{t('coa.add')}</button>{/if}
 		</div>
@@ -157,8 +205,10 @@
 			<h2 class="font-medium">{t('coa.template.title')}</h2>
 			<p class="mt-1 text-sm text-slate-600">{t('coa.template.hint')}</p>
 			<div class="mt-3 flex flex-wrap gap-2">
-				{#each ['jasa', 'dagang'] as k}<button class="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-slate-100" onclick={() => template(k)}><i class="icon-file-text"></i>{t(`coa.template.${k}` as 'coa.template.jasa')}</button>{/each}
+				{#each ['jasa', 'dagang'] as const as k}<button class="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm hover:bg-slate-100" onclick={() => template(k)}><i class="icon-file-text"></i>{t(`coa.template.${k}`)}</button>{/each}
 			</div>
+			{#if templates.length}<div class="mt-4 border-t border-slate-100 pt-4">{@render tplList()}</div>{/if}
+			{#if tplError}<p class="mt-3 text-sm text-red-600" role="alert">{te(tplError)}</p>{/if}
 		</section>
 	{/if}
 
