@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"siak/internal/auth"
@@ -19,7 +21,7 @@ type SPTLine struct {
 	Number  string `json:"number"`
 	Partner string `json:"partner"`
 	NPWP    string `json:"npwp"`
-	Kind    string `json:"kind"` // normal | pengganti
+	Kind    string `json:"kind"` // normal | pengganti | retur | tidak dikreditkan
 	DPP     Money  `json:"dpp"`
 	PPN     Money  `json:"ppn"`
 }
@@ -44,6 +46,7 @@ type SPTReport struct {
 	Period         string     `json:"period"`
 	OutNormal      SPTSection `json:"out_normal"`      // A1
 	OutReplacement SPTSection `json:"out_replacement"` // A2
+	OutReturns     SPTSection `json:"out_returns"`     // nota retur, bernilai negatif
 	InNormal       SPTSection `json:"in_normal"`       // B1
 	InReplacement  SPTSection `json:"in_replacement"`  // B2
 	InB3           SPTSection `json:"in_b3"`           // B3 (tidak dikreditkan)
@@ -60,6 +63,10 @@ type SPTReport struct {
 func (s *Service) SPTReport(ctx context.Context, cl auth.Claims, period string) (out SPTReport, err error) {
 	out.Period = strings.TrimSpace(period)
 	if !periodRe.MatchString(out.Period) {
+		return out, ErrInvalid
+	}
+	first, err := time.Parse("2006-01", out.Period)
+	if err != nil {
 		return out, ErrInvalid
 	}
 	err = s.co.Do(ctx, cl, "sales", "view", func(tx pgx.Tx) error {
@@ -108,12 +115,14 @@ func (s *Service) SPTReport(ctx context.Context, cl auth.Claims, period string) 
 			return err
 		}
 		// Nota retur mengurangi keluaran pada masa nota.
-		var returns Money
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(SUM((ppn*100)::bigint),0)::bigint FROM tax_return_notes
-			WHERE to_char(doc_date,'YYYY-MM')=$1`, out.Period).Scan(&returns); err != nil {
+		if out.OutReturns, err = lines(`SELECT to_char(r.doc_date,'YYYY-MM-DD'), r.number, COALESCE(t.buyer_name, p.name),
+			COALESCE(t.buyer_npwp, t.buyer_nik, p.npwp, ''), 'retur', -(r.dpp*100)::bigint, -(r.ppn*100)::bigint
+			FROM tax_return_notes r JOIN sales_invoices i ON i.id = r.sales_invoice_id JOIN partners p ON p.id = i.customer_id
+			LEFT JOIN tax_out_invoices t ON t.id = r.tax_out_invoice_id
+			WHERE to_char(r.doc_date,'YYYY-MM')=$1 ORDER BY r.doc_date, r.number`, out.Period); err != nil {
 			return err
 		}
-		out.OutputPPN = out.OutNormal.PPN + out.OutReplacement.PPN - returns
+		out.OutputPPN = out.OutNormal.PPN + out.OutReplacement.PPN + out.OutReturns.PPN
 		out.InputPPN = out.InNormal.PPN + out.InReplacement.PPN
 		out.Payable = out.OutputPPN - out.InputPPN
 
@@ -130,23 +139,25 @@ func (s *Service) SPTReport(ctx context.Context, cl auth.Claims, period string) 
 		// Rekonsiliasi akun pajak: saldo buku besar (jurnal posted) vs angka rekap.
 		out.GL = []SPTGL{}
 		links := []struct {
-			key, kind string
-			tax       Money
+			key    string
+			credit bool // sisi normal akun
+			tax    Money
 		}{
-			{"ppn_out", "credit", out.OutputPPN},
-			{"ppn_in", "debit", out.InputPPN},
-			{"pph", "credit", out.Withheld},
+			{"ppn_out", true, out.OutputPPN},
+			{"ppn_in", false, out.InputPPN},
+			{"pph", true, out.Withheld},
 		}
 		// Akun diambil dari pengaturan penjualan/pembelian yang ada.
-		acc := map[string]string{}
-		rows, err := tx.Query(ctx, `SELECT 'ppn_out', tax_account_id::text FROM sales_settings WHERE company_id=$1 AND tax_account_id IS NOT NULL
-			UNION ALL SELECT 'ppn_in', tax_account_id::text FROM purchase_settings WHERE company_id=$1 AND tax_account_id IS NOT NULL
-			UNION ALL SELECT 'pph', pph_account_id::text FROM purchase_settings WHERE company_id=$1 AND pph_account_id IS NOT NULL`, cl.Company)
+		acc := map[string]uuid.UUID{}
+		rows, err := tx.Query(ctx, `SELECT 'ppn_out', tax_account_id FROM sales_settings WHERE company_id=$1 AND tax_account_id IS NOT NULL
+			UNION ALL SELECT 'ppn_in', tax_account_id FROM purchase_settings WHERE company_id=$1 AND tax_account_id IS NOT NULL
+			UNION ALL SELECT 'pph', pph_account_id FROM purchase_settings WHERE company_id=$1 AND pph_account_id IS NOT NULL`, cl.Company)
 		if err != nil {
 			return err
 		}
 		for rows.Next() {
-			var k, v string
+			var k string
+			var v uuid.UUID
 			if err := rows.Scan(&k, &v); err != nil {
 				rows.Close()
 				return err
@@ -162,16 +173,12 @@ func (s *Service) SPTReport(ctx context.Context, cl auth.Claims, period string) 
 			if !ok {
 				continue
 			}
-			var code, name string
-			var book Money
-			if err := tx.QueryRow(ctx, `SELECT a.code, a.name,
-				COALESCE((SELECT sum(CASE WHEN $3='credit' THEN (l.credit-l.debit)*100 ELSE (l.debit-l.credit)*100 END)
-					FROM journal_lines l JOIN journals j ON j.id=l.journal_id
-					WHERE l.account_id=a.id AND j.status='posted' AND to_char(j.journal_date,'YYYY-MM')=$2),0)::bigint
-				FROM gl_accounts a WHERE a.id=$1`, id, out.Period, l.kind).Scan(&code, &name, &book); err != nil {
-				if err == pgx.ErrNoRows {
-					continue
-				}
+			code, name, err := accountLabel(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			book, err := taxBook(ctx, tx, id, l.credit, first, first.AddDate(0, 1, -1))
+			if err != nil {
 				return err
 			}
 			out.GL = append(out.GL, SPTGL{Key: l.key, Account: code, Name: name, Book: book, Tax: l.tax, Diff: book - l.tax})

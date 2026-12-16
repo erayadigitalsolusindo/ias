@@ -48,7 +48,7 @@ func run() error {
 	defer stop()
 
 	if err := db.Migrate(ctx, cfg.OwnerURL); err != nil {
-		alert(cfg.AlertWebhookURL, "SIAK API gagal start: migration gagal: "+err.Error())
+		alert(cfg.AlertWebhookURL, "Intelligent Accounting System API gagal start: migration gagal: "+err.Error())
 		return err
 	}
 	pool, err := db.Connect(ctx, cfg.DatabaseURL)

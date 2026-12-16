@@ -29,7 +29,7 @@ curl -sS -X "$METHOD" "${base}$URI" \\
 		case 'Node.js':
 			return `import { createHash, createHmac } from 'node:crypto';
 
-const KEY_ID = '${keyId}', SECRET = process.env.SIAK_SECRET;
+const KEY_ID = '${keyId}', SECRET = process.env.API_SECRET;
 const method = '${method}', uri = '${uri}', body = ${body ? `'${q(body).replace(/\\'/g, "\\'")}'` : "''"};
 
 const ts = Math.floor(Date.now() / 1000).toString();
@@ -44,7 +44,7 @@ console.log(res.status, await res.json());`;
 		case 'Python':
 			return `import hashlib, hmac, os, time, requests
 
-KEY_ID, SECRET = "${keyId}", os.environ["SIAK_SECRET"].encode()
+KEY_ID, SECRET = "${keyId}", os.environ["API_SECRET"].encode()
 method, uri, body = "${method}", "${uri}", b'${body.replace(/'/g, "\\'")}'
 
 ts = str(int(time.time()))
@@ -57,7 +57,7 @@ r = requests.request(method, "${base}" + uri, data=body or None, headers={
 print(r.status_code, r.json())`;
 		case 'PHP':
 			return `<?php
-$keyId = '${keyId}'; $secret = getenv('SIAK_SECRET');
+$keyId = '${keyId}'; $secret = getenv('API_SECRET');
 $method = '${method}'; $uri = '${uri}'; $body = '${body.replace(/'/g, "\\'")}';
 
 $ts = (string) time();
@@ -85,7 +85,7 @@ import (
 )
 
 func main() {
-	keyID, secret := "${keyId}", os.Getenv("SIAK_SECRET")
+	keyID, secret := "${keyId}", os.Getenv("API_SECRET")
 	method, uri, body := "${method}", "${uri}", \`${body}\`
 
 	ts := fmt.Sprint(time.Now().Unix())

@@ -43,7 +43,7 @@ func Load() (Config, error) {
 	}
 	c.WebBaseURL = get("WEB_BASE_URL", "http://localhost:5203")
 	c.SMTPAddr = get("SMTP_ADDR", "localhost:1027")
-	c.MailFrom = get("MAIL_FROM", "SIAK Accounting <noreply@localhost>")
+	c.MailFrom = get("MAIL_FROM", "Intelligent Accounting System <noreply@localhost>")
 	c.AlertWebhookURL = os.Getenv("ALERT_WEBHOOK_URL")
 	c.PaymentProvider = get("PAYMENT_PROVIDER", "sandbox")
 	c.FXProvider, c.FXAPIKey, c.FXBaseURL = get("FX_PROVIDER", "freecurrencyapi"), os.Getenv("FX_API_KEY"), os.Getenv("FX_BASE_URL")

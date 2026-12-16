@@ -20538,7 +20538,7 @@
    {
     "name": "kind",
     "type": "string",
-    "note": "normal | pengganti"
+    "note": "normal | pengganti | retur | tidak dikreditkan"
    },
    {
     "name": "dpp",
@@ -20563,6 +20563,11 @@
     "name": "out_replacement",
     "type": "{SPTSection}",
     "note": "A2"
+   },
+   {
+    "name": "out_returns",
+    "type": "{SPTSection}",
+    "note": "nota retur, bernilai negatif"
    },
    {
     "name": "in_normal",

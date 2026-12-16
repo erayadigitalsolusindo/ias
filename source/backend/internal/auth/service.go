@@ -98,9 +98,9 @@ func (s *Service) sendToken(ctx context.Context, id uuid.UUID, email, purpose st
 		return err
 	}
 	// Mail goes out after the DB write is committed (NFR-04); failure is logged, user can request again.
-	path, subj := "/verify-email", "Verifikasi email SIAK Accounting"
+	path, subj := "/verify-email", "Verifikasi email Intelligent Accounting System"
 	if purpose == "reset" {
-		path, subj = "/reset-password", "Atur ulang kata sandi SIAK Accounting"
+		path, subj = "/reset-password", "Atur ulang kata sandi Intelligent Accounting System"
 	}
 	body := fmt.Sprintf("Buka tautan berikut (berlaku %s):\n\n%s%s?token=%s\n\nAbaikan email ini bila Anda tidak memintanya.", ttl, s.cfg.WebBaseURL, path, tok)
 	if err := s.mail.Send(ctx, email, subj, body); err != nil {
@@ -349,7 +349,7 @@ func (s *Service) MFASetup(ctx context.Context, id uuid.UUID) (secret, url strin
 	if a.MFAEnabled || !a.HasPassword { // MFA hanya untuk akun SIAK berpassword; login Eraya mengikuti SSO
 		return "", "", ErrInvalidInput
 	}
-	k, err := totp.Generate(totp.GenerateOpts{Issuer: "SIAK Accounting", AccountName: a.Email})
+	k, err := totp.Generate(totp.GenerateOpts{Issuer: "Intelligent Accounting System", AccountName: a.Email})
 	if err != nil {
 		return "", "", err
 	}

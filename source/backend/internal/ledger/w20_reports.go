@@ -40,12 +40,36 @@ func glSum(ctx context.Context, tx pgx.Tx, account uuid.UUID, to time.Time) (Mon
 	return v, err
 }
 
-// glSumRange: Σ(debit − kredit) akun pada jurnal posted di dalam rentang tanggal.
-func glSumRange(ctx context.Context, tx pgx.Tx, account uuid.UUID, from, to time.Time) (Money, error) {
+// taxBook: pajak yang timbul menurut buku besar pada rentang tanggal, pada sisi normal akunnya.
+// Setoran dan kompensasi PPN tidak dihitung, karena menutup pajak yang sudah timbul (biasanya masa lalu).
+// Jurnal dianggap setoran bila bukan jurnal dokumen, mengurangi akun pajak, dan lawannya akun neraca selain
+// piutang/utang usaha. Yang tetap dihitung: lawan beban/pendapatan atau piutang/utang usaha (koreksi), dan
+// jurnal yang ikut membatalkan pendapatan/beban (retur tunai). Jurnal pembalik mengikuti jurnal asalnya.
+// shortcut: pembalik dari jurnal pembalik dinilai dari pembalik pertama, sampai kasus itu dipakai.
+func taxBook(ctx context.Context, tx pgx.Tx, account uuid.UUID, creditNormal bool, from, to time.Time) (Money, error) {
+	sign := 1
+	if creditNormal {
+		sign = -1
+	}
 	var v Money
-	err := tx.QueryRow(ctx, `SELECT COALESCE(SUM(((l.debit - l.credit)*100)::bigint), 0)::bigint
+	err := tx.QueryRow(ctx, `SELECT COALESCE(SUM((l.debit - l.credit)*100*$4::int), 0)::bigint
 		FROM journal_lines l JOIN journals j ON j.id = l.journal_id
-		WHERE l.account_id = $1 AND j.status = 'posted' AND j.journal_date BETWEEN $2 AND $3`, account, from, to).Scan(&v)
+		CROSS JOIN LATERAL (SELECT COALESCE(j.reverses_id, j.id) AS id) o
+		WHERE l.account_id = $1 AND j.status = 'posted' AND j.journal_date BETWEEN $2 AND $3
+		AND NOT (
+			(SELECT SUM(x.debit - x.credit)*$4::int FROM journal_lines x WHERE x.journal_id = o.id AND x.account_id = $1) < 0
+			AND NOT EXISTS (SELECT 1 FROM sales_invoices WHERE journal_id = o.id)
+			AND NOT EXISTS (SELECT 1 FROM purchase_bills WHERE journal_id = o.id)
+			AND NOT EXISTS (SELECT 1 FROM purchase_payments WHERE journal_id = o.id)
+			AND EXISTS (SELECT 1 FROM journal_lines x JOIN gl_accounts a ON a.id = x.account_id
+				WHERE x.journal_id = o.id AND x.account_id <> $1 AND (x.debit - x.credit)*$4::int > 0
+				AND a.class IN ('asset','liability','equity')
+				AND NOT EXISTS (SELECT 1 FROM sales_settings WHERE ar_account_id = a.id)
+				AND NOT EXISTS (SELECT 1 FROM purchase_settings WHERE ap_account_id = a.id))
+			AND NOT EXISTS (SELECT 1 FROM journal_lines x JOIN gl_accounts a ON a.id = x.account_id
+				WHERE x.journal_id = o.id AND (x.debit - x.credit)*$4::int < 0
+				AND ((a.class = 'revenue' AND x.debit > 0) OR (a.class = 'expense' AND x.credit > 0)))
+		)`, account, from, to, sign).Scan(&v)
 	return v, err
 }
 
@@ -263,7 +287,7 @@ func (s *Service) TaxRecap(ctx context.Context, cl auth.Claims, from, to string)
 		switch e := tx.QueryRow(ctx, settingsSelect).Scan(&ss.AR, &ss.Revenue, &ss.Tax, &ss.Advance, &ss.TermDays); {
 		case e == nil:
 			if ss.Tax != nil {
-				gl, err := glSumRange(ctx, tx, *ss.Tax, f, t)
+				gl, err := taxBook(ctx, tx, *ss.Tax, true, f, t)
 				if err != nil {
 					return err
 				}
@@ -271,7 +295,7 @@ func (s *Service) TaxRecap(ctx context.Context, cl auth.Claims, from, to string)
 				if err != nil {
 					return err
 				}
-				out.Output.AccountID, out.Output.AccountCode, out.Output.AccountName, out.Output.GL = ss.Tax, code, name, -gl
+				out.Output.AccountID, out.Output.AccountCode, out.Output.AccountName, out.Output.GL = ss.Tax, code, name, gl
 			}
 		case errors.Is(e, pgx.ErrNoRows):
 		default:
@@ -281,7 +305,7 @@ func (s *Service) TaxRecap(ctx context.Context, cl auth.Claims, from, to string)
 		switch e := tx.QueryRow(ctx, pSettingsSelect).Scan(&ps.AP, &ps.Expense, &ps.Tax, &ps.Advance, &ps.Cash, &ps.PPH, &ps.TermDays); {
 		case e == nil:
 			if ps.Tax != nil {
-				gl, err := glSumRange(ctx, tx, *ps.Tax, f, t)
+				gl, err := taxBook(ctx, tx, *ps.Tax, false, f, t)
 				if err != nil {
 					return err
 				}
@@ -314,7 +338,7 @@ func (s *Service) TaxRecap(ctx context.Context, cl auth.Claims, from, to string)
 			}
 			if ps.PPH != nil {
 				out.PPhAvailable = true
-				gl, err := glSumRange(ctx, tx, *ps.PPH, f, t)
+				gl, err := taxBook(ctx, tx, *ps.PPH, true, f, t)
 				if err != nil {
 					return err
 				}
@@ -322,7 +346,7 @@ func (s *Service) TaxRecap(ctx context.Context, cl auth.Claims, from, to string)
 				if err != nil {
 					return err
 				}
-				out.PPh.AccountID, out.PPh.AccountCode, out.PPh.AccountName, out.PPh.GL = ps.PPH, code, name, -gl
+				out.PPh.AccountID, out.PPh.AccountCode, out.PPh.AccountName, out.PPh.GL = ps.PPH, code, name, gl
 			}
 		case errors.Is(e, pgx.ErrNoRows):
 		default:

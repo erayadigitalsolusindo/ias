@@ -155,7 +155,7 @@
 			<label class="ml-auto flex items-center gap-1.5 text-xs text-slate-400" data-nofl><input type="checkbox" bind:checked={wrap} />{t('activity.wrap')}</label>
 		</div>
 		<div class="max-h-[65vh] min-h-64 overflow-auto p-3 leading-relaxed">
-			<p class="mb-2 break-all"><span class="text-emerald-400">siak@{company}</span><span class="text-slate-500">:</span><span class="text-sky-400">~/audit</span><span class="text-slate-500">$</span> <span class="text-slate-100">{cmd}</span></p>
+			<p class="mb-2 break-all"><span class="text-emerald-400">ias@{company}</span><span class="text-slate-500">:</span><span class="text-sky-400">~/audit</span><span class="text-slate-500">$</span> <span class="text-slate-100">{cmd}</span></p>
 			{#if first.isError}<p class="text-rose-400">error: {te(`err.${(first.error as { code?: string }).code}`)}</p>
 			{:else if first.isPending}<p class="text-slate-500">…</p>
 			{:else if !rows.length}<p class="text-slate-500">-- {t('activity.empty')} --</p>{/if}

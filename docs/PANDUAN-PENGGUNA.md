@@ -53,12 +53,12 @@ Modul pajak aktif setelah NPWP diisi dan status PKP ditandai di **Pengaturan →
 - **Bukti potong 1721-A1**: di bagian **Bukti potong 1721-A1** pilih tahun, isi tanggal terbit dan penandatangan, lalu **Terbitkan semua** (atau **Terbitkan** per karyawan). Hanya karyawan yang sudah punya perhitungan Desember. Nomor `A1/<tahun>/<urut>`. **Cetak / PDF** membuka dialog cetak browser (pilih Simpan sebagai PDF); **Unduh CSV** memuat semua slip tahun itu. Selama slip ada, perhitungan gaji tahun itu terkunci (`PAYROLL_A1_ISSUED`); hapus slipnya dulu untuk menghitung ulang. Tidak membuat jurnal.
 
 ### 4.5 Rekap, ekspor Coretax, kalender
-- **Rekap SPT** (`/tax/spt`, menu Penjualan): pilih masa. Tampil A1 (keluaran normal), A2 (pengganti), B1 (masukan dikreditkan), B2 (masukan pengganti — belum ada datanya), B3 (tidak dikreditkan), PPN kurang bayar, PPh dipotong/disetor, dan rekonsiliasi buku besar. Selisih bukan nol tampil merah. Rekap ini dipakai untuk SPT.
+- **Rekap SPT** (`/tax/spt`, menu Laporan): pilih masa. Tampil A1 (keluaran normal), A2 (pengganti), nota retur (mengurangi PPN keluaran), B1 (masukan dikreditkan), B2 (masukan pengganti — belum ada datanya), B3 (tidak dikreditkan), PPN kurang bayar, PPh dipotong/disetor, dan rekonsiliasi buku besar. Selisih bukan nol tampil merah. Buku besar di sini hanya menghitung pajak yang timbul pada masa itu. Jurnal setoran PPN/PPh dan kompensasi PPN tidak ikut, dengan atau tanpa kas/bank. Koreksi yang lawannya beban, pendapatan, atau piutang/utang usaha tetap dihitung. Rekap ini dipakai untuk SPT. Tombol **CSV** mengunduh seluruh rekap; **Cetak / simpan PDF** membuka dialog cetak browser.
 - **Rekap pajak lama** (`/reports/tax-recap`, menu Laporan): tetap tersedia untuk melihat PPh per kode potongan dalam rentang tanggal. Bukan pengganti rekap SPT.
-- **Ekspor Coretax** (`/tax/coretax`, menu Penjualan): pilih masa dan jenis dokumen, klik **Periksa** untuk melihat masalah validasi, lalu **Unduh XML**. Satu masalah saja menggagalkan ekspor.
+- **Ekspor Coretax** (`/tax/coretax`, menu Pembelian): pilih masa dan jenis dokumen, klik **Periksa** untuk melihat masalah validasi, lalu **Unduh XML**. Satu masalah saja menggagalkan ekspor.
 - **Kesiapan unggah**: tombol ini memeriksa lima hal sekaligus: validasi faktur, validasi bukti potong, rekap sama dengan buku besar, setoran PPh sama dengan potongan, dan tidak ada hasil Coretax yang ditolak. Semua hijau berarti berkas siap diunggah.
 - **Impor hasil**: setelah unggah, tempel hasil dari Coretax dengan format satu baris per dokumen: `nomor,status,pesan`. Status `accepted` atau `rejected`. Hasil tampil per dokumen dan bisa diimpor ulang (baris lama diperbarui).
-- **Kalender pajak** (`/tax/calendar`, menu Penjualan): jatuh tempo 12 masa, status per masa (Selesai / Perlu dicek / Kosong), daftar masalah kepatuhan, dan PPh final UMKM 0,5% dengan pelacak omzet. Tanggal jatuh tempo masih perlu dicek ke aturan resmi.
+- **Kalender pajak** (`/tax/calendar`, menu Laporan): jatuh tempo 12 masa, status per masa (Selesai / Perlu dicek / Kosong), daftar masalah kepatuhan, dan PPh final UMKM 0,5% dengan pelacak omzet. Tanggal jatuh tempo masih perlu dicek ke aturan resmi.
 
 ### 4.6 Aset tetap
 Menu **Pembelian → Aset tetap**. Isi dulu empat akun di **Setelan akun aset** (aset tetap, akumulasi penyusutan, beban penyusutan, laba/rugi pelepasan).
@@ -69,7 +69,7 @@ Menu **Pembelian → Aset tetap**. Isi dulu empat akun di **Setelan akun aset** 
 - **Jadwal** per tahun dan **daftar aset per tanggal** tersedia di halaman yang sama (unduh CSV).
 
 ### 4.7 Penyusutan fiskal
-Menu **Pembelian → Penyusutan fiskal**. Buku fiskal hanya laporan: tidak ada jurnal, buku besar tetap komersial.
+Menu **Laporan → Penyusutan fiskal**. Buku fiskal hanya laporan: tidak ada jurnal, buku besar tetap komersial.
 - SIAK **tidak menanam tarif**. Impor kelompok aset dari lampiran resmi (PMK 72/2023) satu baris per kelompok: `kode,nama,umur_tahun,tarif_saldo_menurun_%` (kosongkan tarif bila hanya garis lurus, mis. bangunan), dan isi **sumber data** beserta tanggal pengecekannya. Mengimpor ulang mengganti semua kelompok.
 - Pilih kelompok dan metode (garis lurus / saldo menurun) tiap aset di bagian **Kelompok fiskal per aset**. Aset tanpa kelompok tidak ikut laporan dan jumlahnya ditampilkan.
 - **Laporan beda** per tahun: penyusutan komersial, fiskal, selisih (fiskal − komersial), dan beda waktu sampai akhir tahun (akumulasi fiskal − akumulasi komersial). Hitungan bulanan sejak bulan mulai dipakai, nilai sisa 0, umur = tahun kelompok × 12. Angka ini bahan koreksi fiskal / lampiran SPT Badan; SIAK belum menyusun SPT Tahunan.

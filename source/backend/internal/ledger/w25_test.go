@@ -140,6 +140,9 @@ func TestW25SPT(t *testing.T) {
 	if out.InNormal.Count != 1 || out.InNormal.PPN != 11_00 || out.InB3.Count != 1 || out.InB3.PPN != 22_00 || out.InReplacement.Count != 0 {
 		t.Fatalf("B1/B2/B3: %+v %+v %+v", out.InNormal, out.InReplacement, out.InB3)
 	}
+	if out.OutReturns.Count != 1 || out.OutReturns.DPP != -100_00 || out.OutReturns.PPN != -11_00 || out.OutReturns.Lines[0].Partner != "Pelanggan" {
+		t.Fatalf("nota retur: %+v", out.OutReturns)
+	}
 	// 132 + 55 − retur 11 = 176
 	if out.OutputPPN != 176_00 || out.InputPPN != 11_00 || out.Payable != 165_00 {
 		t.Fatalf("PPN: %+v", out)
@@ -193,6 +196,65 @@ func TestW25SPT(t *testing.T) {
 	if out, err = svc.SPTReport(ctx, a, period); err != nil || out.Deposited != 2_00 || out.DepositDiff != 0 {
 		t.Fatalf("rekap setelah setoran: %+v %v", out, err)
 	}
+	// --- setoran/kompensasi tidak mengubah pajak yang timbul; koreksi tetap dihitung
+	books := func(step string, wantOut, wantIn, wantPPH Money) {
+		t.Helper()
+		out, err := svc.SPTReport(ctx, a, period)
+		must(err)
+		got := map[string]Money{}
+		for _, g := range out.GL {
+			got[g.Key] = g.Book
+		}
+		rec, err := svc.TaxRecap(ctx, a, day("01"), day("28"))
+		must(err)
+		if got["ppn_out"] != wantOut || got["ppn_in"] != wantIn || got["pph"] != wantPPH {
+			t.Fatalf("SPT %s: %v", step, got)
+		}
+		if rec.Output.GL != wantOut || rec.Input.GL != wantIn || rec.PPh.GL != wantPPH {
+			t.Fatalf("rekap pajak %s: %v %v %v", step, rec.Output.GL, rec.Input.GL, rec.PPh.GL)
+		}
+	}
+	dr := func(id uuid.UUID, m Money) Line { return Line{AccountID: id, Debit: m} }
+	cr := func(id uuid.UUID, m Money) Line { return Line{AccountID: id, Credit: m} }
+	post := func(lines ...Line) uuid.UUID {
+		t.Helper()
+		id, err := svc.CreateJournal(ctx, a, JournalInput{Date: day("10"), Memo: "uji", Lines: lines})
+		must(err)
+		_, err = svc.PostJournal(ctx, a, id)
+		must(err)
+		return id
+	}
+	books("awal", 176_00, 33_00, 2_00)
+	for _, x := range []struct {
+		step  string
+		lines []Line
+	}{
+		{"PPh lewat kas", []Line{dr(pph, 2_00), cr(kas, 2_00)}},
+		{"PPh tanpa kas", []Line{dr(pph, 2_00), cr(adv, 2_00)}},
+		{"PPh dengan biaya bank", []Line{dr(pph, 2_00), dr(exp, 1_00), cr(kas, 3_00)}},
+		{"PPN lewat kas", []Line{dr(taxOut, 50_00), cr(kas, 50_00)}},
+		{"PPN tanpa kas dengan denda", []Line{dr(taxOut, 50_00), dr(exp, 1_00), cr(adv, 51_00)}},
+		{"kompensasi PPN", []Line{dr(taxOut, 40_00), cr(taxIn, 33_00), cr(kas, 7_00)}},
+		{"PPN dengan pembulatan", []Line{dr(taxOut, 50_50), cr(kas, 50_00), cr(rev, 50)}},
+	} {
+		id := post(x.lines...)
+		books(x.step, 176_00, 33_00, 2_00)
+		rid, err := svc.ReverseJournal(ctx, a, id, day("11"))
+		must(err)
+		_, err = svc.PostJournal(ctx, a, rid)
+		must(err)
+		books(x.step+" dibalik", 176_00, 33_00, 2_00)
+	}
+	post(dr(exp, 5_00), cr(pph, 5_00))
+	books("PPh manual", 176_00, 33_00, 7_00)
+	post(dr(pph, 1_00), cr(exp, 1_00))
+	books("koreksi PPh ke beban", 176_00, 33_00, 6_00)
+	post(dr(pph, 1_00), cr(ap, 1_00))
+	books("koreksi PPh ke utang usaha", 176_00, 33_00, 5_00)
+	post(dr(rev, 10_00), dr(taxOut, 1_10), cr(kas, 11_10))
+	books("retur tunai", 174_90, 33_00, 5_00)
+	post(dr(exp, 3_00), cr(taxIn, 3_00))
+	books("PPN masukan dibebankan", 174_90, 30_00, 5_00)
 
 	// --- batas: tautan ganda, jumlah melebihi setoran, lepas tautan
 	if err := svc.AssignSlips(ctx, a, depID, []uuid.UUID{slips[0].ID}); !errors.Is(err, ErrSlipLink) {

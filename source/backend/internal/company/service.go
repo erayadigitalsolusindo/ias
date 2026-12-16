@@ -424,8 +424,8 @@ func (s *Service) Invite(ctx context.Context, cl auth.Claims, email string, role
 	if err != nil {
 		return err
 	}
-	body := fmt.Sprintf("Anda diundang ke perusahaan %q di SIAK Accounting.\nBuka tautan ini (berlaku 7 hari), masuk dengan email ini, lalu terima undangan:\n\n%s/accept-invite?token=%s\n", company, s.cfg.WebBaseURL, tok)
-	if err := s.mail.Send(ctx, email, "Undangan SIAK Accounting", body); err != nil {
+	body := fmt.Sprintf("Anda diundang ke perusahaan %q di Intelligent Accounting System.\nBuka tautan ini (berlaku 7 hari), masuk dengan email ini, lalu terima undangan:\n\n%s/accept-invite?token=%s\n", company, s.cfg.WebBaseURL, tok)
+	if err := s.mail.Send(ctx, email, "Undangan Intelligent Accounting System", body); err != nil {
 		slog.Error("send invite", "err", err) // setelah commit; undangan bisa dikirim ulang
 	}
 	return nil

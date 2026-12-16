@@ -6,12 +6,13 @@
 	import { co } from '#lib/company.svelte.ts';
 	import { fmtMoney } from '#lib/money.ts';
 	import { todayISO } from '#lib/dates.ts';
+	import { downloadCsv, printPage } from '#lib/export.ts';
 
 	type Line = { date: string; number: string; partner: string; npwp: string; kind: string; dpp: string; ppn: string };
 	type Section = { lines: Line[]; count: number; dpp: string; ppn: string };
 	type GL = { key: string; account: string; name: string; book: string; tax: string; diff: string };
 	type Report = {
-		period: string; out_normal: Section; out_replacement: Section; in_normal: Section; in_replacement: Section; in_b3: Section;
+		period: string; out_normal: Section; out_replacement: Section; out_returns: Section; in_normal: Section; in_replacement: Section; in_b3: Section;
 		output_ppn: string; input_ppn: string; payable: string; withheld: string; deposited: string; deposit_diff: string; gl: GL[];
 	};
 
@@ -27,20 +28,49 @@
 		r ? [
 			section(r.out_normal, t('spt.a1'), t('spt.a1hint')),
 			section(r.out_replacement, t('spt.a2'), t('spt.a2hint')),
+			section(r.out_returns, t('spt.ret'), t('spt.rethint')),
 			section(r.in_normal, t('spt.b1'), t('spt.b1hint')),
 			section(r.in_replacement, t('spt.b2'), t('spt.b2hint')),
 			section(r.in_b3, t('spt.b3'), t('spt.b3hint'))
 		] : []
 	);
 	const glName = $derived<Record<string, string>>({ ppn_out: t('spt.glOut'), ppn_in: t('spt.glIn'), pph: t('spt.glPph') });
+	// Rumus ="…" agar Excel tidak membulatkan nomor panjang (NPWP 16 digit, nomor faktur).
+	const text = (v: string) => (v ? `="${v}"` : '');
+	function csv() {
+		if (!r) return;
+		const rows: string[][] = [];
+		for (const p of parts) {
+			for (const l of p.s?.lines ?? []) rows.push([p.title, l.date, text(l.number), l.partner, text(l.npwp), l.dpp, l.ppn, '']);
+			rows.push([`${p.title} - Total`, '', '', '', '', p.s?.dpp ?? '0.00', p.s?.ppn ?? '0.00', '']);
+		}
+		const value = (label: string, v: string) => rows.push([label, '', '', '', '', '', '', v]);
+		value(t('spt.output'), r.output_ppn);
+		value(t('spt.input'), r.input_ppn);
+		value(t('spt.payable'), r.payable);
+		value(t('wh.withheld'), r.withheld);
+		value(t('wh.deposited'), r.deposited);
+		value(t('wh.diff'), r.deposit_diff);
+		for (const g of r.gl) {
+			const name = `${glName[g.key] ?? g.key} (${g.account} ${g.name})`;
+			value(`${name} - ${t('spt.book')}`, g.book);
+			value(`${name} - ${t('spt.tax')}`, g.tax);
+			value(`${name} - ${t('wh.diff')}`, g.diff);
+		}
+		downloadCsv(`rekap-spt-${r.period}.csv`, ['Bagian', 'Tanggal', 'Nomor', 'Pihak', 'NPWP', 'DPP', 'PPN', 'Nilai'], rows);
+	}
 </script>
 
 <div class="mx-auto max-w-5xl p-8">
 	<h1 class="text-2xl font-semibold">{t('spt.title')}</h1>
 	<p class="mt-1 text-sm text-slate-500">{t('spt.hint')}</p>
-	<label class="mt-4 block text-sm">{t('spt.period')}
-		<input type="month" bind:value={period} class="ml-1 rounded border px-2 py-1" />
-	</label>
+	<div class="mt-4 flex flex-wrap items-end gap-3">
+		<label class="text-sm">{t('spt.period')}
+			<input type="month" bind:value={period} class="ml-1 rounded border px-2 py-1" />
+		</label>
+		<button class="rounded border px-3 py-1 text-sm print:hidden" disabled={!r} onclick={csv}>CSV</button>
+		<button class="rounded border px-3 py-1 text-sm print:hidden" disabled={!r} onclick={printPage}>{t('sl.print')}</button>
+	</div>
 	{#if q.error}<p class="mt-3 text-sm text-red-600">{te(errKey(q.error))}</p>{/if}
 
 	{#if r}

@@ -48,10 +48,7 @@ export const menu: { icon: string; label: Key; items: MenuItem[] }[] = [
 			{ href: '/payroll', icon: 'id-card', label: 'nav.payroll', module: 'purchase.payroll' },
 			{ href: '/purchase/assets', icon: 'monitor', label: 'nav.assets', module: 'purchase.assets' },
 			{ href: '/purchase/prepayments', icon: 'hourglass', label: 'nav.prepayments', module: 'purchase.prepayments' },
-			{ href: '/purchase/assets/fiscal', icon: 'calculator', label: 'nav.assetsFiscal', module: 'purchase.assets' },
-			{ href: '/tax/spt', icon: 'file-spreadsheet', label: 'nav.spt', module: 'sales.tax' },
 			{ href: '/tax/coretax', icon: 'cloud-upload', label: 'nav.coretax', module: 'sales.tax' },
-			{ href: '/tax/calendar', icon: 'calendar-days', label: 'nav.calendar', module: 'sales.tax' },
 			{ href: '/purchase/settings', icon: 'sliders-horizontal', label: 'nav.purchaseSettings', module: 'purchase.settings' }
 		]
 	},
@@ -81,6 +78,9 @@ export const menu: { icon: string; label: Key; items: MenuItem[] }[] = [
 			{ href: '/reports/payables', icon: 'arrow-up-right', label: 'rpt.payables', module: 'reports.subledger' },
 			{ href: '/reports/reconciliation', icon: 'git-compare-arrows', label: 'nav.recon', module: 'reports.subledger' },
 			{ href: '/reports/tax-recap', icon: 'percent', label: 'nav.taxRecap', module: 'reports.subledger' },
+			{ href: '/tax/spt', icon: 'file-spreadsheet', label: 'nav.spt', module: 'sales.tax' },
+			{ href: '/tax/calendar', icon: 'calendar-days', label: 'nav.calendar', module: 'sales.tax' },
+			{ href: '/purchase/assets/fiscal', icon: 'calculator', label: 'nav.assetsFiscal', module: 'purchase.assets' },
 			{ href: '/reports/fx', icon: 'coins', label: 'fx.balancesTitle', module: 'reports.financial' },
 			{ href: '/reports/budget', icon: 'target', label: 'nav.budget', module: 'reports.financial' },
 			{ href: '/reports/equity-changes', icon: 'chart-line', label: 'nav.equityChanges', module: 'reports.financial' },
