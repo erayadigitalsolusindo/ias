@@ -44,37 +44,12 @@ func accountGroups(ctx context.Context, tx pgx.Tx) (map[uuid.UUID]acctGroup, err
 // dan jatuh tempo lebih dari 12 bulan sesudah tanggal neraca. Selain itu, akun berpenanda noncurrent (sendiri
 // atau lewat induknya) seluruhnya tidak lancar; akun yang punya jadwal pinjaman tetap mengikuti jadwalnya.
 func splitTerms(ctx context.Context, tx pgx.Tx, asOf time.Time, groups map[uuid.UUID]acctGroup, assets, liabs []BalanceRow) error {
-	rows, err := tx.Query(ctx, `SELECT id FROM gl_accounts WHERE subledger = 'fixed_asset'
-		UNION SELECT asset_account_id FROM asset_settings UNION SELECT accum_account_id FROM asset_settings`)
+	marked, longAsset, err := longTerm(ctx, tx, groups)
 	if err != nil {
 		return err
-	}
-	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
-	if err != nil {
-		return err
-	}
-	fixed := map[uuid.UUID]bool{}
-	for _, id := range ids {
-		fixed[id] = true
-		if g, ok := groups[id]; ok {
-			fixed[g.ID] = true
-		}
-	}
-	rows, err = tx.Query(ctx, `WITH RECURSIVE t AS (
-		SELECT id FROM gl_accounts WHERE noncurrent UNION SELECT a.id FROM gl_accounts a JOIN t ON a.parent_id = t.id) SELECT id FROM t`)
-	if err != nil {
-		return err
-	}
-	if ids, err = pgx.CollectRows(rows, pgx.RowTo[uuid.UUID]); err != nil {
-		return err
-	}
-	marked := map[uuid.UUID]bool{}
-	for _, id := range ids {
-		marked[id] = true
 	}
 	for i := range assets {
-		r := &assets[i]
-		if g, ok := groups[r.AccountID]; marked[r.AccountID] || fixed[r.AccountID] || ok && fixed[g.ID] {
+		if r := &assets[i]; longAsset(r.AccountID) {
 			r.Noncurrent = r.Amount
 		}
 	}
@@ -88,7 +63,7 @@ func splitTerms(ctx context.Context, tx pgx.Tx, asOf time.Time, groups map[uuid.
 		Start     time.Time
 		Paid      int
 	}
-	rows, err = tx.Query(ctx, `SELECT l.liability_account_id, (l.principal*100)::bigint, l.rate_bp, l.term_months, l.schedule, l.start_date,
+	rows, err := tx.Query(ctx, `SELECT l.liability_account_id, (l.principal*100)::bigint, l.rate_bp, l.term_months, l.schedule, l.start_date,
 		(SELECT count(*) FROM financing_payments p WHERE p.loan_id = l.id AND p.paid_on <= $1)::int
 		FROM financing_loans l WHERE l.start_date <= $1`, asOf)
 	if err != nil {
@@ -119,4 +94,38 @@ func splitTerms(ctx context.Context, tx pgx.Tx, asOf time.Time, groups map[uuid.
 		r.Noncurrent = max(0, min(r.Amount, long[r.AccountID])) // tidak pernah melebihi saldo buku besar
 	}
 	return nil
+}
+
+// longTerm mengembalikan akun berpenanda noncurrent (sendiri atau lewat induknya) dan pemeriksa aset tidak lancar:
+// akun aset tetap, seluruh kelompoknya, atau akun berpenanda. Dipakai neraca dan arus kas, supaya keduanya sejalan.
+func longTerm(ctx context.Context, tx pgx.Tx, groups map[uuid.UUID]acctGroup) (marked map[uuid.UUID]bool, longAsset func(uuid.UUID) bool, err error) {
+	fixed, err := accountSet(ctx, tx, `SELECT id FROM gl_accounts WHERE subledger = 'fixed_asset'
+		UNION SELECT asset_account_id FROM asset_settings UNION SELECT accum_account_id FROM asset_settings`)
+	if err != nil {
+		return nil, nil, err
+	}
+	for id := range fixed {
+		if g, ok := groups[id]; ok {
+			fixed[g.ID] = true
+		}
+	}
+	marked, err = accountSet(ctx, tx, `WITH RECURSIVE t AS (
+		SELECT id FROM gl_accounts WHERE noncurrent UNION SELECT a.id FROM gl_accounts a JOIN t ON a.parent_id = t.id) SELECT id FROM t`)
+	return marked, func(id uuid.UUID) bool {
+		g, ok := groups[id]
+		return marked[id] || fixed[id] || ok && fixed[g.ID]
+	}, err
+}
+
+func accountSet(ctx context.Context, tx pgx.Tx, sql string) (map[uuid.UUID]bool, error) {
+	rows, err := tx.Query(ctx, sql)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+	out := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, err
 }

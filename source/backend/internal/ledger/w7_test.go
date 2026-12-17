@@ -152,6 +152,9 @@ func TestW7Reports(t *testing.T) {
 	if lg.Rows[0].Balance != 100_00 || lg.Rows[1].Balance != 150_00 || lg.Rows[0].Memo != "w7" || lg.Rows[0].Number == "" {
 		t.Fatalf("baris buku besar: %+v", lg.Rows)
 	}
+	if c := lg.Rows[0].Contra; len(c) != 1 || c[0] != pend.Code+" "+pend.Name || lg.Rows[0].JournalID == uuid.Nil || lg.TotalDebit != 150_00 || lg.TotalCredit != 0 {
+		t.Fatalf("akun lawan / total buku besar: %+v", lg)
+	}
 	lg2, err := svc.GeneralLedger(ctx, a, kas.ID, day(feb, 1), day(feb, 28), "")
 	must(err)
 	if lg2.Opening != 100_00 || len(lg2.Rows) != 1 || lg2.Rows[0].Balance != 150_00 || lg2.Closing != 150_00 {
@@ -281,31 +284,45 @@ func TestW7Reports(t *testing.T) {
 	_, err = svc.BalanceSheet(ctx, a, "")
 	is(err, ErrInvalid, "neraca tanpa tanggal")
 
-	// ---- arus kas: pendanaan, investasi, konsistensi kas akhir ----
-	var utang, alat Account
-	for _, x := range accts {
-		if x.IsGroup {
-			continue
+	// ---- arus kas: pengelompokan menurut akun lawan, saldo awal, konsistensi kas akhir ----
+	acct := func(code, class string) Account {
+		t.Helper()
+		x := byCode[code]
+		if x.ID == uuid.Nil || x.Class != class || x.IsGroup {
+			t.Fatalf("akun %s (%s) tidak ada di templat: %+v", code, class, x)
 		}
-		if x.Class == "liability" && utang.ID == uuid.Nil {
-			utang = x
-		}
-		if x.Class == "asset" && !x.IsCashBank && alat.ID == uuid.Nil {
-			alat = x
-		}
+		return x
 	}
-	if utang.ID == uuid.Nil || alat.ID == uuid.Nil || !kas.IsCashBank {
-		t.Fatalf("templat tanpa kas/utang/aset: kas=%v utang=%v aset=%v", kas.IsCashBank, utang.ID, alat.ID)
-	}
-	post(day(feb, 20), []Line{lin(kas.ID, 200_00, 0), lin(utang.ID, 0, 200_00)})
+	piutang, alat := acct("1201", "asset"), acct("1403", "asset")
+	utang, pinjaman, modal := acct("2101", "liability"), acct("2304", "liability"), acct("3101", "equity")
+	before, err := svc.CashFlow(ctx, a, day(jan, 1), day(feb, 28))
+	must(err)
+	post(day(feb, 20), []Line{lin(kas.ID, 200_00, 0), lin(pinjaman.ID, 0, 200_00)})
+	post(day(feb, 20), []Line{lin(kas.ID, 70_00, 0), lin(modal.ID, 0, 70_00)})
 	post(day(feb, 21), []Line{lin(alat.ID, 50_00, 0), lin(kas.ID, 0, 50_00)})
+	post(day(feb, 22), []Line{lin(kas.ID, 40_00, 0), lin(piutang.ID, 0, 40_00)}) // pelanggan melunasi
+	post(day(feb, 23), []Line{lin(utang.ID, 15_00, 0), lin(kas.ID, 0, 15_00)})   // bayar pemasok
+	// Saldo awal: kas yang dibawa masuk adalah kas awal, bukan arus kas.
+	oid, err := svc.SaveOpening(ctx, a, JournalInput{Date: day(jan, 1), Memo: "saldo awal", Lines: []Line{lin(kas.ID, 500_00, 0), lin(alat.ID, 300_00, 0), lin(modal.ID, 0, 800_00)}})
+	must(err)
+	_, err = svc.PostJournal(ctx, a, oid)
+	must(err)
 	cf, err := svc.CashFlow(ctx, a, day(jan, 1), day(feb, 28))
 	must(err)
-	if cf.Financing.Total != 200_00 || len(cf.Financing.Rows) != 1 || cf.Financing.Rows[0].Code != utang.Code {
+	if cf.OpeningCash != 500_00 || before.OpeningCash != 0 {
+		t.Fatalf("kas awal: %v", cf.OpeningCash)
+	}
+	if cf.Operating.Total-before.Operating.Total != 40_00-15_00 {
+		t.Fatalf("arus kas operasi: %+v", cf.Operating)
+	}
+	if cf.Financing.Total != 270_00 || len(cf.Financing.Rows) != 2 || cf.Financing.Rows[0].Code != pinjaman.Code || cf.Financing.Rows[1].Code != modal.Code {
 		t.Fatalf("arus kas pendanaan: %+v", cf.Financing)
 	}
 	if cf.Investing.Total != -50_00 || len(cf.Investing.Rows) != 1 || cf.Investing.Rows[0].Code != alat.Code {
 		t.Fatalf("arus kas investasi: %+v", cf.Investing)
+	}
+	if tb, err := svc.TrialBalance(ctx, a, day(jan, 1), day(feb, 28)); err != nil || tb.Rows[0].Code != "1101" || tb.Rows[0].Closing != cf.ClosingCash {
+		t.Fatalf("kas akhir %v tidak sama dengan buku besar: %+v %v", cf.ClosingCash, tb.Rows[0], err)
 	}
 	if cf.NetChange != cf.Operating.Total+cf.Investing.Total+cf.Financing.Total || cf.ClosingCash != cf.OpeningCash+cf.NetChange {
 		t.Fatalf("arus kas tidak konsisten: %+v", cf)

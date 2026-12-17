@@ -290,6 +290,13 @@
 			<div class="flex h-screen flex-col bg-primary-50">
 				<header class="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-white px-4 py-1.5">
 					<a href="/" class="flex shrink-0 items-center gap-2"><img src="/logo.webp" alt="" class="logo h-10 w-auto" /><span class="inline-block leading-tight"><span class="sr-only">Intelligent</span><span class="flex justify-between text-[17px] font-bold leading-none text-primary-900" aria-hidden="true">{#each [...'INTELLIGENT'] as c}<span>{c}</span>{/each}</span><span class="mt-0.5 block whitespace-nowrap text-[10px] font-medium uppercase tracking-wider text-slate-500">Accounting System</span></span></a>
+					<div class="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1 pl-2 pr-1.5">
+						<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-800 text-base text-white"><i class="icon-building-2"></i></span>
+						<select class="h-8 w-48 max-w-full truncate border border-slate-200 pl-2 text-sm font-semibold text-slate-800" aria-label={t('win.company')} value={co.active} onchange={change}>
+							{#each co.list as c}<option class="bg-white" value={c.id}>{c.code ? `[${c.code}] ` : ''}{c.name}</option>{/each}
+						</select>
+						<button type="button" onclick={() => openWin('/company/new', 'win.addCompany', 'circle-plus')} class="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-medium text-primary-900 hover:bg-primary-50"><i class="icon-plus"></i><span class="hidden lg:inline">{t('win.addCompany')}</span></button>
+					</div>
 					<div class="flex-1"></div>
 					<div class="flex items-center gap-2 text-sm">
 						{@render themeBtn()}
@@ -341,15 +348,6 @@
 					{#if menuOpen}
 						<div class="absolute inset-0 z-20 flex flex-col bg-slate-50">
 							<div class="flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white px-4 py-3 md:px-6">
-								<div class="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-2 pr-1.5">
-									<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-800 text-lg text-white"><i class="icon-building-2"></i></span>
-									<label class="min-w-0"><span>{t('win.company')}</span>
-										<select class="h-9 w-72 max-w-full truncate border border-slate-200 pl-3 text-sm font-semibold text-slate-800" value={co.active} onchange={change}>
-											{#each co.list as c}<option class="bg-white" value={c.id}>{c.code ? `[${c.code}] ` : ''}{c.name}</option>{/each}
-										</select>
-									</label>
-									<button type="button" onclick={() => openWin('/company/new', 'win.addCompany', 'circle-plus')} class="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-primary-900 hover:bg-primary-50"><i class="icon-plus"></i>{t('win.addCompany')}</button>
-								</div>
 								<div class="relative min-w-56 flex-1">
 									<i class="icon-search pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
 									<input bind:this={searchEl} bind:value={q} placeholder={t('win.search')} aria-label={t('win.search')} class="w-full rounded-xl border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm outline-none focus:border-primary-500" />

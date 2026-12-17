@@ -14,4 +14,16 @@ export function downloadCsv(filename: string, header: string[], rows: (string | 
 // Rumus ="…" agar Excel tidak membulatkan nomor panjang (NPWP, NIK, nomor faktur, NTPN).
 export const excelText = (v: string) => (v ? `="${v}"` : '');
 
+// Memuat semua sisa halaman sebelum cetak/CSV, supaya hasilnya tidak terpotong di baris yang kebetulan sudah tampil. false = gagal.
+// shortcut: seluruh rentang dipegang di memori peramban, ganti ke ekspor dari server bila satu periode berisi ratusan ribu baris.
+export async function loadAll(q: { hasNextPage: boolean; fetchNextPage: () => Promise<{ hasNextPage: boolean; isError: boolean }> }) {
+	for (let more = q.hasNextPage; more; ) {
+		const r = await q.fetchNextPage();
+		if (r.isError) return false;
+		more = r.hasNextPage;
+	}
+	await new Promise((r) => setTimeout(r)); // beri giliran TanStack Query menyiarkan data terakhir
+	return true;
+}
+
 export const printPage = () => window.print();

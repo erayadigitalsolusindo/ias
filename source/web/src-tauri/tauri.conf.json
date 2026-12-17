@@ -1,0 +1,54 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "IASku",
+  "version": "0.1.0",
+  "identifier": "co.id.erayadigital.iasku",
+  "build": {
+    "frontendDist": "shell"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "IASku - Intelligent Accounting System",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 700,
+        "resizable": true,
+        "maximized": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDJCODc4ODkwMjQ0Rjc4N0IKUldSN2VFOGtrSWlISzV0S3NQR2xkUTh2bmY3MG13SmovemVwSXFvald1RUIvWDluQ2ZQRndINWIK",
+      "endpoints": [
+        "https://REPLACE-WITH-UPDATE-SERVER-URL/iasku/latest.json"
+      ],
+      "windows": {
+        "installMode": "quiet"
+      }
+    }
+  }
+}

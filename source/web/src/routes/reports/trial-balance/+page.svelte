@@ -1,89 +1,72 @@
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
+	import ReportPage from '#lib/ReportPage.svelte';
+	import ReportSheet from '#lib/ReportSheet.svelte';
+	import { t, i18n } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
-	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
-	import { fmtMoney } from '#lib/money.ts';
-	import { fiscalStartISO, todayISO } from '#lib/dates.ts';
-	import { downloadCsv, printPage } from '#lib/export.ts';
+	import { fmtCents } from '#lib/money.ts';
+	import { fiscalStartISO, longDate, todayISO } from '#lib/dates.ts';
+	import { downloadCsv } from '#lib/export.ts';
+	import { addSix, byClass, type Six, type TrialRow } from '#lib/trial.ts';
 
-	type Row = { account_id: string; code: string; name: string; class: string; opening: string; debit: string; credit: string; closing: string };
-	type TB = {
-		from: string;
-		to: string;
-		rows: Row[];
-		total_opening: string;
-		total_debit: string;
-		total_credit: string;
-		total_closing: string;
-		balanced: boolean;
-	};
+	type TB = { rows: TrialRow[]; balanced: boolean };
 
 	// Default: awal tahun buku perusahaan aktif (bukan 1 Januari) s/d hari ini, tanggal lokal.
-	const start = fiscalStartISO(co.list.find((c) => c.id === co.active)?.fiscal_year_start_month ?? 1);
-	const today = todayISO();
-	let from = $state(start);
-	let to = $state(today);
-	let applied = $state({ from: start, to: today });
-	const q = createQuery(() => ({
-		queryKey: ['rpt-tb', co.active, applied.from, applied.to],
-		queryFn: () => api<TB>(`/api/reports/trial-balance?from=${applied.from}&to=${applied.to}`)
-	}));
+	let from = $state(fiscalStartISO(co.list.find((c) => c.id === co.active)?.fiscal_year_start_month ?? 1)), to = $state(todayISO());
+	let brief = $state(false);
+	const ready = $derived(!!from && !!to && from <= to);
+	const q = createQuery(() => ({ queryKey: ['rpt-tb', co.active, from, to], enabled: ready, queryFn: () => api<TB>(`/api/reports/trial-balance?from=${from}&to=${to}`) }));
+	const v = $derived(q.data);
+	const groups = $derived(byClass(v?.rows ?? []));
+	const total = $derived(addSix(groups.map((g) => g.sum)));
+	const names = $derived<Record<string, string>>({ asset: t('rpt.assets'), liability: t('rpt.liabilities'), equity: t('rpt.equity'), revenue: t('lr.revenue'), expense: t('lr.expense') });
 	const loc = $derived(i18n.locale === 'en' ? 'en-US' : 'id-ID');
+	const money = (c: number) => (c ? fmtCents(c, loc) : '–');
+	const pairs = $derived([t('rpt.opening'), t('lr.movement'), t('rpt.closing')]);
+	const stats = $derived(v ? [
+		{ label: t('jr.sumDebit'), value: fmtCents(total[2], loc), note: t('lr.movementNote') },
+		{ label: t('jr.sumCredit'), value: fmtCents(total[3], loc), note: t('lr.movementNote') },
+		{ label: t('jr.diff'), value: fmtCents(total[4] - total[5], loc), note: v.balanced ? t('rpt.balanced') : t('rpt.unbalanced'), warn: !v.balanced },
+		{ label: t('lr.accounts'), value: String(v.rows.length), note: t('lr.accountsNote') }
+	] : []);
+	const csv = () => downloadCsv(`neraca-saldo-${from}-${to}.csv`, [t('coa.class'), t('coa.code'), t('coa.name'), ...pairs.flatMap((p) => [`${p} (${t('jr.debit')})`, `${p} (${t('jr.credit')})`])],
+		[...groups.flatMap((g) => g.rows.map((r) => [names[g.cls], r.code, r.name, ...r.six.map((c) => (c / 100).toFixed(2))])), ['', '', t('rpt.total'), ...total.map((c) => (c / 100).toFixed(2))]]);
 </script>
 
-<div class="mx-auto max-w-5xl p-8">
-	<h1 class="text-2xl font-semibold">{t('rpt.trial')}</h1>
-	<form
-		class="mt-4 flex flex-wrap items-end gap-2 text-sm"
-		onsubmit={(e) => {
-			e.preventDefault();
-			applied = { from, to };
-		}}
-	>
-		<label>{t('rpt.from')}<input type="date" bind:value={from} class="mt-1 block rounded border bg-white px-2 py-1" /></label>
-		<label>{t('rpt.to')}<input type="date" bind:value={to} class="mt-1 block rounded border bg-white px-2 py-1" /></label>
-		<button class="rounded bg-orange-600 px-3 py-2 text-white hover:bg-orange-700">{t('rpt.show')}</button>
-		<button type="button" class="rounded border bg-white px-3 py-2 hover:bg-slate-100" onclick={() => q.data && downloadCsv(`neraca-saldo-${applied.to}.csv`, [t('coa.code'), t('coa.name'), t('rpt.opening'), t('jr.debit'), t('jr.credit'), t('rpt.closing')], q.data.rows.map((r) => [r.code, r.name, r.opening, r.debit, r.credit, r.closing]))}>{t('exp.csv')}</button>
-		<button type="button" class="rounded border bg-white px-3 py-2 hover:bg-slate-100" onclick={printPage}>{t('exp.print')}</button>
-	</form>
-	{#if q.isError}<p class="mt-4 text-red-600">{te(errKey(q.error))}</p>{/if}
-	{#if q.data}
-		<p class="mt-3 text-sm {q.data.balanced ? 'text-green-700' : 'text-red-600'}">
-			{q.data.balanced ? t('rpt.balanced') : t('rpt.unbalanced')} · {t('rpt.signed')}
-		</p>
-		<table class="mt-2 w-full bg-white text-sm">
-			<thead>
-				<tr class="text-left text-slate-500">
-					<th class="py-2">{t('rpt.code')}</th>
-					<th>{t('rpt.name')}</th>
-					<th class="text-right">{t('rpt.opening')}</th>
-					<th class="text-right">{t('jr.debit')}</th>
-					<th class="text-right">{t('jr.credit')}</th>
-					<th class="text-right">{t('rpt.closing')}</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each q.data.rows as r (r.account_id)}
-					<tr class="border-t hover:bg-slate-50">
-						<td class="py-1.5 font-mono text-xs">{r.code}</td>
-						<td>{r.name}</td>
-						<td class="text-right">{r.opening === '0.00' ? '' : fmtMoney(r.opening, loc)}</td>
-						<td class="text-right">{r.debit === '0.00' ? '' : fmtMoney(r.debit, loc)}</td>
-						<td class="text-right">{r.credit === '0.00' ? '' : fmtMoney(r.credit, loc)}</td>
-						<td class="text-right font-medium">{fmtMoney(r.closing, loc)}</td>
-					</tr>
-				{/each}
-				<tr class="border-t-2 font-semibold">
-					<td class="py-2" colspan="2">{t('rpt.total')}</td>
-					<td class="text-right">{fmtMoney(q.data.total_opening, loc)}</td>
-					<td class="text-right">{fmtMoney(q.data.total_debit, loc)}</td>
-					<td class="text-right">{fmtMoney(q.data.total_credit, loc)}</td>
-					<td class="text-right">{fmtMoney(q.data.total_closing, loc)}</td>
-				</tr>
-			</tbody>
-		</table>
-		{#if !q.data.rows.length}<p class="mt-4 text-slate-500">{t('rpt.empty')}</p>{/if}
+{#snippet cells(s: Six)}{#each s as c, i (i)}<td class="num {i % 2 ? '' : 'edge'}">{money(c)}</td>{/each}{/snippet}
+
+<ReportPage title={t('rpt.trial')} hint={t('lr.tbHint')} period="" sheet wide error={q.error} loading={ready && q.isPending} {stats} csv={v ? csv : undefined}>
+	{#snippet filters()}
+		<label class="text-sm">{t('rpt.from')}<input type="date" bind:value={from} class="ml-1 rounded border px-2 py-1" /></label>
+		<label class="text-sm">{t('rpt.to')}<input type="date" bind:value={to} class="ml-1 rounded border px-2 py-1" /></label>
+		<label class="text-sm">{t('ro.view')}<select bind:value={brief} class="ml-1 rounded border px-2 py-1"><option value={false}>{t('st.detail')}</option><option value={true}>{t('lr.briefClass')}</option></select></label>
+	{/snippet}
+	{#if v}
+		{#if !v.balanced}<p class="mt-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700" role="alert">{t('lr.tbBad')}</p>{/if}
+		<ReportSheet title={t('rpt.trial')} period={`${t('st.forPeriod')} ${longDate(from)} – ${longDate(to)}`} sign>
+			<div class="overflow-x-auto">
+				<table class="rt" data-nofilter>
+					<thead>
+						<tr><th rowspan="2">{t('rpt.code')}</th><th rowspan="2">{t('rpt.name')}</th>{#each pairs as p (p)}<th colspan="2" class="mid edge">{p}</th>{/each}</tr>
+						<tr>{#each pairs as p (p)}<th class="num edge">{t('jr.debit')}</th><th class="num">{t('jr.credit')}</th>{/each}</tr>
+					</thead>
+					<tbody>
+						{#each groups as g (g.cls)}
+							{#if brief}
+								<tr><td></td><td>{names[g.cls]}</td>{@render cells(g.sum)}</tr>
+							{:else}
+								<tr class="sec"><td colspan="8">{names[g.cls]}</td></tr>
+								{#each g.rows as r (r.account_id)}
+									<tr><td class="code">{r.code}</td><td><a class="hover:text-primary-900 hover:underline" href="/reports/ledger?account={r.account_id}&from={from}&to={to}">{r.name}</a></td>{@render cells(r.six)}</tr>
+								{/each}
+								<tr class="sub"><td></td><td>{t('st.totalOf')} {names[g.cls]}</td>{@render cells(g.sum)}</tr>
+							{/if}
+						{:else}<tr><td colspan="8" class="text-slate-500">{t('rpt.empty')}</td></tr>{/each}
+					</tbody>
+					{#if groups.length}<tfoot><tr class="tot"><td colspan="2">{t('rpt.total')}</td>{@render cells(total)}</tr></tfoot>{/if}
+				</table>
+			</div>
+		</ReportSheet>
 	{/if}
-</div>
+</ReportPage>

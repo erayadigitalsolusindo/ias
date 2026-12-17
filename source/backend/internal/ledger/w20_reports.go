@@ -193,13 +193,22 @@ type TaxSection struct {
 	Lines         []TaxLine  `json:"lines"`
 }
 
+type TaxMonth struct {
+	Month   string `json:"month"`   // YYYY-MM
+	Output  Money  `json:"output"`  // PPN keluaran
+	Input   Money  `json:"input"`   // PPN masukan yang dapat dikreditkan
+	Payable Money  `json:"payable"` // output − input; negatif = lebih bayar
+	PPh     Money  `json:"pph"`
+}
+
 type TaxRecap struct {
 	From         string     `json:"from"`
 	To           string     `json:"to"`
 	Output       TaxSection `json:"output"` // PPN keluaran
 	Input        TaxSection `json:"input"`  // PPN masukan
 	PPhAvailable bool       `json:"pph_available"`
-	PPh          TaxSection `json:"pph"` // PPh 23/4(2) dipotong saat pembayaran
+	PPh          TaxSection `json:"pph"`    // PPh 23/4(2) dipotong saat pembayaran
+	Months       []TaxMonth `json:"months"` // per masa; hanya bulan yang ada transaksinya
 }
 
 // TaxRecap: rekap PPN keluaran dari faktur/nota kredit dan PPN masukan dari tagihan/nota debit,
@@ -210,7 +219,7 @@ func (s *Service) TaxRecap(ctx context.Context, cl auth.Claims, from, to string)
 		return out, err
 	}
 	out.From, out.To = from, to
-	out.Output.Lines, out.Input.Lines, out.PPh.Lines = []TaxLine{}, []TaxLine{}, []TaxLine{}
+	out.Output.Lines, out.Input.Lines, out.PPh.Lines, out.Months = []TaxLine{}, []TaxLine{}, []TaxLine{}, []TaxMonth{}
 	err = s.co.Do(ctx, cl, "reports", "view", func(tx pgx.Tx) error {
 		names := map[string]string{}
 		trows, err := tx.Query(ctx, `SELECT code, name FROM tax_codes ORDER BY valid_from DESC`)
@@ -354,7 +363,29 @@ func (s *Service) TaxRecap(ctx context.Context, cl auth.Claims, from, to string)
 		}
 		out.Output.Diff, out.Input.Diff = out.Output.GL-out.Output.Sub, out.Input.GL-out.Input.Sub
 		out.PPh.Diff = out.PPh.GL - out.PPh.Sub
-		return nil
+
+		// Per masa: syaratnya sama dengan ketiga rincian di atas, jadi jumlahnya sama dengan totalnya.
+		mrows, err := tx.Query(ctx, `SELECT to_char(d, 'YYYY-MM'), (sum(o)*100)::bigint, (sum(i)*100)::bigint, (sum(p)*100)::bigint FROM (
+				SELECT doc_date AS d, CASE WHEN kind='invoice' THEN tax ELSE -tax END AS o, 0 AS i, 0 AS p
+					FROM sales_invoices WHERE doc_date BETWEEN $1 AND $2 AND tax > 0
+				UNION ALL SELECT doc_date, 0, CASE WHEN kind='bill' THEN tax ELSE -tax END, 0
+					FROM purchase_bills WHERE doc_date BETWEEN $1 AND $2 AND tax > 0 AND tax_creditable
+				UNION ALL SELECT pay_date, 0, 0, pph_amount
+					FROM purchase_payments WHERE pay_date BETWEEN $1 AND $2 AND pph_amount > 0 AND kind='payment') x
+			GROUP BY 1 ORDER BY 1`, f, t)
+		if err != nil {
+			return err
+		}
+		defer mrows.Close()
+		for mrows.Next() {
+			var m TaxMonth
+			if err := mrows.Scan(&m.Month, &m.Output, &m.Input, &m.PPh); err != nil {
+				return err
+			}
+			m.Payable = m.Output - m.Input
+			out.Months = append(out.Months, m)
+		}
+		return mrows.Err()
 	})
 	return
 }

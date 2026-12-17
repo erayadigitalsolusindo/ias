@@ -1,17 +1,16 @@
 <script lang="ts">
 	// Lembar laporan keuangan: kop perusahaan, kolom pembanding dan persen, lalu baris bertingkat dari statement.ts.
 	import { t, i18n } from '#lib/i18n/index.svelte.ts';
-	import { co } from '#lib/company.svelte.ts';
+	import ReportSheet from '#lib/ReportSheet.svelte';
 	import { fmtCents } from '#lib/money.ts';
 	import type { Line } from '#lib/statement.ts';
 
-	let { title, period, lines, curLabel, prevLabel = '', base, basePrev = 0, pctLabel }: {
-		title: string; period: string; lines: Line[]; curLabel: string; prevLabel?: string; base: number; basePrev?: number; pctLabel: string;
+	let { title, period, lines, curLabel, prevLabel = '', base = 0, basePrev = 0, pctLabel = '', sign = false }: {
+		title: string; period: string; lines: Line[]; curLabel: string; prevLabel?: string; base?: number; basePrev?: number; pctLabel?: string; sign?: boolean;
 	} = $props();
-	const company = $derived(co.list.find((c) => c.id === co.active)?.name ?? '');
 	const loc = $derived(i18n.locale === 'en' ? 'en-US' : 'id-ID');
 	const compare = $derived(!!prevLabel);
-	const cols = $derived(compare ? 6 : 3);
+	const cols = $derived((compare ? 4 : 2) + (pctLabel ? (compare ? 2 : 1) : 0));
 	const money = (c?: number) => (c === undefined ? '' : c === 0 ? '–' : fmtCents(c, loc));
 	const pct = (c: number | undefined, b: number) => {
 		if (!c || b <= 0) return '';
@@ -21,21 +20,15 @@
 	const change = (l: Line) => (l.amt === undefined ? '' : money(l.amt - (l.prev ?? 0)));
 </script>
 
-<section class="sheet mx-auto mt-6 max-w-5xl rounded-xl border bg-white px-4 py-8 sm:px-10">
-	<header class="border-b-2 border-slate-700 pb-4 text-center">
-		<p class="text-lg font-bold uppercase tracking-wide">{company}</p>
-		<h2 class="mt-0.5 text-xl font-semibold">{title}</h2>
-		<p class="mt-1 text-sm text-slate-600">{period}</p>
-		<p class="text-xs italic text-slate-500">{t('st.inRupiah')}</p>
-	</header>
-	<div class="overflow-x-auto">
+<ReportSheet {title} {period} {sign}>
+	<div class="st overflow-x-auto">
 		<table class="w-full text-sm" data-nofilter>
 			<thead>
 				<tr>
 					<th class="text-left">{t('st.desc')}</th>
 					<th class="text-right">{curLabel}</th>
-					<th class="text-right">{pctLabel}</th>
-					{#if compare}<th class="text-right">{prevLabel}</th><th class="text-right">{pctLabel}</th><th class="text-right">{t('st.change')}</th>{/if}
+					{#if pctLabel}<th class="text-right">{pctLabel}</th>{/if}
+					{#if compare}<th class="text-right">{prevLabel}</th>{#if pctLabel}<th class="text-right">{pctLabel}</th>{/if}<th class="text-right">{t('st.change')}</th>{/if}
 				</tr>
 			</thead>
 			<tbody>
@@ -46,15 +39,15 @@
 						<tr class="st-{l.kind}">
 							<td>{#if l.code}<span class="mr-2 font-mono text-xs text-slate-400">{l.code}</span>{/if}{l.label}{#if l.note}<span class="ml-1 text-xs text-slate-500">({l.note})</span>{/if}</td>
 							<td class="num">{money(l.amt)}</td>
-							<td class="num pc">{pct(l.amt, base)}</td>
-							{#if compare}<td class="num">{money(l.prev)}</td><td class="num pc">{pct(l.prev, basePrev)}</td><td class="num">{change(l)}</td>{/if}
+							{#if pctLabel}<td class="num pc">{pct(l.amt, base)}</td>{/if}
+							{#if compare}<td class="num">{money(l.prev)}</td>{#if pctLabel}<td class="num pc">{pct(l.prev, basePrev)}</td>{/if}<td class="num">{change(l)}</td>{/if}
 						</tr>
 					{/if}
 				{/each}
 			</tbody>
 		</table>
 	</div>
-</section>
+</ReportSheet>
 
 <style>
 	.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -75,17 +68,16 @@
 	.st-grand td { border-bottom: 4px double var(--color-slate-700); }
 	.st-total .pc, .st-grand .pc, .st-subtotal .pc { color: inherit; }
 	@media print {
-		.sheet { margin: 0; max-width: none; border: 0; padding: 0; }
 		/* Enam kolom harus muat di A4 tegak, sebisanya satu halaman. */
-		.sheet table { font-size: 7pt; }
-		.sheet th { padding: 2px 4px; white-space: normal; }
-		.sheet tbody td { padding: 1px 4px; }
-		.sheet .st-head td { padding-top: 7px; }
-		.sheet .st-sub td { padding-top: 4px; padding-left: 8px; }
-		.sheet .st-group td, .sheet .st-groupTotal td:first-child { padding-left: 14px; }
-		.sheet .st-row td:first-child { padding-left: 22px; }
-		.sheet .st-subtotal td:first-child { padding-left: 8px; }
-		.sheet td span { font-size: 6.5pt; }
+		.st table { font-size: 7pt; }
+		.st th { padding: 2px 4px; white-space: normal; }
+		.st tbody td { padding: 1px 4px; }
+		.st .st-head td { padding-top: 7px; }
+		.st .st-sub td { padding-top: 4px; padding-left: 8px; }
+		.st .st-group td, .st .st-groupTotal td:first-child { padding-left: 14px; }
+		.st .st-row td:first-child { padding-left: 22px; }
+		.st .st-subtotal td:first-child { padding-left: 8px; }
+		.st td span { font-size: 6.5pt; }
 		.st-total td, .st-grand td { print-color-adjust: exact; }
 	}
 </style>

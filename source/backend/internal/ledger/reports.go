@@ -97,20 +97,24 @@ func (s *Service) TrialBalance(ctx context.Context, cl auth.Claims, from, to str
 }
 
 type LedgerRow struct {
-	Date    string `json:"date"`
-	Number  string `json:"number"`
-	Memo    string `json:"memo"`
-	Debit   Money  `json:"debit"`
-	Credit  Money  `json:"credit"`
-	Balance Money  `json:"balance"` // saldo berjalan (debit positif)
+	JournalID uuid.UUID `json:"journal_id"`
+	Date      string    `json:"date"`
+	Number    string    `json:"number"`
+	Memo      string    `json:"memo"`
+	Contra    []string  `json:"contra"` // akun lawan ("kode nama"): sisi seberang pada jurnal yang sama, nilai terbesar lebih dulu
+	Debit     Money     `json:"debit"`
+	Credit    Money     `json:"credit"`
+	Balance   Money     `json:"balance"` // saldo berjalan (debit positif)
 }
 
 type Ledger struct {
-	Account    TrialRow    `json:"account"` // hanya id/code/name/class yang berarti
-	Opening    Money       `json:"opening"`
-	Rows       []LedgerRow `json:"rows"`
-	Closing    Money       `json:"closing"`
-	NextCursor string      `json:"next_cursor"`
+	Account     TrialRow    `json:"account"` // hanya id/code/name/class yang berarti
+	Opening     Money       `json:"opening"`
+	Rows        []LedgerRow `json:"rows"`
+	TotalDebit  Money       `json:"total_debit"` // seluruh rentang, bukan hanya halaman ini
+	TotalCredit Money       `json:"total_credit"`
+	Closing     Money       `json:"closing"`
+	NextCursor  string      `json:"next_cursor"`
 }
 
 // parseLedgerCursor reads "date|journal_id|line_no".
@@ -175,12 +179,12 @@ func (s *Service) GeneralLedger(ctx context.Context, cl auth.Claims, accountID u
 			WHERE l.account_id = $1 AND j.status = 'posted' AND j.journal_date < $2`, accountID, f).Scan((*int64)(&out.Opening)); err != nil {
 			return err
 		}
-		if err := tx.QueryRow(ctx, `SELECT COALESCE(SUM(((l.debit - l.credit)*100)::bigint), 0)::bigint
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(SUM((l.debit*100)::bigint), 0)::bigint, COALESCE(SUM((l.credit*100)::bigint), 0)::bigint
 			FROM journal_lines l JOIN journals j ON j.id = l.journal_id
-			WHERE l.account_id = $1 AND j.status = 'posted' AND j.journal_date BETWEEN $2 AND $3`, accountID, f, t).Scan((*int64)(&out.Closing)); err != nil {
+			WHERE l.account_id = $1 AND j.status = 'posted' AND j.journal_date BETWEEN $2 AND $3`, accountID, f, t).Scan((*int64)(&out.TotalDebit), (*int64)(&out.TotalCredit)); err != nil {
 			return err
 		}
-		out.Closing += out.Opening
+		out.Closing = out.Opening + out.TotalDebit - out.TotalCredit
 		// Saldo berjalan dihitung di dalam CTE: bila dihitung di query luar, filter keyset bisa
 		// didorong ke dalam dan jendela mulai dari nol setiap halaman.
 		rows, err := tx.Query(ctx, `WITH lines AS (
@@ -191,7 +195,10 @@ func (s *Service) GeneralLedger(ctx context.Context, cl auth.Claims, accountID u
 				FROM journal_lines l JOIN journals j ON j.id = l.journal_id
 				WHERE l.account_id = $1 AND j.status = 'posted' AND j.journal_date BETWEEN $2 AND $3
 			)
-			SELECT journal_date, journal_id, line_no, number, memo, debit, credit, balance
+			SELECT journal_date, journal_id, line_no, number, memo, debit, credit, balance,
+				ARRAY(SELECT a.code || ' ' || a.name FROM journal_lines x JOIN gl_accounts a ON a.id = x.account_id
+					WHERE x.journal_id = lines.journal_id AND (x.debit - x.credit) * (lines.debit - lines.credit) < 0
+					GROUP BY a.id ORDER BY sum(abs(x.debit - x.credit)) DESC, a.code)
 			FROM lines
 			WHERE ($5::date IS NULL OR (journal_date, journal_id, line_no) > ($5::date, $6::uuid, $7::int))
 			ORDER BY journal_date, journal_id, line_no LIMIT $8`,
@@ -210,13 +217,13 @@ func (s *Service) GeneralLedger(ctx context.Context, cl auth.Claims, accountID u
 			var no int
 			var debit, credit, bal int64
 			var number *string
-			if err := rows.Scan(&date, &id, &no, &number, &r.Memo, &debit, &credit, &bal); err != nil {
+			if err := rows.Scan(&date, &id, &no, &number, &r.Memo, &debit, &credit, &bal, &r.Contra); err != nil {
 				return err
 			}
 			if number != nil {
 				r.Number = *number
 			}
-			r.Date = date.Format("2006-01-02")
+			r.JournalID, r.Date = id, date.Format("2006-01-02")
 			r.Debit, r.Credit, r.Balance = Money(debit), Money(credit), Money(bal)
 			out.Rows = append(out.Rows, r)
 			dates, ids, nos = append(dates, date), append(ids, id), append(nos, no)
@@ -377,7 +384,13 @@ type CashFlowSection struct {
 	Total Money         `json:"total"`
 }
 
-// CashFlow = arus kas metode langsung dari akun bertanda is_cash_bank.
+// openingJournal: jurnal saldo awal (atau pembaliknya). Kas di dalamnya adalah saldo yang dibawa masuk, bukan arus kas.
+const openingJournal = `(j.kind = 'opening' OR EXISTS (SELECT 1 FROM journals o WHERE o.id = j.reverses_id AND o.kind = 'opening'))`
+
+// CashFlow = arus kas metode langsung dari akun bertanda is_cash_bank, dikelompokkan menurut akun lawannya:
+//   - investasi: aset tidak lancar (sama dengan neraca) dan laba/rugi pelepasan aset tetap;
+//   - pendanaan: ekuitas, pinjaman (pembiayaan dan pemilik), dan kewajiban berpenanda tidak lancar;
+//   - operasi: sisanya, termasuk piutang, persediaan, utang usaha, dan pajak.
 type CashFlow struct {
 	From        string          `json:"from"`
 	To          string          `json:"to"`
@@ -387,6 +400,15 @@ type CashFlow struct {
 	Financing   CashFlowSection `json:"financing"`
 	NetChange   Money           `json:"net_change"`
 	ClosingCash Money           `json:"closing_cash"`
+}
+
+// addCashRow menggabungkan akun yang muncul dua kali di satu bagian (mis. dari jurnal pelepasan dan jurnal biasa).
+func addCashRow(s *CashFlowSection, r CashFlowRow) {
+	if n := len(s.Rows); n > 0 && s.Rows[n-1].AccountID == r.AccountID { // urut kode akun, jadi kembarannya selalu baris terakhir
+		s.Rows[n-1].Amount += r.Amount
+		return
+	}
+	s.Rows = append(s.Rows, r)
 }
 
 func (s *Service) CashFlow(ctx context.Context, cl auth.Claims, from, to string) (out CashFlow, err error) {
@@ -401,22 +423,38 @@ func (s *Service) CashFlow(ctx context.Context, cl auth.Claims, from, to string)
 		if err := tx.QueryRow(ctx, `SELECT COALESCE(SUM(((l.debit - l.credit)*100)::bigint), 0)::bigint
 			FROM journal_lines l JOIN journals j ON j.id = l.journal_id
 			JOIN gl_accounts a ON a.id = l.account_id
-			WHERE j.status = 'posted' AND a.is_cash_bank AND j.journal_date < $1`, f).Scan(&opening); err != nil {
+			WHERE j.status = 'posted' AND a.is_cash_bank AND (j.journal_date < $1 OR j.journal_date <= $2 AND `+openingJournal+`)`, f, t).Scan(&opening); err != nil {
 			return err
 		}
 		out.OpeningCash = Money(opening)
+		groups, err := accountGroups(ctx, tx)
+		if err != nil {
+			return err
+		}
+		marked, longAsset, err := longTerm(ctx, tx, groups)
+		if err != nil {
+			return err
+		}
+		loans, err := accountSet(ctx, tx, `SELECT id FROM gl_accounts WHERE sys_key IN ('owner_loan','financing_loan')
+			UNION SELECT liability_account_id FROM financing_loans
+			UNION SELECT l.account_id FROM equity_entries e JOIN journal_lines l ON l.journal_id = e.journal_id
+				JOIN gl_accounts a ON a.id = l.account_id AND a.class = 'liability' WHERE e.kind IN ('loan_in','loan_repay')`)
+		if err != nil {
+			return err
+		}
 
 		// Jurnal yang menyentuh akun kas/bank: tiap akun lawan memberi arah arus sebaliknya
 		// (kredit akun lawan = kas masuk). Transfer antar kas/bank tidak punya akun lawan, jadi terlewat.
-		rows, err := tx.Query(ctx, `SELECT a.id, a.code, a.name, a.class,
+		rows, err := tx.Query(ctx, `SELECT a.id, a.code, a.name, a.class, d.id IS NOT NULL AS disposal,
 			COALESCE(SUM(((l.debit - l.credit)*100)::bigint), 0)::bigint
 			FROM journals j
 			JOIN journal_lines l ON l.journal_id = j.id
 			JOIN gl_accounts a ON a.id = l.account_id
-			WHERE j.status = 'posted' AND j.journal_date BETWEEN $1 AND $2 AND NOT a.is_cash_bank
+			LEFT JOIN fixed_assets d ON d.disposal_journal_id = COALESCE(j.reverses_id, j.id)
+			WHERE j.status = 'posted' AND j.journal_date BETWEEN $1 AND $2 AND NOT a.is_cash_bank AND NOT `+openingJournal+`
 			AND EXISTS (SELECT 1 FROM journal_lines cl JOIN gl_accounts ca ON ca.id = cl.account_id
 				WHERE cl.journal_id = j.id AND ca.is_cash_bank)
-			GROUP BY a.id ORDER BY a.code`, f, t)
+			GROUP BY a.id, disposal ORDER BY a.code`, f, t)
 		if err != nil {
 			return err
 		}
@@ -424,21 +462,22 @@ func (s *Service) CashFlow(ctx context.Context, cl auth.Claims, from, to string)
 		for rows.Next() {
 			var r CashFlowRow
 			var class string
+			var disposal bool
 			var net int64
-			if err := rows.Scan(&r.AccountID, &r.Code, &r.Name, &class, &net); err != nil {
+			if err := rows.Scan(&r.AccountID, &r.Code, &r.Name, &class, &disposal, &net); err != nil {
 				return err
 			}
 			if net == 0 {
 				continue
 			}
 			r.Amount = -Money(net)
-			switch class {
-			case "asset":
-				out.Investing.Rows = append(out.Investing.Rows, r)
-			case "liability", "equity":
-				out.Financing.Rows = append(out.Financing.Rows, r)
-			default: // pendapatan, HPP, beban, lain-lain
-				out.Operating.Rows = append(out.Operating.Rows, r)
+			switch {
+			case disposal, class == "asset" && longAsset(r.AccountID):
+				addCashRow(&out.Investing, r)
+			case class == "equity", class == "liability" && (loans[r.AccountID] || marked[r.AccountID]):
+				addCashRow(&out.Financing, r)
+			default:
+				addCashRow(&out.Operating, r)
 			}
 		}
 		return rows.Err()

@@ -200,6 +200,12 @@ func TestW34Assets(t *testing.T) {
 	_, err = svc.PostJournal(ctx, a, *list[0].DisposalJournal)
 	must(err)
 	is(svc.UndoDisposal(ctx, a, laptop), ErrAssetJournalPosted, "batal pelepasan terposting")
+	// Hasil pelepasan seluruhnya arus kas investasi, termasuk bagian rugi pelepasannya.
+	cf, err := svc.CashFlow(ctx, a, Y+"-04-15", Y+"-04-15")
+	must(err)
+	if cf.Investing.Total != 500_000_00 || cf.Operating.Total != 0 || cf.Financing.Total != 0 {
+		t.Fatalf("arus kas pelepasan aset: %+v", cf)
+	}
 	// Aset terlepas tidak disusutkan lagi.
 	if p, err := svc.RunDepreciation(ctx, a, Y+"-07"); err != nil || len(p) != 0 {
 		t.Fatalf("aset terlepas disusutkan: %v %v", p, err)

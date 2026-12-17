@@ -589,3 +589,9 @@ P6 templat Coretax ────────────────────�
 - Bagan akun sengaja tetap dimuat utuh: pohonnya dibutuhkan lengkap dan jumlahnya tidak tumbuh bersama transaksi (5.000 akun = 4 ms di database).
 - NFR-05: header `Idempotency-Key` di semua POST pembukuan (`company/idempotency.go`). Kunci diklaim di transaksi tulis pertama `company.Do`, jadi dokumen baru otomatis terlindungi selama lewat `Do` dan rute yang memakai middleware `Idempotent`. Berlaku 7 hari per perusahaan dan akun.
 - Web mengirim kunci otomatis di `api()`: kunci dipertahankan selama hasilnya belum pasti (jaringan putus, 5xx), dibuang setelah ada jawaban pasti.
+
+*Keputusan tampilan laporan (2026-12-16):*
+- Jurnal umum, neraca saldo, buku besar, arus kas, dan rekap PPN/PPh memakai lembar resmi `ReportSheet.svelte` (kop, tanda tangan, tanggal cetak, nomor halaman). Laporan berhalaman memuat semua sisa data dulu (`loadAll`) sebelum cetak/CSV.
+- Neraca saldo dua sisi debit/kredit per kelas (`trial.ts`); nama akun membuka buku besarnya. Buku besar tanpa akun terpilih menampilkan ringkasan semua akun.
+- API bertambah isian: buku besar `journal_id`, `contra` (akun lawan, nilai terbesar dulu), `total_debit`, `total_credit`; rekap pajak `months` per masa.
+- Pengelompokan arus kas (mengganti aturan W7, berlaku juga untuk `/api/v1/reports/cash-flow`): investasi = aset tidak lancar menurut neraca (`longTerm`) dan seluruh jurnal pelepasan aset tetap; pendanaan = ekuitas, pinjaman pembiayaan/pemilik, dan kewajiban berpenanda tidak lancar; selain itu operasi. Jurnal saldo awal menjadi kas awal, bukan arus kas. Batas: aset tetap yang dibeli lewat tagihan dibayar melalui utang usaha, jadi tampil di operasi.

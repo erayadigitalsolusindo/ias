@@ -1,88 +1,123 @@
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import { t, te } from '#lib/i18n/index.svelte.ts';
+	import ReportPage from '#lib/ReportPage.svelte';
+	import ReportSheet from '#lib/ReportSheet.svelte';
+	import { t, i18n } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
-	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
-	import { fmtMoney } from '#lib/money.ts';
-	import { todayISO } from '#lib/dates.ts';
-	import { downloadCsv, printPage } from '#lib/export.ts';
+	import { fmtCents, toCents } from '#lib/money.ts';
+	import { longDate, monthName, todayISO } from '#lib/dates.ts';
+	import { downloadCsv } from '#lib/export.ts';
 
 	type Line = { code: string; name: string; rate: string; count: number; dpp: string; tax: string };
-	type Section = { account_id: string | null; account_code: string; account_name: string; gl: string; sub: string; diff: string; dpp: string; tax: string; non_creditable: string; lines: Line[] };
-	type V = { from: string; to: string; output: Section; input: Section; pph_available: boolean; pph: Section };
+	type Section = { account_code: string; account_name: string; gl: string; sub: string; diff: string; dpp: string; tax: string; non_creditable: string; lines: Line[] };
+	type Month = { month: string; output: string; input: string; payable: string; pph: string };
+	type V = { output: Section; input: Section; pph_available: boolean; pph: Section; months: Month[] };
 	let to = $state(todayISO());
 	let from = $state(todayISO().slice(0, 4) + '-01-01');
-	const q = createQuery(() => ({ queryKey: ['r-tax-recap', co.active, from, to], enabled: !!from && !!to, queryFn: () => api<V>(`/api/reports/tax-recap?from=${from}&to=${to}`) }));
+	const ready = $derived(!!from && !!to && from <= to);
+	const q = createQuery(() => ({ queryKey: ['r-tax-recap', co.active, from, to], enabled: ready, queryFn: () => api<V>(`/api/reports/tax-recap?from=${from}&to=${to}`) }));
 	const v = $derived(q.data);
-	const cell = 'text-right font-mono';
-	const pct = (r: string) => (r ? Number(r).toLocaleString('id-ID') + '%' : '');
+	const npwp = $derived(co.list.find((c) => c.id === co.active)?.npwp);
+	const loc = $derived(i18n.locale === 'en' ? 'en-US' : 'id-ID');
+	const cents = (c: number) => (c ? fmtCents(c, loc) : '–');
+	const money = (s: string) => cents(toCents(s));
+	const pct = (r: string) => (r ? Number(r).toLocaleString(loc) + '%' : '');
+	const net = $derived(v ? toCents(v.output.tax) - toCents(v.input.tax) : 0); // negatif = lebih bayar
+	const netLabel = $derived(net < 0 ? t('lr.vatOver') : t('lr.vatUnder'));
+	const parts = $derived(v ? [
+		{ title: t('txr.output'), s: v.output, tax: 'PPN', none: t('mst.none') },
+		{ title: t('lr.creditable'), s: v.input, tax: 'PPN', none: t('mst.none') },
+		{ title: t('txr.pph'), s: v.pph, tax: 'PPh', none: t('txr.pphMissing') }
+	] : []);
+	const books = $derived(parts.filter((x) => x.s.account_code)); // hanya pajak yang akunnya sudah diatur
+	const off = $derived(books.filter((x) => toCents(x.s.diff)).length);
+	const stats = $derived(v ? [
+		{ label: t('txr.output'), value: cents(toCents(v.output.tax)), note: `DPP ${money(v.output.dpp)}` },
+		{ label: t('lr.creditable'), value: cents(toCents(v.input.tax)), note: `DPP ${money(v.input.dpp)}` },
+		{ label: netLabel, value: cents(Math.abs(net)), note: !books.length ? undefined : off ? t('lr.reconBad') : t('lr.reconOk'), warn: off > 0 },
+		{ label: t('txr.pph'), value: cents(toCents(v.pph.tax)), note: `DPP ${money(v.pph.dpp)}` }
+	] : []);
 	function csv() {
 		if (!v) return;
 		const rows: (string | number)[][] = [];
-		for (const [side, s] of [[t('txr.output'), v.output], [t('txr.input'), v.input]] as [string, Section][]) {
-			for (const l of s.lines) rows.push([side, l.code, l.name, pct(l.rate), l.count, l.dpp, l.tax]);
-			rows.push([side, t('ro.total'), '', '', '', s.dpp, s.tax]);
-			rows.push([side, t('rc.gl'), s.account_code, s.account_name, '', s.gl, '']);
-			rows.push([side, t('rc.diff'), '', '', '', s.diff, '']);
+		for (const x of parts) {
+			for (const l of x.s.lines) rows.push([x.title, l.code, l.name, pct(l.rate), l.count, l.dpp, l.tax]);
+			rows.push([x.title, '', t('rpt.total'), '', '', x.s.dpp, x.s.tax]);
 		}
-		for (const l of v.pph.lines) rows.push([t('txr.pph'), l.code, l.name, pct(l.rate), l.count, l.dpp, l.tax]);
-		if (Number(v.input.non_creditable)) rows.push([t('txr.nonCreditable'), '', '', '', '', '', v.input.non_creditable]);
-		downloadCsv(`rekap-pajak-${from}-${to}.csv`, [t('ui.part'), t('txr.code'), t('mst.name'), t('tax.rate'), t('txr.docs'), 'DPP', t('sl.ppn')], rows);
+		rows.push([t('lr.vatCalc'), '', t('lr.vatNet'), '', '', '', (net / 100).toFixed(2)], [t('lr.vatCalc'), '', t('txr.nonCreditable'), '', '', '', v.input.non_creditable]);
+		for (const m of v.months) for (const [k, n] of [[t('txr.output'), m.output], [t('lr.creditable'), m.input], [t('lr.vatNet'), m.payable], [t('txr.pph'), m.pph]]) rows.push([t('lr.byMonth'), m.month, k, '', '', '', n]);
+		for (const x of books) for (const [k, n] of [[t('lr.byDocs'), x.s.sub], [t('rc.gl'), x.s.gl], [t('rc.diff'), x.s.diff]]) rows.push([`${t('lr.recon')}: ${x.title}`, x.s.account_code, k, '', '', '', n]);
+		downloadCsv(`rekap-pajak-${from}-${to}.csv`, [t('ui.part'), t('rpt.code'), t('st.desc'), t('tax.rate'), t('txr.docs'), 'DPP', t('rpt.total')], rows);
 	}
 </script>
 
-<div class="mx-auto max-w-4xl p-8">
-	<h1 class="text-2xl font-semibold">{t('txr.title')}</h1>
-	<p class="mt-1 text-sm text-slate-500">{t('txr.hint')}</p>
-	<div class="mt-4 flex flex-wrap items-end gap-3 print:hidden">
+<ReportPage title={t('txr.title')} hint={t('txr.hint')} period="" sheet error={q.error} loading={ready && q.isPending} {stats} csv={v ? csv : undefined}>
+	{#snippet filters()}
 		<label class="text-sm">{t('rpt.from')}<input type="date" bind:value={from} class="ml-1 rounded border px-2 py-1" /></label>
 		<label class="text-sm">{t('rpt.to')}<input type="date" bind:value={to} class="ml-1 rounded border px-2 py-1" /></label>
-		<button class="rounded border px-3 py-1 text-sm" onclick={csv}>CSV</button>
-		<button class="rounded border px-3 py-1 text-sm" onclick={printPage}>{t('sl.print')}</button>
-	</div>
-	{#if q.error}<p class="mt-3 text-sm text-red-600">{te(errKey(q.error))}</p>{/if}
+	{/snippet}
 	{#if v}
-		{#each [{ key: 'out', title: t('txr.output'), s: v.output, extra: false }, { key: 'in', title: t('txr.input'), s: v.input, extra: true }] as sec (sec.key)}
-			<h2 class="mt-6 font-medium">{sec.title}</h2>
-			<table class="mt-2 w-full text-sm">
-				<thead><tr class="text-left text-slate-500"><th>{t('txr.code')}</th><th>{t('mst.name')}</th><th class="text-right">{t('tax.rate')}</th><th class="text-right">{t('txr.docs')}</th><th class="text-right">DPP</th><th class="text-right">{t('sl.ppn')}</th></tr></thead>
+		<ReportSheet title={t('lr.taxTitle')} period={`${t('st.forPeriod')} ${longDate(from)} – ${longDate(to)}`} sub={npwp ? `NPWP ${npwp}` : ''} sign>
+			<h3>{t('lr.vatCalc')}</h3>
+			<table class="rt" data-nofilter>
 				<tbody>
-					{#each sec.s.lines as l (l.code + l.rate)}
-						<tr class="border-t"><td class="py-1 font-mono text-xs">{l.code}</td><td>{l.name}</td><td class={cell}>{pct(l.rate)}</td><td class={cell}>{l.count}</td><td class={cell}>{fmtMoney(l.dpp)}</td><td class={cell}>{fmtMoney(l.tax)}</td></tr>
-					{:else}<tr><td colspan="6" class="py-3 text-slate-500">{t('mst.none')}</td></tr>{/each}
-				</tbody>
-				<tfoot><tr class="border-t font-semibold"><td class="py-1" colspan="4">{t('sl.total')}</td><td class={cell}>{fmtMoney(sec.s.dpp)}</td><td class={cell}>{fmtMoney(sec.s.tax)}</td></tr></tfoot>
-			</table>
-			<table class="mt-2 w-full text-sm">
-				<tbody>
-					<tr class="border-t"><td class="py-1">{t('rc.gl')}</td><td>{sec.s.account_code} {sec.s.account_name}</td><td class={cell}>{fmtMoney(sec.s.gl)}</td></tr>
-					<tr class="border-t"><td class="py-1">{t('rc.sub')}</td><td></td><td class={cell}>{fmtMoney(sec.s.sub)}</td></tr>
-					<tr class="border-t {sec.s.diff !== '0.00' && sec.s.diff !== '0' ? 'text-red-600' : ''}"><td class="py-1">{t('rc.diff')}</td><td></td><td class={cell}>{fmtMoney(sec.s.diff)}</td></tr>
-					{#if sec.extra}
-						<tr class="border-t"><td class="py-1">{t('txr.nonCreditable')}</td><td></td><td class={cell}>{fmtMoney(sec.s.non_creditable)}</td></tr>
-					{/if}
+					<tr><td>{t('txr.output')}</td><td class="num">{money(v.output.tax)}</td></tr>
+					<tr><td>{t('lr.creditable')}</td><td class="num">{cents(-toCents(v.input.tax))}</td></tr>
+					<tr class="tot"><td>{netLabel}</td><td class="num">{cents(Math.abs(net))}</td></tr>
+					{#if toCents(v.input.non_creditable)}<tr class="text-slate-500"><td>{t('txr.nonCreditable')}</td><td class="num">{money(v.input.non_creditable)}</td></tr>{/if}
 				</tbody>
 			</table>
-		{/each}
-		<h2 class="mt-6 font-medium">{t('txr.pph')}</h2>
-		<table class="mt-2 w-full text-sm">
-			<thead><tr class="text-left text-slate-500"><th>{t('txr.code')}</th><th>{t('mst.name')}</th><th class="text-right">{t('tax.rate')}</th><th class="text-right">{t('txr.docs')}</th><th class="text-right">DPP</th><th class="text-right">PPh</th></tr></thead>
-			<tbody>
-				{#each v.pph.lines as l (l.code + l.rate)}
-					<tr class="border-t"><td class="py-1 font-mono text-xs">{l.code}</td><td>{l.name}</td><td class={cell}>{pct(l.rate)}</td><td class={cell}>{l.count}</td><td class={cell}>{fmtMoney(l.dpp)}</td><td class={cell}>{fmtMoney(l.tax)}</td></tr>
-				{:else}<tr><td colspan="6" class="py-3 text-slate-500">{t('txr.pphMissing')}</td></tr>{/each}
-			</tbody>
-		</table>
-		{#if v.pph_available}
-			<table class="mt-2 w-full text-sm">
-				<tbody>
-					<tr class="border-t"><td class="py-1">{t('rc.gl')}</td><td>{v.pph.account_code} {v.pph.account_name}</td><td class={cell}>{fmtMoney(v.pph.gl)}</td></tr>
-					<tr class="border-t"><td class="py-1">{t('rc.sub')}</td><td></td><td class={cell}>{fmtMoney(v.pph.sub)}</td></tr>
-					<tr class="border-t {v.pph.diff !== '0.00' && v.pph.diff !== '0' ? 'text-red-600' : ''}"><td class="py-1">{t('rc.diff')}</td><td></td><td class={cell}>{fmtMoney(v.pph.diff)}</td></tr>
-				</tbody>
-			</table>
-		{/if}
-		<p class="mt-1 text-xs text-slate-500">{t('rc.note')}</p>
+			{#each parts as x (x.title)}
+				<h3>{x.title}</h3>
+				<div class="overflow-x-auto">
+					<table class="rt fix" data-nofilter>
+						<thead><tr><th>{t('txr.code')}</th><th>{t('st.desc')}</th><th class="num">{t('tax.rate')}</th><th class="num">{t('txr.docs')}</th><th class="num">DPP</th><th class="num">{x.tax}</th></tr></thead>
+						<tbody>
+							{#each x.s.lines as l (l.code + l.rate)}
+								<tr><td class="code">{l.code || '–'}</td><td>{l.name || '–'}</td><td class="num">{pct(l.rate)}</td><td class="num">{l.count}</td><td class="num">{money(l.dpp)}</td><td class="num">{money(l.tax)}</td></tr>
+							{:else}<tr><td colspan="6" class="text-slate-500">{x.none}</td></tr>{/each}
+							{#if x.s.lines.length}<tr class="sub"><td colspan="3">{t('rpt.total')}</td><td class="num">{x.s.lines.reduce((n, l) => n + l.count, 0)}</td><td class="num">{money(x.s.dpp)}</td><td class="num">{money(x.s.tax)}</td></tr>{/if}
+						</tbody>
+					</table>
+				</div>
+			{/each}
+			{#if v.months.length > 1}
+				<h3>{t('lr.byMonth')}</h3>
+				<div class="overflow-x-auto">
+					<table class="rt" data-nofilter>
+						<thead><tr><th>{t('ro.month')}</th><th class="num">{t('txr.output')}</th><th class="num">{t('txr.input')}</th><th class="num">{t('lr.vatNet')}</th><th class="num">{t('txr.pph')}</th></tr></thead>
+						<tbody>
+							{#each v.months as m (m.month)}<tr><td>{monthName(m.month)}</td><td class="num">{money(m.output)}</td><td class="num">{money(m.input)}</td><td class="num">{money(m.payable)}</td><td class="num">{money(m.pph)}</td></tr>{/each}
+							<tr class="sub"><td>{t('rpt.total')}</td><td class="num">{money(v.output.tax)}</td><td class="num">{money(v.input.tax)}</td><td class="num">{cents(net)}</td><td class="num">{money(v.pph.tax)}</td></tr>
+						</tbody>
+					</table>
+				</div>
+			{/if}
+			{#if books.length}
+				<h3>{t('lr.recon')}</h3>
+				<div class="overflow-x-auto">
+					<table class="rt" data-nofilter>
+						<thead><tr><th>{t('jr.account')}</th><th class="num">{t('lr.byDocs')}</th><th class="num">{t('rc.gl')}</th><th class="num">{t('rc.diff')}</th></tr></thead>
+						<tbody>
+							{#each books as x (x.title)}
+								<tr><td><span class="code mr-2">{x.s.account_code}</span>{x.s.account_name}</td><td class="num">{money(x.s.sub)}</td><td class="num">{money(x.s.gl)}</td><td class="num font-semibold {toCents(x.s.diff) ? 'text-red-600' : 'text-green-700'}">{toCents(x.s.diff) ? money(x.s.diff) : t('lr.match')}</td></tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{/if}
+			<p class="mt-5 text-xs text-slate-500">{t('lr.taxNote')}</p>
+		</ReportSheet>
 	{/if}
-</div>
+</ReportPage>
+
+<style>
+	/* Lebar kolom tetap, supaya angka ketiga rincian pajak sejajar. */
+	.fix { table-layout: fixed; min-width: 40rem; }
+	.fix th:nth-child(1) { width: 17%; }
+	.fix th:nth-child(3), .fix th:nth-child(4) { width: 11%; }
+	.fix th:nth-child(5), .fix th:nth-child(6) { width: 18%; }
+	.fix .code { overflow-wrap: anywhere; white-space: normal; }
+	@media print { .fix { min-width: 0; } }
+</style>

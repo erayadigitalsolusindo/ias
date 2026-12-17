@@ -1,113 +1,85 @@
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
+	import ReportPage from '#lib/ReportPage.svelte';
+	import StatementSheet from '#lib/StatementSheet.svelte';
+	import { t } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
-	import { errKey } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
-	import { fmtMoney } from '#lib/money.ts';
-	import { fiscalStartISO, todayISO } from '#lib/dates.ts';
-	import { downloadCsv, printPage } from '#lib/export.ts';
+	import { can } from '#lib/permissions.svelte.ts';
+	import { fmtCents, toCents } from '#lib/money.ts';
+	import { fiscalStartISO, longDate, shortDate, todayISO } from '#lib/dates.ts';
+	import { downloadCsv } from '#lib/export.ts';
+	import { lastYear, pair, prevPeriod, sum, type Acc, type Line } from '#lib/statement.ts';
+	import type { TrialRow } from '#lib/trial.ts';
 
-	type Row = { account_id: string; code: string; name: string; amount: string };
-	type Section = { rows: Row[]; total: string };
-	type CashFlow = {
-		from: string;
-		to: string;
-		opening_cash: string;
-		operating: Section;
-		investing: Section;
-		financing: Section;
-		net_change: string;
-		closing_cash: string;
-	};
+	type Section = { rows: Acc[]; total: string };
+	type CashFlow = { opening_cash: string; operating: Section; investing: Section; financing: Section; net_change: string; closing_cash: string };
+	type Range = { from: string; to: string };
 
-	// Default: awal tahun buku perusahaan aktif s/d hari ini, tanggal lokal.
-	const start = fiscalStartISO(co.list.find((c) => c.id === co.active)?.fiscal_year_start_month ?? 1);
-	const today = todayISO();
-	let from = $state(start);
-	let to = $state(today);
-	let applied = $state({ from: start, to: today });
-	const q = createQuery(() => ({
-		queryKey: ['rpt-cashflow', co.active, applied.from, applied.to],
-		queryFn: () => api<CashFlow>(`/api/reports/cash-flow?from=${applied.from}&to=${applied.to}`)
-	}));
-	const loc = $derived(i18n.locale === 'en' ? 'en-US' : 'id-ID');
-	const sections = $derived(
-		q.data
-			? [
-					{ title: 'rpt.operating', section: q.data.operating },
-					{ title: 'rpt.investing', section: q.data.investing },
-					{ title: 'rpt.financing', section: q.data.financing }
-				]
-			: []
-	);
+	// Default: awal tahun buku perusahaan aktif (bukan 1 Januari) s/d hari ini, tanggal lokal.
+	let from = $state(fiscalStartISO(co.list.find((c) => c.id === co.active)?.fiscal_year_start_month ?? 1)), to = $state(todayISO());
+	let versus = $state<'' | 'prev' | 'year'>('');
+	const ready = $derived(!!from && !!to && from <= to);
+	const past = $derived(!ready || !versus ? null : versus === 'prev' ? prevPeriod(from, to) : { from: lastYear(from), to: lastYear(to) });
+	const load = (r: Range) => api<CashFlow>(`/api/reports/cash-flow?from=${r.from}&to=${r.to}`);
+	const q = createQuery(() => ({ queryKey: ['rpt-cashflow', co.active, from, to], enabled: ready, queryFn: () => load({ from, to }) }));
+	const p = createQuery(() => ({ queryKey: ['rpt-cashflow', co.active, past?.from, past?.to], enabled: !!past, queryFn: () => load(past!) }));
+	const v = $derived(q.data), w = $derived(past ? p.data : undefined);
+
+	// Rincian kas akhir per rekening: saldo akhir neraca saldo untuk akun bertanda kas/bank.
+	const coa = $derived(can('coa'));
+	const trial = (r: Range) => api<{ rows: TrialRow[] }>(`/api/reports/trial-balance?from=${r.from}&to=${r.to}`);
+	const accounts = createQuery(() => ({ queryKey: ['accounts', co.active], enabled: coa, queryFn: () => api<{ accounts: { id: string; is_cash_bank: boolean }[] }>('/api/accounts') }));
+	const tb = createQuery(() => ({ queryKey: ['rpt-tb', co.active, from, to], enabled: ready && coa, queryFn: () => trial({ from, to }) }));
+	const tbPast = createQuery(() => ({ queryKey: ['rpt-tb', co.active, past?.from, past?.to], enabled: !!past && coa, queryFn: () => trial(past!) }));
+	const cash = $derived.by(() => {
+		const ids = (accounts.data?.accounts ?? []).filter((a) => a.is_cash_bank).map((a) => a.id);
+		const pick = (rows: TrialRow[] = []) => rows.filter((r) => ids.includes(r.account_id)).map((r): Acc => ({ ...r, group_code: '', group_name: '', amount: r.closing }));
+		return pair(pick(tb.data?.rows), past ? pick(tbPast.data?.rows) : undefined);
+	});
+
+	const lines = $derived.by((): Line[] => {
+		if (!v) return [];
+		type Rows = ReturnType<typeof pair>;
+		const both = (k: 'opening_cash' | 'net_change' | 'closing_cash') => ({ amt: toCents(v[k]), prev: w ? toCents(w[k]) : 0 });
+		const flat = (rows: Rows) => rows.map((r): Line => ({ kind: 'row', label: r.name, code: r.code, amt: r.amt, prev: r.prev }));
+		const list = (label: string, rows: Rows): Line[] => (rows.length ? [{ kind: 'sub', label }, ...flat(rows)] : []);
+		const isIn = (r: Rows[number]) => (r.amt || r.prev) > 0;
+		const part = (k: 'operating' | 'investing' | 'financing', title: string, net: string): Line[] => {
+			const rows = pair(v[k].rows, w?.[k].rows);
+			return [{ kind: 'head', label: title }, ...list(t('lr.cashIn'), rows.filter(isIn)), ...list(t('lr.cashOut'), rows.filter((r) => !isIn(r))), { kind: 'total', label: net, ...sum(rows) }];
+		};
+		return [
+			...part('operating', t('lr.cfOp'), t('lr.netOp')),
+			...part('investing', t('lr.cfInv'), t('lr.netInv')),
+			...part('financing', t('lr.cfFin'), t('lr.netFin')),
+			{ kind: 'subtotal', label: t('lr.netCash'), ...both('net_change') },
+			{ kind: 'subtotal', label: t('lr.cashBegin'), ...both('opening_cash') },
+			{ kind: 'grand', label: t('lr.cashEnd'), ...both('closing_cash') },
+			...(cash.length ? [{ kind: 'head', label: t('lr.cashParts') } as Line, ...flat(cash), { kind: 'grand', label: t('rpt.total'), ...sum(cash) } as Line] : [])
+		];
+	});
+	const stats = $derived(v ? [
+		{ label: t('lr.cashBegin'), value: fmtCents(toCents(v.opening_cash)) },
+		{ label: t('lr.netOp'), value: fmtCents(toCents(v.operating.total)), warn: toCents(v.operating.total) < 0 },
+		{ label: t('lr.netCash'), value: fmtCents(toCents(v.net_change)), warn: toCents(v.net_change) < 0 },
+		{ label: t('lr.cashEnd'), value: fmtCents(toCents(v.closing_cash)), warn: toCents(v.closing_cash) < 0 }
+	] : []);
+	const span = (r: Range) => `${shortDate(r.from)} – ${shortDate(r.to)}`;
+	const plain = (c?: number) => (c === undefined ? '' : (c / 100).toFixed(2));
+	const csv = () => downloadCsv(`arus-kas-${from}-${to}.csv`, [t('coa.code'), t('st.desc'), `${from} – ${to}`, ...(past ? [`${past.from} – ${past.to}`, t('st.change')] : [])],
+		lines.map((l) => [l.code ?? '', l.label, plain(l.amt), ...(past ? [plain(l.prev), l.amt === undefined ? '' : plain(l.amt - (l.prev ?? 0))] : [])]));
+	// Semua isPending dibaca setiap kali (bukan ||): TanStack hanya mengabari properti yang pernah dibaca, jadi query yang selesai lebih dulu bisa terlewat dan halaman macet memuat.
+	const waiting = $derived([q.isPending, !!past && p.isPending, coa && accounts.isPending, coa && tb.isPending, coa && !!past && tbPast.isPending].includes(true));
 </script>
 
-<div class="mx-auto max-w-4xl p-8">
-	<h1 class="text-2xl font-semibold">{t('rpt.cashflow')}</h1>
-	<form
-		class="mt-4 flex flex-wrap items-end gap-2 text-sm"
-		onsubmit={(e) => {
-			e.preventDefault();
-			applied = { from, to };
-		}}
-	>
-		<label>{t('rpt.from')}<input type="date" bind:value={from} class="mt-1 block rounded border bg-white px-2 py-1" /></label>
-		<label>{t('rpt.to')}<input type="date" bind:value={to} class="mt-1 block rounded border bg-white px-2 py-1" /></label>
-		<button class="rounded bg-orange-600 px-3 py-2 text-white hover:bg-orange-700">{t('rpt.show')}</button>
-		<button
-			type="button"
-			class="rounded border bg-white px-3 py-2 hover:bg-slate-100"
-			onclick={() => {
-				const d = q.data;
-				if (!d) return;
-				const rows: (string | number)[][] = [[t('rpt.openingCash'), '', '', d.opening_cash]];
-				for (const s of [
-					{ k: 'rpt.operating', sec: d.operating },
-					{ k: 'rpt.investing', sec: d.investing },
-					{ k: 'rpt.financing', sec: d.financing }
-				]) {
-					rows.push([te(s.k), '', '', s.sec.total]);
-					for (const r of s.sec.rows) rows.push([te(s.k), r.code, r.name, r.amount]);
-				}
-				rows.push([t('rpt.netChange'), '', '', d.net_change], [t('rpt.closingCash'), '', '', d.closing_cash]);
-				downloadCsv(`arus-kas-${applied.to}.csv`, [t('op.group'), t('coa.code'), t('coa.name'), t('bank.amount')], rows);
-			}}>{t('exp.csv')}</button
-		>
-		<button type="button" class="rounded border bg-white px-3 py-2 hover:bg-slate-100" onclick={printPage}>{t('exp.print')}</button>
-		<span class="text-slate-500">{t('rpt.postedOnly')}</span>
-	</form>
-	{#if q.isError}<p class="mt-4 text-red-600">{te(errKey(q.error))}</p>{/if}
-	{#if q.data}
-		<table class="mt-4 w-full bg-white text-sm">
-			<tbody>
-				<tr class="border-t font-medium">
-					<td class="py-2 pl-2" colspan="2">{t('rpt.openingCash')}</td>
-					<td class="pr-2 text-right">{fmtMoney(q.data.opening_cash, loc)}</td>
-				</tr>
-				{#each sections as s (s.title)}
-					<tr class="border-t bg-slate-50 font-medium text-slate-600">
-						<td class="py-2 pl-2" colspan="2">{te(s.title)}</td>
-						<td class="pr-2 text-right">{fmtMoney(s.section.total, loc)}</td>
-					</tr>
-					{#each s.section.rows as r (r.account_id)}
-						<tr class="border-t">
-							<td class="w-24 py-1.5 pl-6 font-mono text-xs">{r.code}</td>
-							<td>{r.name}</td>
-							<td class="pr-2 text-right">{fmtMoney(r.amount, loc)}</td>
-						</tr>
-					{/each}
-				{/each}
-				<tr class="border-t font-medium">
-					<td class="py-2 pl-2" colspan="2">{t('rpt.netChange')}</td>
-					<td class="pr-2 text-right">{fmtMoney(q.data.net_change, loc)}</td>
-				</tr>
-				<tr class="border-t-2 font-semibold">
-					<td class="py-2 pl-2" colspan="2">{t('rpt.closingCash')}</td>
-					<td class="pr-2 text-right">{fmtMoney(q.data.closing_cash, loc)}</td>
-				</tr>
-			</tbody>
-		</table>
-		<p class="mt-3 text-xs text-slate-500">{t('rpt.cashflowHint')}</p>
+<ReportPage title={t('rpt.cashflow')} hint={t('rpt.cashflowHint')} period="" sheet error={q.error ?? accounts.error ?? tb.error ?? (past ? (p.error ?? tbPast.error) : null)} loading={ready && waiting} {stats} csv={v ? csv : undefined}>
+	{#snippet filters()}
+		<label class="text-sm">{t('rpt.from')}<input type="date" bind:value={from} class="ml-1 rounded border px-2 py-1" /></label>
+		<label class="text-sm">{t('rpt.to')}<input type="date" bind:value={to} class="ml-1 rounded border px-2 py-1" /></label>
+		<label class="text-sm">{t('st.compare')}<select bind:value={versus} class="ml-1 rounded border px-2 py-1"><option value="">{t('st.noCompare')}</option><option value="prev">{t('st.prevPeriod')}</option><option value="year">{t('st.lastYear')}</option></select></label>
+	{/snippet}
+	{#if v}
+		<StatementSheet title={t('lr.cfTitle')} period={`${t('st.forPeriod')} ${longDate(from)} – ${longDate(to)}`} {lines} curLabel={span({ from, to })} prevLabel={past ? span(past) : ''} sign />
 	{/if}
-</div>
+</ReportPage>

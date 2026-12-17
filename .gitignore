@@ -1,4 +1,5 @@
 .env
+source/web/.env.tauri
 *.pem
 node_modules/
 source/web/build/

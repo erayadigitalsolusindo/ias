@@ -19673,6 +19673,15 @@
     "type": "{LedgerRow}[]"
    },
    {
+    "name": "total_debit",
+    "type": "money",
+    "note": "seluruh rentang, bukan hanya halaman ini"
+   },
+   {
+    "name": "total_credit",
+    "type": "money"
+   },
+   {
     "name": "closing",
     "type": "money"
    },
@@ -19682,6 +19691,10 @@
    }
   ],
   "LedgerRow": [
+   {
+    "name": "journal_id",
+    "type": "uuid"
+   },
    {
     "name": "date",
     "type": "date"
@@ -19693,6 +19706,11 @@
    {
     "name": "memo",
     "type": "string"
+   },
+   {
+    "name": "contra",
+    "type": "string[]",
+    "note": "akun lawan (\"kode nama\"): sisi seberang pada jurnal yang sama, nilai terbesar lebih dulu"
    },
    {
     "name": "debit",
@@ -22876,6 +22894,32 @@
     "type": "money"
    }
   ],
+  "TaxMonth": [
+   {
+    "name": "month",
+    "type": "string",
+    "note": "YYYY-MM"
+   },
+   {
+    "name": "output",
+    "type": "money",
+    "note": "PPN keluaran"
+   },
+   {
+    "name": "input",
+    "type": "money",
+    "note": "PPN masukan yang dapat dikreditkan"
+   },
+   {
+    "name": "payable",
+    "type": "money",
+    "note": "output − input; negatif = lebih bayar"
+   },
+   {
+    "name": "pph",
+    "type": "money"
+   }
+  ],
   "TaxOutDoc": [
    {
     "name": "id",
@@ -23148,6 +23192,11 @@
     "name": "pph",
     "type": "{TaxSection}",
     "note": "PPh 23/4(2) dipotong saat pembayaran"
+   },
+   {
+    "name": "months",
+    "type": "{TaxMonth}[]",
+    "note": "per masa; hanya bulan yang ada transaksinya"
    }
   ],
   "TaxReturnNote": [

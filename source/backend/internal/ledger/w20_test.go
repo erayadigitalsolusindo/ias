@@ -221,6 +221,9 @@ func TestW20Reconciliation(t *testing.T) {
 	if tc.PPh.Lines[0].Code != "PPH23_JASA" || tc.PPh.DPP != 100_00 {
 		t.Fatalf("baris PPh: %+v", tc.PPh.Lines)
 	}
+	if m := tc.Months; len(m) != 1 || m[0].Output != tc.Output.Tax || m[0].Input != tc.Input.Tax || m[0].Payable != tc.Output.Tax-tc.Input.Tax || m[0].PPh != 2_00 {
+		t.Fatalf("rekap per masa: %+v", m)
+	}
 	// Rekonsiliasi utang tetap memakai sisa dokumen; utang PPh bukan akun utang usaha.
 	rc, err = svc.SubledgerRecon(ctx, a, end)
 	must(err)

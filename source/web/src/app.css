@@ -29,7 +29,7 @@
 	.tf {
 		display: none !important;
 	}
-	.rp {
+	.mx-auto.rp[class*='max-w-'] { /* mengalahkan padding halaman umum di bawah; jarak tepi sudah dari @page */
 		padding: 0;
 	}
 	.rp table {
