@@ -6,7 +6,7 @@
 	import { co } from '#lib/company.svelte.ts';
 	import { can } from '#lib/permissions.svelte.ts';
 
-	type Member = { account_id: string; email: string; name: string; role_id: string; role: string };
+	type Member = { account_id: string; email: string; name: string; role_id: string; role: string; platforms: string[] };
 	type Invite = { id: string; email: string; role_id: string };
 	type Leaf = { key: string; acts: string };
 	type Group = { module: string; leaves: Leaf[] };
@@ -57,6 +57,9 @@
 		delete edits[r.id];
 	}, 'matrix.saved');
 
+	const PLATFORMS = [['desktop', 'monitor'], ['web', 'globe'], ['mobile', 'smartphone']];
+	const setPlatform = (m: Member, p: string, on: boolean) => run(() => api(`/api/company/members/${m.account_id}/platforms`, { platforms: PLATFORMS.map(([k]) => k).filter((k) => (k === p ? on : m.platforms.includes(k))) }, 'PUT'), 'members.platformsSaved');
+
 	const roleLabel = (k: string) => te(`role.${k}`);
 	const memberCount = (rid: string) => members.data?.members.filter((m) => m.role_id === rid).length ?? 0;
 	const initials = (m: Member) => (m.name || m.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join('').toUpperCase();
@@ -98,7 +101,7 @@
 					<span class="text-xs text-slate-500">{shown.length} / {members.data?.members.length ?? 0}</span>
 				</div>
 				<table class="w-full text-sm" data-nofilter>
-					<thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-3 py-2">{t('members.list')}</th><th class="px-3 py-2">{t('members.role')}</th><th class="px-3 py-2 text-right"></th></tr></thead>
+					<thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500"><tr><th class="px-3 py-2">{t('members.list')}</th><th class="px-3 py-2">{t('members.role')}</th><th class="px-3 py-2">{t('members.platforms')}</th><th class="px-3 py-2 text-right"></th></tr></thead>
 					<tbody>
 						{#each shown as m (m.account_id)}
 							<tr class="border-t">
@@ -112,10 +115,21 @@
 										</select>
 									{:else}<span class="rounded-full px-2 py-0.5 text-xs {tone[m.role] ?? tone.viewer}">{roleLabel(m.role)}</span>{/if}
 								</td>
+								<td class="px-3 py-2">
+									<div class="flex gap-3" title={m.role === 'owner' ? t('members.platformsOwner') : undefined}>
+										{#each PLATFORMS as [p, icon] (p)}
+											{@const on = m.platforms.includes(p)}
+											<label class="flex items-center gap-1" title={te(`members.platform.${p}`)}>
+												<input type="checkbox" checked={on} aria-label={te(`members.platform.${p}`)} disabled={m.role === 'owner' || !can('members.users', 'edit') || (on && m.platforms.length === 1)} onchange={(e) => setPlatform(m, p, e.currentTarget.checked)} />
+												<i class="icon-{icon} text-slate-500" aria-hidden="true"></i>
+											</label>
+										{/each}
+									</div>
+								</td>
 								<td class="px-3 py-2 text-right">{#if can('members.users', 'delete')}<button class="text-red-600 hover:underline" onclick={() => run(() => api(`/api/company/members/${m.account_id}`, undefined, 'DELETE'))}>{t('members.remove')}</button>{/if}</td>
 							</tr>
 						{:else}
-							<tr><td colspan="3" class="px-3 py-8 text-center text-slate-400">{t('members.none')}</td></tr>
+							<tr><td colspan="4" class="px-3 py-8 text-center text-slate-400">{t('members.none')}</td></tr>
 						{/each}
 					</tbody>
 				</table>

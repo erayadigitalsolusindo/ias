@@ -6,7 +6,7 @@
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 	import { i18n, locales, localeNames, setLocale, t, te } from '#lib/i18n/index.svelte.ts';
 	import type { Key } from '#lib/i18n/index.svelte.ts';
-	import { auth, initAuth, loadMe, logout } from '#lib/auth.svelte.ts';
+	import { auth, errKey, initAuth, loadMe, logout } from '#lib/auth.svelte.ts';
 	import { co, loadCompanies, resetCompanies, switchCompany } from '#lib/company.svelte.ts';
 	import { initTheme, theme, toggleTheme } from '#lib/theme.svelte.ts';
 	import { getToken, setToken } from '#lib/api.ts';
@@ -17,6 +17,7 @@
 	import { startEnhance } from '#lib/enhance.ts';
 	import Alerts from '#lib/Alerts.svelte';
 	import Avatar from '#lib/Avatar.svelte';
+	import LockScreen from '#lib/LockScreen.svelte';
 	import { ask, notify } from '#lib/alerts.svelte.ts';
 	import { enterFull } from '#lib/fullscreen.ts';
 	import { restoreWins, type Mode, type Win } from '#lib/wins.ts';
@@ -159,6 +160,21 @@
 		else if (document.fullscreenElement) exitFull();
 	}
 	if (!embedded) (window as any).__siakEsc = () => document.fullscreenElement && exitFull();
+	// Kunci layar Ctrl+Alt+L. Disimpan di localStorage supaya muat ulang atau tab lain tetap terkunci; jendela (iframe) meneruskan ke induk.
+	let locked = $state(!embedded && localStorage.getItem('locked') === '1');
+	function lockScreen() {
+		if (!shell) return;
+		if (!auth.account?.has_pin) return notify('warning', t('lock.noPin'), { label: t('lock.setPin'), run: () => openWin('/account/profile', 'nav.profile', 'circle-user') }, 8000);
+		menuOpen = layoutOpen = false; tabMenu = null;
+		locked = true; localStorage.setItem('locked', '1');
+	}
+	const unlock = () => { locked = false; localStorage.removeItem('locked'); };
+	function onLockKey(e: KeyboardEvent) {
+		if (!e.ctrlKey || !e.altKey || e.code !== 'KeyL') return;
+		e.preventDefault();
+		if (embedded) (window.parent as any).__siakLock?.(); else lockScreen();
+	}
+	if (!embedded) (window as any).__siakLock = lockScreen;
 	const hhmm = $derived(now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':'));
 	const tgl = $derived(now.toLocaleDateString(i18n.locale === 'en' ? 'en-GB' : i18n.locale, { day: 'numeric', month: 'short', year: 'numeric' }));
 
@@ -167,6 +183,7 @@
 		// Jendela (iframe) dan induk satu origin: bahasa/tema disinkronkan lewat event storage.
 		const sync = (e: StorageEvent) => {
 			if (e.key === 'theme') initTheme();
+			if (e.key === 'locked' && !embedded) locked = e.newValue === '1';
 			if (e.key === 'locale' && (locales as readonly string[]).includes(e.newValue ?? '')) { i18n.locale = e.newValue as typeof i18n.locale; document.documentElement.lang = i18n.locale; }
 		};
 		window.addEventListener('storage', sync);
@@ -178,9 +195,10 @@
 		};
 		const off = () => notify('danger', t('alert.offline'), undefined, 9000), on = () => notify('success', t('alert.online'));
 		document.addEventListener('keydown', onEsc);
+		document.addEventListener('keydown', onLockKey);
 		if (!embedded) { window.addEventListener('offline', off); window.addEventListener('online', on); }
 		document.addEventListener('fullscreenchange', fs);
-		return () => { window.removeEventListener('storage', sync); clearInterval(clock); document.removeEventListener('fullscreenchange', fs); document.removeEventListener('keydown', onEsc); window.removeEventListener('offline', off); window.removeEventListener('online', on); };
+		return () => { window.removeEventListener('storage', sync); clearInterval(clock); document.removeEventListener('fullscreenchange', fs); document.removeEventListener('keydown', onEsc); document.removeEventListener('keydown', onLockKey); window.removeEventListener('offline', off); window.removeEventListener('online', on); };
 	});
 	onMount(() => {
 		document.documentElement.lang = i18n.locale;
@@ -233,7 +251,8 @@
 		if (accountId && co.active) { perms.ready = false; loadPerms().catch(() => resetPerms()); }
 	});
 	async function change(e: Event) {
-		await switchCompany((e.target as HTMLSelectElement).value);
+		const el = e.target as HTMLSelectElement;
+		try { await switchCompany(el.value); } catch (x) { el.value = co.active; notify('danger', te(errKey(x))); return; }
 		entered();
 	}
 	function entered() {
@@ -287,7 +306,7 @@
 		{#if embedded}
 			<main>{#if auth.ready && (isPublic || (auth.account && co.ready)) && perms.ready}{@render children()}{:else}<p class="p-8">{t('common.loading')}</p>{/if}</main>
 		{:else if shell}
-			<div class="flex h-screen flex-col bg-primary-50">
+			<div class="flex h-screen flex-col bg-primary-50" inert={locked}>
 				<header class="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-white px-4 py-1.5">
 					<a href="/" class="flex shrink-0 items-center gap-2"><img src="/logo.webp" alt="" class="logo h-10 w-auto" /><span class="inline-block leading-tight"><span class="sr-only">Intelligent</span><span class="flex justify-between text-[17px] font-bold leading-none text-primary-900" aria-hidden="true">{#each [...'INTELLIGENT'] as c}<span>{c}</span>{/each}</span><span class="mt-0.5 block whitespace-nowrap text-[10px] font-medium uppercase tracking-wider text-slate-500">Accounting System</span></span></a>
 					<div class="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1 pl-2 pr-1.5">
@@ -314,6 +333,7 @@
 							<div class="absolute right-0 z-50 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
 								<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => openWin('/account/profile', 'nav.profile', 'circle-user')}><i class="icon-circle-user text-base text-primary-900"></i>{t('nav.profile')}</button>
 								<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => openWin('/account/security', 'nav.security', 'shield-check')}><i class="icon-shield-check text-base text-primary-900"></i>{t('nav.security')}</button>
+								<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={(e) => { e.currentTarget.closest('details')?.removeAttribute('open'); lockScreen(); }}><i class="icon-lock text-base text-primary-900"></i><span class="flex-1">{t('lock.now')}</span><kbd class="text-[10px] text-slate-400">{t('lock.shortcut')}</kbd></button>
 								<button class="mt-1 flex w-full items-center gap-2.5 border-t border-slate-200 px-3 pb-1.5 pt-2.5 text-left text-red-600 hover:opacity-80" onclick={out}><i class="icon-log-out text-base"></i>{t('nav.logout')}</button>
 							</div>
 						</details>
@@ -422,6 +442,7 @@
 				{#if auth.ready && (isPublic || (auth.account && co.ready))}{@render children()}{:else}<p class="p-8">{t('common.loading')}</p>{/if}
 			</main>
 		{/if}
+		{#if shell && locked}<LockScreen onunlock={unlock} onlogout={out} />{/if}
 		{#if tabMenu}
 			{@const w = wins.find((x) => x.id === tabMenu!.id)}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->

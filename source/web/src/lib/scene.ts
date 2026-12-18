@@ -1,200 +1,271 @@
-// Latar 3D meja kerja (Three.js): pantai dengan tenda; siang ada orang bekerja di laptop, malam ada api unggun.
+// Latar 3D meja kerja (Three.js): ruang rapat kantor. Presenter menunjuk grafik pertumbuhan di layar, peserta menyimak,
+// satu orang tertidur dengan huruf ZzzZ melayang. Terang = siang dengan langit kota; gelap = malam, ruangan sudah kosong kecuali yang tertidur, layar menampilkan logo IAS.
 // Dimuat dengan import dinamis dari EmptyBg.svelte supaya tidak membebani halaman lain.
 import {
-	AdditiveBlending, AmbientLight, BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, CylinderGeometry, DirectionalLight, DodecahedronGeometry, DoubleSide, Group,
-	HemisphereLight, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PointLight, Points, Scene, ShaderMaterial, ShadowMaterial, SphereGeometry, Vector2, Vector3, WebGLRenderer
+	AmbientLight, BoxGeometry, CanvasTexture, CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial,
+	MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PointLight, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer
 } from 'three';
 
-const NOISE = `
-float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-float noise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-	return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y); }
-float fbm(vec2 p){ float v=0.,a=.5; for(int i=0;i<5;i++){ v+=a*noise(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return v; }`;
-
-const SKY_VERT = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy*2.,1.,1.); }`;
-
-const DAY_SKY = `precision highp float; varying vec2 vUv; uniform float uTime,uAspect,uHor; ${NOISE}
-void main(){
-	float h=clamp((vUv.y-uHor)/(1.-uHor),0.,1.);
-	vec3 c=mix(vec3(.99,.94,.85),vec3(.66,.84,.95),smoothstep(0.,.35,h)); c=mix(c,vec3(.27,.56,.83),smoothstep(.3,1.,h));
-	vec2 s=(vUv-vec2(.9,.76))*vec2(uAspect,1.); float d=length(s);
-	c+=vec3(1.,.86,.55)*exp(-d*5.)*.42;
-	float a=atan(s.y,s.x); c+=vec3(1.,.9,.65)*exp(-d*2.8)*.16*smoothstep(.35,.9,noise(vec2(a*5.,uTime*.06)));
-	vec2 q=vec2((vUv.x-.5)*uAspect,1.)/(max(vUv.y-uHor,0.)+.16)*vec2(1.5,1.1)+vec2(uTime*.012,0.);
-	float n=fbm(q),m=fbm(q+vec2(-.12,.1)); float cl=smoothstep(.45,.72,n)*smoothstep(.04,.25,h);
-	c=mix(c,mix(vec3(.80,.87,.94),vec3(1.),clamp(.75+(n-m)*3.2,0.,1.)),cl*.92);
-	c=mix(c,vec3(1.,1.,.96),smoothstep(.052,.04,d));
-	gl_FragColor=vec4(c,1.);
-}`;
-
-const NIGHT_SKY = `precision highp float; varying vec2 vUv; uniform float uTime,uAspect,uHor; ${NOISE}
-float star(vec2 p,float n,float cut){ vec2 g=floor(p*n),f=fract(p*n)-.5; float h=hash(g);
-	vec2 o=vec2(hash(g+3.1),hash(g+7.7))-.5; float tw=.65+.35*sin(uTime*(1.+h*3.)+h*40.);
-	return step(cut,h)*smoothstep(.12+.1*fract(h*91.),0.,length(f-o*.7))*tw; }
-float meteor(vec2 p,float k){ float T=9.+k*4.,t=uTime/T+k*.37,id=floor(t),f=fract(t)*T/1.1; if(f>1.) return 0.;
-	vec2 a=vec2((.25+.75*hash(vec2(id,k)))*uAspect,.82+.16*hash(vec2(k,id))), dir=normalize(vec2(-1.,-.42)), hd=a+dir*f*.75;
-	vec2 r=p-hd; float along=dot(r,-dir),off=abs(dot(r,vec2(-dir.y,dir.x)));
-	return step(0.,along)*smoothstep(.22,0.,along)*smoothstep(.0022,0.,off)*sin(3.1416*f)+smoothstep(.006,0.,length(r))*sin(3.1416*f); }
-void main(){
-	float h=clamp((vUv.y-uHor)/(1.-uHor),0.,1.); vec2 p=vUv*vec2(uAspect,1.);
-	vec3 c=mix(vec3(.16,.27,.45),vec3(.05,.11,.25),smoothstep(0.,.4,h)); c=mix(c,vec3(.012,.025,.075),smoothstep(.3,1.,h));
-	float band=exp(-pow((p.y-.42-p.x*.22)*3.4,2.)); c+=vec3(.16,.2,.34)*band*fbm(p*3.5+4.)*h*.9;
-	float v=smoothstep(.02,.3,h);
-	c+=vec3(.9,.94,1.)*(star(p,46.,.9)*1.1+star(p+9.,90.,.9)*.6+band*star(p+3.,150.,.86)*.5)*v;
-	vec2 s=(vUv-vec2(.9,.77))*vec2(uAspect,1.); float d=length(s);
-	c+=vec3(.55,.68,.95)*exp(-d*5.5)*.5;
-	float disc=smoothstep(.052,.049,d), cr=fbm(s*30.+2.);
-	c=mix(c,vec3(.95,.96,1.)*(.74+.34*smoothstep(.3,.62,cr)),disc);
-	c+=vec3(.9,.95,1.)*(meteor(p,0.)+meteor(p,1.)+meteor(p,2.))*(1.-disc);
-	gl_FragColor=vec4(c,1.);
-}`;
-
-const SHORE_VERT = `varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`;
-const SHORE = `precision highp float; varying vec3 vW; uniform float uTime,uFlick,uDay; uniform vec3 uFire; uniform vec2 uRes; ${NOISE}
-void main(){
-	vec2 p=vW.xz; float sx=gl_FragCoord.x/uRes.x, far=smoothstep(-18.,-90.,p.y);
-	float line=-2.2+.5*sin(p.x*.28)+.3*sin(p.x*.63+1.3), swash=line+.55*sin(uTime*.55+p.x*.12)+.25*noise(vec2(p.x*1.4,uTime*.25));
-	// laut
-	float r=noise(vec2(p.x*1.1+uTime*.25,p.y*2.6-uTime*.5))*.6+noise(vec2(p.x*3.1-uTime*.3,p.y*6.+uTime*.6))*.4;
-	vec3 sea=mix(vec3(.03,.10,.19),vec3(.05,.13,.25),r); sea=mix(sea,vec3(.15,.26,.43),far);
-	vec3 daySea=mix(mix(vec3(.05,.40,.58),vec3(.11,.52,.68),r),vec3(.42,.80,.78),smoothstep(-7.,0.,p.y-line)*.8); daySea=mix(daySea,vec3(.22,.53,.76),far);
-	sea=mix(sea,daySea,uDay);
-	float col=exp(-pow((sx-.9)*(9.+far*8.),2.)); sea+=vec3(.75,.84,1.)*col*smoothstep(.52,.8,r)*(.9-.3*far);
-	sea+=vec3(.12,.17,.25)*smoothstep(.72,.95,noise(vec2(p.x*.5,p.y*1.6+uTime*.7)))*(1.-far);
-	// pasir, basah di dekat air
-	float g=fbm(p*1.3)*.5+hash(floor(p*70.))*.12; vec3 sand=mix(vec3(.10,.105,.14),vec3(.185,.18,.205),g);
-	sand=mix(sand,mix(vec3(.80,.69,.50),vec3(.96,.88,.71),g*1.5),uDay);
-	sand=mix(mix(vec3(.055,.075,.115),vec3(.64,.54,.39),uDay),sand,smoothstep(0.,1.3,p.y-line-.5));
-	float fd=length(vW-uFire); sand+=vec3(1.,.42,.12)*(.35+g)*uFlick*1.5/(1.+fd*fd*.75);
-	float k=smoothstep(-.06,.06,p.y-swash); vec3 c=mix(sea,sand,k);
-	float foam=smoothstep(.3,0.,abs(p.y-swash))*(.45+.55*noise(p*5.+uTime*.3))+.5*smoothstep(.12,0.,abs(p.y-swash+1.5+.3*sin(p.x*.5+uTime*.4)))*noise(p*vec2(1.5,4.));
-	c+=vec3(.62,.72,.86)*foam*.75;
-	gl_FragColor=vec4(c,1.);
-}`;
-
-const FLAME = `precision highp float; varying vec2 vUv; uniform float uTime; ${NOISE}
-void main(){
-	float y=vUv.y,x=(vUv.x-.5)*2.; float n=fbm(vec2(x*1.7,y*2.1-uTime*1.7)),n2=noise(vec2(x*4.+9.,y*5.-uTime*3.4));
-	x+=(n-.5)*1.1*y+(n2-.5)*.28*y; float w=mix(.52,.04,pow(y,.75))*(.75+.5*n);
-	float b=smoothstep(w,w*.12,abs(x))*smoothstep(0.,.07,y)*smoothstep(1.,.35,y+(n2-.5)*.35);
-	vec3 c=mix(vec3(.95,.18,.02),vec3(1.,.55,.08),smoothstep(.15,.6,b)); c=mix(c,vec3(1.,.93,.62),smoothstep(.62,1.,b*(1.15-y*.75)));
-	gl_FragColor=vec4(c*b*1.35,b);
-}`;
+// Pemandangan kota di jendela: dua lapis gedung; siang langit biru, malam jendela gedung menyala acak.
 const UV_VERT = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
-const GLOW = `precision highp float; varying vec2 vUv; uniform float uFlick; void main(){ float d=length(vUv-.5)*2.; float a=pow(max(0.,1.-d),2.4)*.5*uFlick; gl_FragColor=vec4(vec3(1.,.45,.14)*a,a); }`;
-
-const EMBER_VERT = `attribute float seed; uniform float uTime,uScale; varying float vA;
-void main(){ float t=fract(uTime*(.16+.14*fract(seed*7.3))+seed); vec3 p=vec3((fract(seed*13.7)-.5)*.5,t*3.1,(fract(seed*5.1)-.5)*.4);
-	p.x+=sin(t*9.+seed*30.)*.22*t+t*t*.5; vA=(1.-t)*smoothstep(0.,.08,t);
-	vec4 m=modelViewMatrix*vec4(p,1.); gl_PointSize=uScale*(.018+.03*fract(seed*3.7))/-m.z; gl_Position=projectionMatrix*m; }`;
-const EMBER = `precision highp float; varying float vA; void main(){ float d=length(gl_PointCoord-.5); gl_FragColor=vec4(vec3(1.,.55,.18)*smoothstep(.5,.1,d)*vA,1.); }`;
-
-// Derau nilai 2D di CPU untuk variasi batu dan kedip api.
-const h2 = (x: number, y: number) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
-function n2(x: number, y: number) {
-	const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v);
-	return (h2(i, j) * (1 - a) + h2(i + 1, j) * a) * (1 - b) + (h2(i, j + 1) * (1 - a) + h2(i + 1, j + 1) * a) * b;
+const CITY = `precision highp float; varying vec2 vUv; uniform float uTime,uDay,uWin;
+float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+vec3 layer(vec2 p,float k,float lo,float hi,float seed,vec3 wall,vec3 dark,inout float hit){
+	float col=floor(p.x*k), bh=lo+hi*hash(vec2(col,seed)); if(p.y>bh) return vec3(0.); hit=1.;
+	vec2 cell=vec2(p.x*k*5.,p.y*30.), g=fract(cell); float win=step(.3,g.x)*step(g.x,.7)*step(.3,g.y)*step(g.y,.72);
+	float lit=step(.58,hash(floor(cell)+seed+floor(uTime*.05+hash(floor(cell))*9.)));
+	vec3 day=mix(wall,wall*.8+vec3(.1,.16,.25),win), night=mix(dark,vec3(1.,.82,.45)*(.6+.4*hash(floor(cell)+3.)),win*lit);
+	return mix(night,day,uDay);
 }
-const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+void main(){
+	vec2 p=vUv*vec2(uWin,1.); float h=vUv.y, a=0., b=0.;
+	vec3 sky=mix(mix(vec3(.10,.14,.30),vec3(.01,.02,.07),h),mix(vec3(.82,.90,.98),vec3(.45,.68,.93),h),uDay);
+	sky+=(1.-uDay)*vec3(.9,.95,1.)*step(.985,hash(floor(p*90.)))*step(.45,h);
+	vec3 far=layer(p+vec2(.37,0.),9.,.25,.35,1.,vec3(.70,.78,.88),vec3(.05,.07,.13),a);
+	vec3 near=layer(p,4.,.12,.45,7.,vec3(.56,.64,.76),vec3(.03,.04,.08),b);
+	gl_FragColor=vec4(mix(mix(sky,far,a),near,b),1.);
+}`;
 
-function tent(dark: boolean) {
-	const g = new Group(), W = 1.15, H = 1.62, L = 2.5, G = 0.42;
-	const tri = (...v: number[]) => { const b = new BufferGeometry().setAttribute('position', new BufferAttribute(new Float32Array(v), 3)); b.computeVertexNormals(); return b; };
-	const cloth = new MeshStandardMaterial({ color: 0xc9793c, roughness: 0.95, side: DoubleSide, emissive: 0x3a1705, emissiveIntensity: dark ? 0.55 : 0 });
-	const flap = new MeshStandardMaterial({ color: 0xdd9450, roughness: 0.95, side: DoubleSide, emissive: 0x4a2008, emissiveIntensity: dark ? 0.6 : 0 });
-	g.add(new Mesh(tri(-W, 0, 0, 0, H, 0, 0, H, -L, -W, 0, 0, 0, H, -L, -W, 0, -L), cloth), new Mesh(tri(W, 0, 0, 0, H, -L, 0, H, 0, W, 0, 0, W, 0, -L, 0, H, -L), cloth), new Mesh(tri(-W, 0, -L, 0, H, -L, W, 0, -L), cloth));
-	// Pintu terbuka: dua lembar kain tersingkap, cahaya lentera di dalam saat malam.
-	g.add(new Mesh(tri(0, H, 0.01, -W, 0, 0.01, -G, 0, 0.16), flap), new Mesh(tri(0, H, 0.01, G, 0, 0.16, W, 0, 0.01), flap));
-	g.add(new Mesh(tri(-W * 0.9, 0.01, -0.5, W * 0.9, 0.01, -0.5, 0, H * 0.9, -0.5), new MeshBasicMaterial({ color: dark ? 0xf3a64e : 0x5b351c })));
-	const wood = new MeshStandardMaterial({ color: 0x4a3220, roughness: 1 });
-	for (const z of [0.02, -L]) { const p = new Mesh(new CylinderGeometry(0.025, 0.025, H + 0.22, 6), wood); p.position.set(0, (H + 0.22) / 2, z); g.add(p); }
-	for (const [x, z] of [[-1.75, 0.35], [1.75, 0.35], [-1.75, -L - 0.2], [1.75, -L - 0.2]]) {
-		const a = new Vector3(x * 0.36, H * 0.68, z > 0 ? 0 : -L), b = new Vector3(x, 0, z), rope = new Mesh(new CylinderGeometry(0.008, 0.008, a.distanceTo(b), 4), wood);
-		rope.position.copy(a).add(b).multiplyScalar(0.5); rope.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), b.sub(a).normalize()); g.add(rope);
+const mat = (color: number, o: { e?: number; ei?: number; r?: number; m?: number } = {}) =>
+	new MeshStandardMaterial({ color, roughness: o.r ?? 0.8, metalness: o.m ?? 0, emissive: o.e ?? 0, emissiveIntensity: o.ei ?? 0 });
+const box = (w: number, h: number, d: number, m: MeshStandardMaterial | MeshBasicMaterial, x: number, y: number, z: number) => { const b = new Mesh(new BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
+const v3 = (x: number, y: number, z: number) => new Vector3(x, y, z);
+function limb(a: Vector3, b: Vector3, r: number, m: MeshStandardMaterial) {
+	const l = new Mesh(new CapsuleGeometry(r, a.distanceTo(b), 4, 10), m);
+	l.position.copy(a).add(b).multiplyScalar(0.5); l.quaternion.setFromUnitVectors(v3(0, 1, 0), b.clone().sub(a).normalize()); return l;
+}
+
+type Look = { skin: number; shirt: number; pants: number; hair: number; style?: 'short' | 'long' | 'hijab'; tie?: number };
+
+// Kepala menghadap +z; gaya rambut pendek, panjang, atau berhijab.
+function head(l: Look, closed = false) {
+	const g = new Group(), skin = mat(l.skin), hair = mat(l.hair), face = new Mesh(new SphereGeometry(0.12, 20, 16), skin);
+	face.scale.set(0.92, 1.12, 1); g.add(face);
+	const back = new Mesh(new SphereGeometry(l.style === 'hijab' ? 0.135 : 0.127, 20, 16), hair);
+	back.position.set(0, 0.025, l.style === 'hijab' ? -0.03 : -0.022); back.scale.set(l.style === 'hijab' ? 1.02 : 0.95, 1.08, 0.98); g.add(back);
+	if (l.style === 'long') g.add(limb(v3(0, 0.02, -0.08), v3(0, -0.2, -0.1), 0.1, hair));
+	if (l.style === 'hijab') { const c = new Mesh(new CylinderGeometry(0.12, 0.21, 0.24, 20), hair); c.position.set(0, -0.15, -0.02); g.add(c); }
+	const eye = mat(0x1d1d22), nose = new Mesh(new SphereGeometry(0.017, 8, 8), skin); nose.position.set(0, -0.01, 0.122); g.add(nose);
+	for (const s of [-1, 1]) {
+		const e = new Mesh(closed ? new BoxGeometry(0.03, 0.006, 0.01) : new SphereGeometry(0.013, 8, 8), eye); e.position.set(s * 0.042, 0.02, 0.112); g.add(e);
 	}
 	return g;
 }
 
-// Orang duduk di kursi lipat menghadap +z, mengetik di laptop di atas meja kecil.
-function worker() {
-	const g = new Group(), mat = (color: number) => new MeshStandardMaterial({ color, roughness: 0.9, side: DoubleSide });
-	const skin = mat(0xb97c55), shirt = mat(0xf4f1ea), pants = mat(0x2f4a68), hair = mat(0x2a1c15), straw = mat(0xdcb873), wood = mat(0x9a6b42), canvas = mat(0x2e7d78), metal = mat(0xb9c0c8), dark = mat(0x30353c);
-	const box = (w: number, h: number, d: number, m: MeshStandardMaterial, x: number, y: number, z: number, rx = 0) => { const b = new Mesh(new BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.x = rx; return b; };
-	const limb = (a: Vector3, b: Vector3, r: number, m: MeshStandardMaterial) => {
-		const l = new Mesh(new CapsuleGeometry(r, a.distanceTo(b), 4, 10), m);
-		l.position.copy(a).add(b).multiplyScalar(0.5); l.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), b.clone().sub(a).normalize()); return l;
-	};
-	const p = (x: number, y: number, z: number) => new Vector3(x, y, z);
-	g.add(box(0.52, 0.03, 0.46, canvas, 0, 0.4, 0.02), box(0.52, 0.5, 0.03, canvas, 0, 0.7, -0.26, -0.18));
-	g.add(box(0.78, 0.03, 0.46, wood, 0, 0.64, 0.64));
-	g.add(box(0.36, 0.018, 0.25, metal, 0, 0.665, 0.6), box(0.3, 0.004, 0.11, dark, 0, 0.676, 0.63), box(0.36, 0.25, 0.012, metal, 0, 0.785, 0.765, 0.3));
-	const screen = new Mesh(new PlaneGeometry(0.33, 0.22), new MeshBasicMaterial({ color: 0xd9efff })); screen.position.set(0, 0.784, 0.757); screen.rotation.set(-0.3, Math.PI, 0, 'YXZ'); g.add(screen);
+function chair(dark: boolean) {
+	const g = new Group(), m = mat(dark ? 0x1f2633 : 0x2b3442, { r: 0.6 }), steel = mat(0x9aa3ad, { r: 0.4, m: 0.4 });
+	g.add(box(0.5, 0.07, 0.48, m, 0, 0.45, 0), box(0.5, 0.38, 0.06, m, 0, 0.7, -0.25));
+	const post = new Mesh(new CylinderGeometry(0.03, 0.03, 0.4, 8), steel); post.position.y = 0.22; g.add(post);
+	for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2, leg = box(0.04, 0.03, 0.3, steel, Math.sin(a) * 0.15, 0.03, Math.cos(a) * 0.15); leg.rotation.y = a; g.add(leg); }
+	return g;
+}
+
+// Orang duduk menghadap +z dengan lengan di atas meja; pose 'sleep' menelungkup di atas lengan.
+function sitter(l: Look, dark: boolean, pose: 'listen' | 'notes' | 'sleep' = 'listen') {
+	const g = new Group(), shirt = mat(l.shirt), pants = mat(l.pants), skin = mat(l.skin), shoe = mat(0x23201e);
+	g.add(chair(dark));
 	for (const s of [-1, 1]) {
-		g.add(limb(p(s * 0.25, 0.02, -0.22), p(s * 0.25, 0.4, 0.22), 0.014, dark), limb(p(s * 0.25, 0.02, 0.22), p(s * 0.25, 0.94, -0.31), 0.014, dark));
-		g.add(limb(p(s * 0.34, 0.02, 0.46), p(s * 0.34, 0.62, 0.82), 0.014, wood), limb(p(s * 0.34, 0.02, 0.82), p(s * 0.34, 0.62, 0.46), 0.014, wood));
-		g.add(limb(p(s * 0.09, 0.5, -0.04), p(s * 0.12, 0.5, 0.4), 0.075, pants), limb(p(s * 0.12, 0.49, 0.41), p(s * 0.13, 0.12, 0.5), 0.055, pants), limb(p(s * 0.13, 0.04, 0.47), p(s * 0.14, 0.04, 0.6), 0.042, skin));
-		g.add(limb(p(s * 0.18, 0.96, -0.08), p(s * 0.25, 0.75, 0.12), 0.052, shirt));
+		g.add(limb(v3(s * 0.1, 0.53, -0.05), v3(s * 0.12, 0.53, 0.36), 0.075, pants), limb(v3(s * 0.12, 0.52, 0.38), v3(s * 0.13, 0.1, 0.44), 0.055, pants));
+		g.add(box(0.1, 0.06, 0.2, shoe, s * 0.13, 0.04, 0.5));
 	}
-	g.add(limb(p(0, 0.55, -0.07), p(0, 0.9, -0.09), 0.16, shirt), limb(p(0, 1.04, -0.07), p(0, 1.14, -0.05), 0.048, skin));
-	const arms = [-1, 1].map((s) => { const a = new Group(); a.position.set(s * 0.25, 0.75, 0.12); a.add(limb(p(0, 0, 0), p(s * -0.16, -0.03, 0.4), 0.036, skin), limb(p(s * -0.16, -0.03, 0.4), p(s * -0.17, -0.04, 0.48), 0.03, skin)); g.add(a); return a; });
-	const head = new Group(), face = new Mesh(new SphereGeometry(0.12, 20, 16), skin), back = new Mesh(new SphereGeometry(0.127, 20, 16), hair);
-	face.scale.set(0.92, 1.12, 1); back.position.set(0, 0.025, -0.022); back.scale.set(0.95, 1.08, 0.98);
-	const nose = new Mesh(new SphereGeometry(0.018, 8, 8), skin); nose.position.set(0, -0.01, 0.122);
-	const brim = new Mesh(new CylinderGeometry(0.25, 0.27, 0.014, 28), straw), crown = new Mesh(new CylinderGeometry(0.105, 0.135, 0.12, 24), straw), band = new Mesh(new CylinderGeometry(0.133, 0.138, 0.03, 24), canvas);
-	brim.position.y = 0.08; crown.position.y = 0.145; band.position.y = 0.1;
-	head.add(face, back, nose, brim, crown, band); head.position.set(0, 1.25, -0.01); g.add(head);
+	const body = new Group(); g.add(body);
+	const sleep = pose === 'sleep', top = sleep ? v3(0, 0.88, 0.22) : v3(0, 0.95, -0.08);
+	body.add(limb(v3(0, 0.6, -0.07), top, 0.16, shirt));
+	if (l.tie) body.add(limb(v3(0, top.y + 0.02, top.z + 0.15), v3(0, 0.72, sleep ? 0.2 : 0.08), 0.022, mat(l.tie)));
+	const h = head(l, sleep);
+	if (sleep) { h.position.set(0.02, 0.98, 0.5); h.rotation.set(1.15, 0, 0.5); } else h.position.set(0, 1.27, -0.06);
+	body.add(h);
+	if (!sleep) body.add(limb(v3(0, 1.08, -0.07), v3(0, 1.16, -0.06), 0.045, skin));
+	const arms = [-1, 1].map((s) => {
+		const a = new Group(), sh = sleep ? v3(s * 0.2, 0.96, 0.2) : v3(s * 0.2, 1.0, -0.07), el = sleep ? v3(s * 0.28, 0.84, 0.48) : v3(s * 0.25, 0.8, 0.14);
+		const hand = sleep ? v3(s * -0.1, 0.86, 0.5) : pose === 'notes' && s > 0 ? v3(0.12, 0.81, 0.45) : v3(s * 0.12, 0.81, 0.42);
+		a.add(limb(sh, el, 0.05, shirt), limb(el, hand, 0.037, skin)); body.add(a); return a;
+	});
+	return { g, head: h, body, arms };
+}
+
+function presenter(l: Look) {
+	const g = new Group(), shirt = mat(l.shirt), pants = mat(l.pants), skin = mat(l.skin), shoe = mat(0x23201e);
+	for (const s of [-1, 1]) g.add(limb(v3(s * 0.1, 0.95, 0), v3(s * 0.11, 0.1, 0.02), 0.065, pants), box(0.1, 0.06, 0.22, shoe, s * 0.11, 0.04, 0.06));
+	g.add(limb(v3(0, 1.02, 0), v3(0, 1.42, 0), 0.17, shirt), limb(v3(0, 1.55, 0), v3(0, 1.65, 0.01), 0.045, skin));
+	if (l.tie) g.add(limb(v3(0, 1.55, 0.16), v3(0, 1.2, 0.17), 0.022, mat(l.tie)));
+	const h = head(l); h.position.set(0, 1.78, 0.01); g.add(h);
+	// Lengan kiri (-x) terangkat menunjuk layar; lengan kanan memegang pointer di samping badan.
+	const point = new Group(); point.position.set(-0.22, 1.5, 0);
+	point.add(limb(v3(0, 0, 0), v3(-0.3, 0.05, 0.12), 0.05, shirt), limb(v3(-0.3, 0.05, 0.12), v3(-0.58, 0.14, 0.2), 0.037, skin));
+	g.add(point, limb(v3(0.22, 1.5, 0), v3(0.26, 1.2, 0.05), 0.05, shirt), limb(v3(0.26, 1.2, 0.05), v3(0.24, 0.98, 0.14), 0.037, skin));
+	return { g, head: h, point };
+}
+
+// Layar presentasi digambar di kanvas. Siang: grafik yang batangnya tumbuh tiap siklus lalu diam (kanvas hanya digambar ulang saat tumbuh).
+// Malam: rapat sudah bubar, layar menampilkan logo IAS.
+function chartScreen(dark: boolean) {
+	const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 576;
+	const c = cv.getContext('2d')!, tex = new CanvasTexture(cv); tex.colorSpace = SRGBColorSpace;
+	const V = [32, 41, 38, 55, 68, 86], Y = ['2021', '2022', '2023', '2024', '2025', '2026'];
+	const bg = '#ffffff', ink = '#1b3e5e', grid = '#e3ebf5', bars = ['#9cc4ee', '#2d659a'];
+	let shown = -1;
+	function draw(p: number) {
+		if (Math.abs(p - shown) < 0.004) return; shown = p;
+		c.fillStyle = bg; c.fillRect(0, 0, 1024, 576);
+		c.strokeStyle = grid; c.lineWidth = 2;
+		for (let i = 0; i <= 4; i++) { c.beginPath(); c.moveTo(90, 490 - i * 95); c.lineTo(980, 490 - i * 95); c.stroke(); }
+		c.fillStyle = ink; c.font = '600 26px sans-serif'; c.textAlign = 'center';
+		const pts: [number, number][] = [];
+		V.forEach((v, i) => {
+			const x = 170 + i * 140, hgt = v * 4.4 * Math.min(1, Math.max(0, p * 1.6 - i * 0.12)), gr = c.createLinearGradient(0, 490 - hgt, 0, 490);
+			gr.addColorStop(0, bars[1]); gr.addColorStop(1, bars[0]); c.fillStyle = gr; c.fillRect(x - 40, 490 - hgt, 80, hgt);
+			c.fillStyle = ink; c.fillText(Y[i], x, 530); pts.push([x, 490 - hgt - 30]);
+		});
+		c.strokeStyle = '#16a34a'; c.lineWidth = 7; c.lineJoin = 'round'; c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke();
+		c.fillStyle = c.strokeStyle; pts.forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 10, 0, 7); c.fill(); });
+		c.globalAlpha = Math.min(1, Math.max(0, p * 3 - 2)); c.font = '800 64px sans-serif'; c.textAlign = 'left'; c.fillText('+28% ▲', 110, 90); c.globalAlpha = 1;
+		tex.needsUpdate = true;
+	}
+	function logo() {
+		const bgr = c.createRadialGradient(512, 288, 40, 512, 288, 620); bgr.addColorStop(0, '#16335c'); bgr.addColorStop(1, '#050b18');
+		c.fillStyle = bgr; c.fillRect(0, 0, 1024, 576); tex.needsUpdate = true;
+		const img = new Image();
+		img.onload = () => {
+			const w = 780, h = (w * img.naturalHeight) / img.naturalWidth;
+			// Garis tepi putih seperti logo di header mode gelap (app.css .logo).
+			c.filter = 'drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 0 24px rgba(120,180,255,.6))';
+			c.drawImage(img, 512 - w / 2, 288 - h / 2, w, h); c.filter = 'none'; tex.needsUpdate = true;
+		};
+		img.src = '/logo.webp';
+	}
+	if (dark) logo(); else draw(0);
+	const g = new Group();
+	g.add(box(3.3, 1.95, 0.08, mat(0x1a1d23, { r: 0.4 }), 0, 0, 0));
+	const s = new Mesh(new PlaneGeometry(3.12, 1.755), new MeshBasicMaterial({ map: tex })); s.position.z = 0.045; g.add(s);
+	return { g, tick: (t: number) => { if (!dark) draw(Math.min(1, (t % 12) / 4)); } };
+}
+
+// Huruf ZzzZ dari kanvas, melayang naik-pudar bergiliran di atas kepala yang tidur.
+function snore(dark: boolean) {
+	const cv = document.createElement('canvas'); cv.width = cv.height = 128;
+	const c = cv.getContext('2d')!; c.font = '900 110px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+	c.lineWidth = 10; c.strokeStyle = dark ? '#0b1626' : '#ffffff'; c.strokeText('Z', 64, 68); c.fillStyle = '#ffffff'; c.fillText('Z', 64, 68);
+	const tex = new CanvasTexture(cv); tex.colorSpace = SRGBColorSpace;
+	const g = new Group(), size = [0.55, 0.34, 0.4, 0.66];
+	const zs = size.map(() => { const s = new Sprite(new SpriteMaterial({ map: tex, color: new Color(dark ? 0xbfe0ff : 0x2d659a), transparent: true, depthWrite: false })); g.add(s); return s; });
 	return {
 		g,
-		tick(t: number) {
-			arms.forEach((a, i) => { a.rotation.x = 0.03 * Math.sin(t * 11 + i * 2.1) * smooth(-0.5, 0.2, Math.sin(t * 0.7)); }); // mengetik, sesekali berhenti membaca
-			head.rotation.set(0.24 + 0.03 * Math.sin(t * 0.9), 0.1 * Math.sin(t * 0.45), 0);
-		}
+		tick: (t: number) => zs.forEach((s, i) => {
+			const u = (t * 0.22 + i * 0.25) % 1;
+			s.position.set(u * 0.7 + Math.sin(u * 9 + i) * 0.06, u * 1.3, 0); s.scale.setScalar(size[i] * (0.55 + u * 0.7)); s.material.opacity = Math.sin(Math.PI * u);
+		})
 	};
 }
 
-function beachScene(dark: boolean) {
-	const scene = new Scene(), camera = new PerspectiveCamera(45, 1, 0.1, 300), fire = new Vector3(), uFlick = { value: dark ? 1 : 0 }, uTime = { value: 0 }, uRes = { value: new Vector2(1, 1) }, uScale = { value: 600 };
-	scene.add(new Mesh(new PlaneGeometry(260, 150).rotateX(-Math.PI / 2).translate(0, 0, -64), new ShaderMaterial({ vertexShader: SHORE_VERT, fragmentShader: SHORE, uniforms: { uTime, uFlick, uRes, uDay: { value: dark ? 0 : 1 }, uFire: { value: fire } } })));
-	const sun = new DirectionalLight(dark ? 0x9fbcff : 0xfff0d2, dark ? 0.75 : 3), sunDir = new Vector3(14, 12, 2); sun.position.copy(sunDir);
-	scene.add(sun, sun.target, dark ? new AmbientLight(0x33466e, 1.3) : new HemisphereLight(0xd6ecff, 0xe0c695, 1.7));
+function meetingRoom(dark: boolean) {
+	const scene = new Scene(), camera = new PerspectiveCamera(45, 1, 0.1, 100), uTime = { value: 0 }, WALL = -3.5;
+	scene.background = new Color(dark ? 0x0a0f1c : 0xeef1f5);
+	const wallM = mat(dark ? 0x4a5160 : 0xf7f8fa, { r: 0.95 }), floorM = mat(dark ? 0x2c3442 : 0xc9b79a, { r: 0.9 }), wood = mat(dark ? 0x5a4030 : 0x8a6244, { r: 0.55 });
+	const floor = new Mesh(new PlaneGeometry(60, 30).rotateX(-Math.PI / 2), floorM); floor.receiveShadow = true; scene.add(floor);
+	const wall = new Mesh(new PlaneGeometry(60, 12), wallM); wall.position.set(0, 6, WALL); wall.receiveShadow = true; scene.add(wall);
+	scene.add(box(60, 0.14, 0.04, mat(dark ? 0x2a303b : 0xd5dae1), 0, 0.07, WALL + 0.02));
 
-	const camp = tent(dark); camp.rotation.y = 0.5; scene.add(camp);
-	const pit = new Group(), bark = new MeshStandardMaterial({ color: dark ? 0x5a3a22 : 0x3b332e, roughness: 1, emissive: 0x611c04, emissiveIntensity: dark ? 0.5 : 0 }), stone = new MeshStandardMaterial({ color: 0x6d6f78, roughness: 1, flatShading: true });
-	for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2, l = new Mesh(new CylinderGeometry(0.055, 0.075, 0.95, 7), bark); l.position.set(Math.cos(a) * 0.2, 0.2, Math.sin(a) * 0.2); l.rotation.set(Math.sin(a) * -0.95, 0, Math.cos(a) * 0.95); pit.add(l); }
-	for (let i = 0; i < 11; i++) { const a = (i / 11) * Math.PI * 2, s = new Mesh(new DodecahedronGeometry(0.11 + h2(i, 9) * 0.05), stone); s.position.set(Math.cos(a) * 0.58, 0.05, Math.sin(a) * 0.5); s.rotation.set(i, i * 2, i); pit.add(s); }
-	scene.add(pit);
-	let light: PointLight | undefined, person: ReturnType<typeof worker> | undefined;
-	if (dark) {
-		const add = { transparent: true, depthWrite: false, blending: AdditiveBlending };
-		const flame = new Mesh(new PlaneGeometry(1.25, 1.75).translate(0, 0.9, 0), new ShaderMaterial({ vertexShader: UV_VERT, fragmentShader: FLAME, uniforms: { uTime }, ...add }));
-		const glow = new Mesh(new PlaneGeometry(5.4, 5.4).translate(0, 0.7, -0.15), new ShaderMaterial({ vertexShader: UV_VERT, fragmentShader: GLOW, uniforms: { uFlick }, ...add, depthTest: false }));
-		const eg = new BufferGeometry(), seeds = Float32Array.from({ length: 46 }, (_, i) => h2(i, 21));
-		eg.setAttribute('position', new BufferAttribute(new Float32Array(46 * 3), 3)); eg.setAttribute('seed', new BufferAttribute(seeds, 1));
-		const embers = new Points(eg, new ShaderMaterial({ vertexShader: EMBER_VERT, fragmentShader: EMBER, uniforms: { uTime, uScale }, ...add })); embers.frustumCulled = false; embers.position.y = 0.4;
-		light = new PointLight(0xff8136, 20, 16, 1.7); light.position.set(0, 0.85, 0.35);
-		pit.add(glow, flame, embers, light);
-	} else {
-		const ash = new Mesh(new CircleGeometry(0.46, 24).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0x77706a, roughness: 1 })); ash.position.y = 0.015; pit.add(ash);
-		person = worker(); person.g.rotation.y = 0.95; scene.add(person.g);
-		for (const o of [camp, pit, person.g]) o.traverse((m) => { m.castShadow = m.receiveShadow = true; });
-		// Pasir memakai shader sendiri, jadi bayangan ditangkap bidang transparan di atasnya.
-		const shade = new Mesh(new PlaneGeometry(60, 12).rotateX(-Math.PI / 2).translate(0, 0.01, 4), new ShadowMaterial({ color: 0x3a2a18, opacity: 0.38 })); shade.receiveShadow = true; scene.add(shade);
-		const c = sun.shadow.camera; c.left = c.bottom = -6; c.right = c.top = 6; c.far = 40;
-		sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.02;
+	// Jendela kota di dinding belakang kanan, dengan kusen.
+	const win = new Group(), WW = 3.8, WH = 2.4, frame = mat(dark ? 0x2b313c : 0xf7f8fa, { r: 0.5 });
+	win.add(new Mesh(new PlaneGeometry(WW, WH), new ShaderMaterial({ vertexShader: UV_VERT, fragmentShader: CITY, uniforms: { uTime, uDay: { value: dark ? 0 : 1 }, uWin: { value: WW / WH } } })));
+	for (const x of [-WW / 2, -WW / 6, WW / 6, WW / 2]) win.add(box(0.07, WH + 0.07, 0.08, frame, x, 0, 0.03));
+	for (const y of [-WH / 2, WH / 2]) win.add(box(WW + 0.07, 0.07, 0.08, frame, 0, y, 0.03));
+	win.add(box(WW + 0.3, 0.06, 0.2, frame, 0, -WH / 2 - 0.05, 0.1));
+	scene.add(win);
+
+	const screen = chartScreen(dark); scene.add(screen.g);
+
+	// Jam dinding mengikuti waktu sebenarnya.
+	const clock = new Group(); clock.add(new Mesh(new CylinderGeometry(0.32, 0.32, 0.05, 32).rotateX(Math.PI / 2), mat(0x2b3442)), new Mesh(new CircleGeometry(0.28, 32).translate(0, 0, 0.03), mat(0xfafafa, { e: 0xffffff, ei: dark ? 0.2 : 0 })));
+	const hand = (len: number, w: number) => { const p = new Group(), m = box(w, len, 0.01, mat(0x1b1d22), 0, len / 2 - 0.03, 0.04); p.add(m); clock.add(p); return p; };
+	const hh = hand(0.16, 0.025), mh = hand(0.24, 0.016); scene.add(clock);
+
+	// Meja rapat berbentuk stadion, kaki tengah, dan barang di atasnya.
+	const table = new Group(), TL = 3.8, TD = 1.5, top = 0.76;
+	table.add(box(TL, 0.06, TD, wood, 0, top, 0));
+	for (const s of [-1, 1]) { const e = new Mesh(new CylinderGeometry(TD / 2, TD / 2, 0.06, 32), wood); e.position.set(s * TL / 2, top, 0); table.add(e); }
+	for (const s of [-1, 1]) table.add(box(0.12, top, 0.5, mat(0x3a3f48, { r: 0.5, m: 0.3 }), s * 1.3, top / 2, 0));
+	const silver = mat(0xc4cad2, { r: 0.35, m: 0.4 }), paper = mat(0xfbfbf8), cup = mat(0xffffff, { r: 0.4 }), coffee = mat(0x3b2416);
+	const laptop = (x: number, z: number, ry: number) => {
+		const l = new Group(); l.add(box(0.36, 0.018, 0.25, silver, 0, 0.01, 0));
+		const lid = new Group(); lid.position.z = -0.12; lid.rotation.x = -0.3; lid.add(box(0.36, 0.24, 0.012, silver, 0, 0.12, 0), box(0.32, 0.2, 0.002, new MeshBasicMaterial({ color: dark ? 0x8fc2ff : 0x5a7fa8 }), 0, 0.12, 0.007));
+		l.add(lid); l.position.set(x, top + 0.03, z); l.rotation.y = ry; table.add(l);
+	};
+	laptop(-0.6, -0.45, Math.PI); laptop(1.2, -0.45, Math.PI + 0.15); laptop(1.4, 0.42, 0);
+	for (const [x, z, r] of [[-0.4, 0.35, 0.2], [0.85, -0.1, -0.3], [2.3, 0.05, 0.6], [-1.6, 0.2, -0.4]]) { const p = box(0.24, 0.004, 0.32, paper, x, top + 0.033, z); p.rotation.y = r; table.add(p); }
+	for (const [x, z] of [[-1.25, -0.35], [0.4, -0.38], [-0.05, 0.45], [1.85, 0.4], [2.55, 0.25]]) {
+		const m = new Mesh(new CylinderGeometry(0.045, 0.04, 0.1, 16), cup); m.position.set(x, top + 0.08, z);
+		const cf = new Mesh(new CircleGeometry(0.04, 16).rotateX(-Math.PI / 2), coffee); cf.position.y = 0.045; m.add(cf); table.add(m);
 	}
+	table.position.set(0.3, 0, 0.6); scene.add(table);
+
+	// Peserta: dua menghadap kamera, dua membelakangi, satu di ujung meja tertidur.
+	const Y = 0;
+	const a = sitter({ skin: 0xc68b62, shirt: 0xf4f6f8, pants: 0x2f3a4c, hair: 0x1e1612, tie: 0x2d659a }, dark);
+	const b = sitter({ skin: 0xe0ad84, shirt: 0x3b7cb4, pants: 0x2c2f36, hair: 0x6b4f3a, style: 'hijab' }, dark, 'notes');
+	const c = sitter({ skin: 0xa8714c, shirt: 0x6a8f5a, pants: 0x3a3330, hair: 0x241a14, style: 'long' }, dark);
+	const d = sitter({ skin: 0xd59c74, shirt: 0xb4563f, pants: 0x262b33, hair: 0x18120e }, dark);
+	const z = sitter({ skin: 0xbf835a, shirt: 0xe9d9b8, pants: 0x4a4038, hair: 0x2a1d16, tie: 0x8a2a2a }, dark, 'sleep');
+	// Koordinat relatif meja; sisi belakang menghadap +z (ke kamera), sisi depan diputar 180°, ujung kanan menghadap -x.
+	a.g.position.set(-0.6, Y, -1.05); b.g.position.set(1.2, Y, -1.05);
+	c.g.position.set(-0.3, Y, 1.05); d.g.position.set(1.4, Y, 1.05); c.g.rotation.y = d.g.rotation.y = Math.PI;
+	z.g.position.set(2.95, Y, 0); z.g.rotation.y = -Math.PI / 2;
+	for (const p of [a, b, c, d, z]) table.add(p.g);
+	const pres = presenter({ skin: 0xc98d64, shirt: 0x1f3550, pants: 0x1f2329, hair: 0x15110e, tie: 0xd9a63a }); scene.add(pres.g);
+	// Malam: semua sudah pulang, kursi kosong; tinggal yang tertidur.
+	if (dark) { pres.g.visible = false; for (const p of [a, b, c, d]) p.g.children.slice(1).forEach((o) => (o.visible = false)); }
+	const zzz = snore(dark); scene.add(zzz.g);
+
+	// Tanaman pot di pojok.
+	const plant = new Group(); plant.add(box(0.5, 0.55, 0.5, mat(dark ? 0x3a3f48 : 0xf2f2ef, { r: 0.6 }), 0, 0.275, 0));
+	const leaf = mat(dark ? 0x24553a : 0x3f8f55);
+	for (let i = 0; i < 7; i++) { const s = new Mesh(new SphereGeometry(0.28 - i * 0.015, 12, 10), leaf); s.position.set(Math.sin(i * 2.4) * 0.18, 0.75 + i * 0.16, Math.cos(i * 2.4) * 0.15); plant.add(s); }
+	scene.add(plant);
+
+	// Lampu gantung di atas meja: malam menyala dan jadi sumber cahaya utama.
+	const lamps = [-0.8, 1.4].map((x) => {
+		const l = new Group(), shade = new Mesh(new CylinderGeometry(0.12, 0.38, 0.22, 24, 1, true), mat(0x1f242c, { r: 0.5 }));
+		l.add(shade, new Mesh(new CircleGeometry(0.36, 24).rotateX(Math.PI / 2).translate(0, -0.1, 0), new MeshBasicMaterial({ color: dark ? 0xfff0cc : 0xe8e8e0 })));
+		l.add(box(0.01, 2.5, 0.01, mat(0x222222), 0, 1.35, 0)); l.position.set(x, 2.55, 0); table.add(l); return l;
+	});
+
+	if (dark) {
+		scene.add(new AmbientLight(0x34426a, 1.6), new HemisphereLight(0x4a5a8a, 0x2a2018, 0.9));
+		for (const l of lamps) { const p = new PointLight(0xffd59a, 18, 9, 1.5); p.position.y = -0.3; l.add(p); }
+		const glow = new PointLight(0x6fa8ff, 5, 6, 1.6); glow.position.set(0, 0, 1.2); screen.g.add(glow);
+		const city = new PointLight(0xffc56a, 2, 5, 1.8); city.position.set(0, 0, 1); win.add(city);
+	} else {
+		scene.add(new HemisphereLight(0xffffff, 0xd9d3c8, 1.5));
+		const sun = new DirectionalLight(0xfff4e0, 2.2); sun.position.set(6, 10, 7); sun.target.position.set(0, 0, 0.5); scene.add(sun, sun.target);
+		const sc = sun.shadow.camera; sc.left = sc.bottom = -8; sc.right = sc.top = 8; sc.far = 40;
+		sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.02;
+		for (const o of [table, pres.g, plant]) o.traverse((m) => { m.castShadow = m.receiveShadow = true; });
+	}
+
+	const headPos = new Vector3();
 	return {
-		scene, camera, sky: dark ? NIGHT_SKY : DAY_SKY, eye: new Vector3(0, 2.1, 9), look: new Vector3(0, 2.75, -10),
-		resize(aspect: number, w: number, hgt: number) {
-			// Tenda dan api di tepi kiri supaya tidak tertutup jendela di tengah.
-			camp.position.set(-3.15 * aspect * 0.8, 0, 1.5); pit.position.set(-2.45 * aspect * 0.66, 0, 3.1); fire.copy(pit.position).setY(0.5);
-			person?.g.position.set(camp.position.x + Math.min(2.2, 1.5 + aspect * 0.5), 0, 1.3); // merapat di layar sempit supaya laptop tidak terpotong
-			sun.target.position.copy(camp.position); sun.position.copy(camp.position).add(sunDir);
-			uRes.value.set(w, hgt); uScale.value = hgt * 1.2;
+		scene, camera, eye: v3(0.2, 2.9, 7.2), look: v3(0.3, 1.45, -3.5),
+		resize(aspect: number) {
+			// Layar presentasi di kiri, jendela di kanan; merapat ke tengah di layar sempit.
+			const x = Math.min(2.3 * aspect, 5);
+			screen.g.position.set(-x + 0.6, 2.4, WALL + 0.06); win.position.set(x - 0.4, 2.55, WALL + 0.01);
+			clock.position.set(-0.2, 3.5, WALL + 0.04); plant.position.set(x + 0.6, 0, WALL + 0.6);
+			pres.g.position.set(-x + 2.5, 0, WALL + 1.3); pres.g.rotation.y = -0.48;
 		},
 		tick(t: number) {
-			uTime.value = t; person?.tick(t);
-			if (!light) return;
-			uFlick.value = 0.85 + 0.16 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.1 * n2(t * 7, 3); light.intensity = 20 * uFlick.value;
+			uTime.value = t; screen.tick(t);
+			const now = new Date(), m = now.getMinutes() + now.getSeconds() / 60;
+			mh.rotation.z = -(m / 60) * Math.PI * 2; hh.rotation.z = -(((now.getHours() % 12) + m / 60) / 12) * Math.PI * 2;
+			// Presenter bergantian menoleh ke layar dan ke peserta sambil menggerakkan tangan penunjuk.
+			const turn = (Math.sin(t * 0.5) + 1) / 2;
+			pres.head.rotation.y = 0.35 - 1.5 * turn; pres.point.rotation.z = 0.15 * Math.sin(t * 1.3) - 0.1 * turn; pres.point.rotation.y = 0.2 * Math.sin(t * 0.7);
+			a.head.rotation.set(0.05, -0.7 + 0.1 * Math.sin(t * 0.4), 0);
+			b.head.rotation.set(0.45, 0.1, 0); b.arms[1].rotation.y = 0.06 * Math.sin(t * 6); b.arms[1].rotation.x = 0.02 * Math.sin(t * 9);
+			c.head.rotation.set(0, 0.5 + 0.08 * Math.sin(t * 0.6), 0);
+			d.head.rotation.set(0.12 * Math.max(0, Math.sin(t * 1.6)), 0.35, 0);
+			z.body.rotation.x = 0.015 * Math.sin(t * 1.4); // napas pelan
+			z.head.getWorldPosition(headPos); zzz.g.position.copy(headPos).add(v3(0.05, 0.25, 0.1)); zzz.tick(t);
 		}
 	};
 }
@@ -204,13 +275,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { dark: () => boole
 	gl.autoClear = false;
 	gl.shadowMap.enabled = true;
 	gl.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-	const still = matchMedia('(prefers-reduced-motion: reduce)').matches, worlds: Record<string, ReturnType<typeof make>> = {}, mouse = new Vector2(), drift = new Vector2(), v = new Vector3();
-	function make(dark: boolean) {
-		const w = beachScene(dark), u = { uTime: { value: 0 }, uAspect: { value: 1 }, uHor: { value: 0.5 } };
-		const sky = new Mesh(new PlaneGeometry(1, 1), new ShaderMaterial({ vertexShader: SKY_VERT, fragmentShader: w.sky, uniforms: u, depthTest: false, depthWrite: false }));
-		sky.frustumCulled = false; sky.renderOrder = -1; w.scene.add(sky);
-		return { ...w, u };
-	}
+	const still = matchMedia('(prefers-reduced-motion: reduce)').matches, worlds: Record<string, ReturnType<typeof meetingRoom>> = {}, mouse = new Vector2(), drift = new Vector2();
 	let width = 0, height = 0, raf = 0, last = -1, shown = '', alive = true;
 	function frame(ms: number) {
 		if (!alive) return;
@@ -219,14 +284,13 @@ export function createScene(canvas: HTMLCanvasElement, opts: { dark: () => boole
 		// 30 gambar per detik cukup; berhenti saat tertutup jendela penuh atau pengguna mematikan animasi.
 		if (!w || !h || (!fresh && (opts.paused() || still || ms - last < 32))) return;
 		last = ms; shown = key;
-		const s = (worlds[key] ??= make(key === 'n')), t = 20 + ms / 1000, aspect = w / h;
+		const s = (worlds[key] ??= meetingRoom(key === 'n')), t = 20 + ms / 1000, aspect = w / h;
 		if (w !== width || h !== height) { gl.setSize(w, h, false); width = w; height = h; }
 		s.camera.aspect = aspect; s.camera.updateProjectionMatrix();
-		s.resize(aspect, gl.domElement.width, gl.domElement.height);
+		s.resize(aspect);
 		drift.lerp(mouse, 0.04);
 		s.camera.position.set(s.eye.x + drift.x * 0.35, s.eye.y - drift.y * 0.15, s.eye.z);
 		s.camera.lookAt(s.look); s.camera.updateMatrixWorld();
-		s.u.uTime.value = t; s.u.uAspect.value = aspect; s.u.uHor.value = v.set(0, s.camera.position.y, -1000).project(s.camera).y * 0.5 + 0.5;
 		s.tick(t);
 		gl.clear(); gl.render(s.scene, s.camera);
 	}
@@ -235,7 +299,10 @@ export function createScene(canvas: HTMLCanvasElement, opts: { dark: () => boole
 	raf = requestAnimationFrame(frame);
 	return () => {
 		alive = false; cancelAnimationFrame(raf); window.removeEventListener('pointermove', move);
-		for (const s of Object.values(worlds)) s.scene.traverse((o) => { const m = o as Mesh; m.geometry?.dispose(); (Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => x?.dispose()); });
+		for (const s of Object.values(worlds)) s.scene.traverse((o) => {
+			const m = o as Mesh; m.geometry?.dispose();
+			(Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => { (x as MeshBasicMaterial | undefined)?.map?.dispose(); x?.dispose(); });
+		});
 		gl.dispose();
 	};
 }

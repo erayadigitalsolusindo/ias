@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { z } from 'zod';
 	import { locales, t, te } from '#lib/i18n/index.svelte.ts';
 	import { menu } from '#lib/menu.ts';
 	import { notify } from '#lib/alerts.svelte.ts';
@@ -23,16 +22,17 @@
 		[items.filter((i) => i.href.startsWith('/tax/') || i.href === '/payroll').length, 'login.promo.tax'],
 		[locales.length, 'login.promo.langs']
 	] as const;
+	const input = 'h-12 w-full rounded-lg bg-sunken-bordered ps-10 text-[13px] outline-none transition focus:ring-2 focus:ring-primary-400/40';
 	const trend = 'M0 58C40 54 60 60 95 46S150 50 185 36S240 44 275 26S335 30 400 8';
 
 	$effect(() => { if (auth.account) goto('/'); });
 
 	async function submit(e: Event) {
 		e.preventDefault();
-		if (!z.email().safeParse(email).success || !password) return (error = 'err.invalid_input');
+		if (!email.trim() || !password) return (error = 'err.invalid_input');
 		busy = true; error = '';
 		try {
-			mfa = (await login(email, password, code)).mfa;
+			mfa = (await login(email.trim(), password, code)).mfa;
 			if (!mfa) { enterFull(); notify('success', `${t('alert.welcome')}, ${auth.account?.name ?? ''}`); }
 		} catch (x) { error = errKey(x); } finally { busy = false; }
 	}
@@ -95,32 +95,30 @@
 			<form class="space-y-4 mt-6" onsubmit={submit} novalidate>
 				{#if error}<p class="text-[12.5px] rounded-lg px-3 py-2 text-[var(--color-danger-600)] bg-[color-mix(in_oklab,var(--color-danger-500)_10%,transparent)]">{te(error)}</p>{/if}
 
-				<div>
-					<label for="email" class="text-[11.5px] font-semibold uppercase tracking-wide text-tertiary">{t('login.email')}</label>
-					<div class="relative mt-1.5">
-						<i class="icon-mail absolute top-1/2 -translate-y-1/2 start-3 text-[14px] text-tertiary"></i>
-						<input id="email" type="email" bind:value={email} autocomplete="username" class="w-full ps-9 pe-3 py-2.5 rounded-lg text-[12.5px] outline-none bg-sunken-bordered" />
-					</div>
+				<!-- Label mengambang memakai mekanisme global (enhance.ts floatPlaceholders): placeholder jadi label yang naik saat diisi. -->
+				<div class="relative">
+					<label for="email" class="sr-only">{t('login.user')}</label>
+					<i class="icon-mail pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[15px] text-tertiary"></i>
+					<input id="email" type="text" bind:value={email} placeholder={t('login.user')} autocomplete="username" autocapitalize="none" spellcheck="false" class="{input} pe-3" />
 				</div>
 
 				<div>
-					<div class="flex items-center justify-between">
-						<label for="password" class="text-[11.5px] font-semibold uppercase tracking-wide text-tertiary">{t('login.password')}</label>
-						<a href="/forgot-password" class="text-[11.5px] font-semibold text-primary-900">{t('login.forgot')}</a>
-					</div>
-					<div class="relative mt-1.5">
-						<i class="icon-lock absolute top-1/2 -translate-y-1/2 start-3 text-[14px] text-tertiary"></i>
-						<input id="password" type={show ? 'text' : 'password'} bind:value={password} placeholder="••••••••" autocomplete="current-password" class="w-full ps-9 pe-9 py-2.5 rounded-lg text-[12.5px] outline-none bg-sunken-bordered" />
-						<button type="button" class="absolute top-1/2 -translate-y-1/2 end-3 text-tertiary" aria-label={t('ui.showPass')} onclick={() => (show = !show)}>
-							<i class={show ? 'icon-eye-off text-[14px]' : 'icon-eye text-[14px]'}></i>
+					<div class="relative">
+						<label for="password" class="sr-only">{t('login.password')}</label>
+						<i class="icon-lock pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[15px] text-tertiary"></i>
+						<input id="password" type={show ? 'text' : 'password'} bind:value={password} placeholder={t('login.password')} autocomplete="current-password" class="{input} pe-10" />
+						<button type="button" class="absolute end-3 top-1/2 -translate-y-1/2 text-tertiary" aria-label={t('ui.showPass')} onclick={() => (show = !show)}>
+							<i class={show ? 'icon-eye-off text-[15px]' : 'icon-eye text-[15px]'}></i>
 						</button>
 					</div>
+					<div class="mt-1.5 text-end"><a href="/forgot-password" class="text-[11.5px] font-semibold text-primary-900">{t('login.forgot')}</a></div>
 				</div>
 
 				{#if mfa}
-					<div>
-						<label for="code" class="text-[11.5px] font-semibold uppercase tracking-wide text-tertiary">{t('login.code')}</label>
-						<input id="code" bind:value={code} autocomplete="one-time-code" class="mt-1.5 w-full px-3 py-2.5 rounded-lg text-[12.5px] outline-none bg-sunken-bordered" />
+					<div class="relative">
+						<label for="code" class="sr-only">{t('login.code')}</label>
+						<i class="icon-shield-check pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-[15px] text-tertiary"></i>
+						<input id="code" bind:value={code} placeholder={t('login.code')} autocomplete="one-time-code" inputmode="numeric" class="{input} pe-3" />
 					</div>
 				{/if}
 

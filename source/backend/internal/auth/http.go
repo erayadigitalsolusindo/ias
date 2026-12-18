@@ -68,6 +68,8 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/mfa/setup", h.mfaSetup)
 		r.Post("/mfa/enable", h.mfaEnable)
 		r.Post("/mfa/disable", h.mfaDisable)
+		r.Put("/pin", h.setPIN)
+		r.Post("/pin/verify", h.verifyPIN)
 	})
 	if h.eraya != nil {
 		r.Get("/auth/eraya/start", func(w http.ResponseWriter, req *http.Request) { h.eraya.start(w, req, h) })
@@ -144,7 +146,13 @@ func (h *Handler) mapErr(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnauthorized, err.Error())
 	case errors.Is(err, ErrNotVerified):
 		fail(w, http.StatusForbidden, "email_not_verified")
+	case errors.Is(err, ErrPlatform):
+		fail(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, ErrNeedSecondLogin), errors.Is(err, ErrIdentityTaken):
+		fail(w, http.StatusConflict, err.Error())
+	case errors.Is(err, ErrPINInvalid):
+		fail(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, ErrPINNotSet):
 		fail(w, http.StatusConflict, err.Error())
 	case errors.Is(err, ErrInvalidToken):
 		fail(w, http.StatusBadRequest, "invalid_token")
@@ -390,6 +398,31 @@ func (h *Handler) removePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.RemovePassword(r.Context(), AccountID(r.Context()), in.Password); err != nil {
+		h.mapErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) setPIN(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Old, New string }
+	if !decode(w, r, &in) || !h.limit(w, r, "pin", AccountID(r.Context()).String(), 10, 15*time.Minute) {
+		return
+	}
+	if err := h.svc.SetPIN(r.Context(), AccountID(r.Context()), in.Old, in.New); err != nil {
+		h.mapErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// verifyPIN: batas percobaan dihitung per akun, jadi PIN 6 digit tidak bisa ditebak beruntun.
+func (h *Handler) verifyPIN(w http.ResponseWriter, r *http.Request) {
+	var in struct{ PIN string }
+	if !decode(w, r, &in) || !h.limit(w, r, "pin", AccountID(r.Context()).String(), 10, 15*time.Minute) {
+		return
+	}
+	if err := h.svc.VerifyPIN(r.Context(), AccountID(r.Context()), in.PIN); err != nil {
 		h.mapErr(w, err)
 		return
 	}

@@ -95,6 +95,28 @@ type pathKey struct{}
 
 func WithPath(ctx context.Context, p string) context.Context { return context.WithValue(ctx, pathKey{}, p) }
 func pathOf(ctx context.Context) string                      { s, _ := ctx.Value(pathKey{}).(string); return s }
+
+// Platforms: perangkat yang bisa dibatasi per anggota.
+var Platforms = []string{"desktop", "web", "mobile"}
+
+type platformKey struct{}
+
+// WithPlatform menyimpan perangkat pemanggil, dibaca dari User-Agent.
+// shortcut: User-Agent bisa dipalsukan pengguna yang paham teknis; pakai sertifikat perangkat bila butuh larangan mutlak.
+func WithPlatform(ctx context.Context, userAgent string) context.Context {
+	p := "web"
+	switch {
+	case strings.Contains(userAgent, "IASkuDesktop"): // src-tauri/tauri.conf.json
+		p = "desktop"
+	case strings.Contains(userAgent, "Mobi"), strings.Contains(userAgent, "Android"):
+		p = "mobile"
+	}
+	return context.WithValue(ctx, platformKey{}, p)
+}
+
+// PlatformCtx mengembalikan "" di luar permintaan HTTP (pekerjaan latar, test): tidak dibatasi.
+func PlatformCtx(ctx context.Context) string { s, _ := ctx.Value(platformKey{}).(string); return s }
+
 func CandidatesCtx(ctx context.Context, module string) []string {
 	return Candidates(module, pathOf(ctx))
 }

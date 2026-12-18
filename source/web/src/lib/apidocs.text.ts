@@ -216,6 +216,8 @@ export const DESC: Record<string, Text> = {
 	'POST /api/me/mfa/setup': ['Membuat rahasia TOTP baru (belum aktif). Tampilkan otpauth_url sebagai kode QR. Tanpa badan permintaan.', 'Creates a new TOTP secret (not active yet). Show otpauth_url as a QR code. No request body.'],
 	'POST /api/me/mfa/enable': ['Mengaktifkan MFA dengan kode dari aplikasi autentikator. Mengembalikan 8 kode pemulihan yang hanya tampil sekali.', 'Enables MFA with a code from the authenticator app. Returns 8 recovery codes shown only once.'],
 	'POST /api/me/mfa/disable': ['Mematikan MFA; kata sandi dan kode keduanya wajib.', 'Disables MFA; both the password and a code are required.'],
+	'PUT /api/me/pin': ['Membuat atau mengganti PIN kunci layar (6 angka). Mengganti wajib menyertakan PIN lama; pin_invalid bila salah.', 'Creates or changes the screen lock PIN (6 digits). Changing requires the current PIN; pin_invalid when wrong.'],
+	'POST /api/me/pin/verify': ['Memeriksa PIN untuk membuka kunci layar. pin_invalid bila salah, pin_not_set bila belum dibuat; percobaan dibatasi per akun.', 'Checks the PIN to unlock the screen. pin_invalid when wrong, pin_not_set when none exists; attempts are limited per account.'],
 
 	// ---- Perusahaan ----
 	'GET /api/company/clear': ['Danger Zone: jumlah data tiap modul dan penghalangnya. Hanya pemilik perusahaan, bukan kunci API.', 'Danger zone: data counts per module and what blocks clearing. Company owner only, not API keys.'],
@@ -231,6 +233,7 @@ export const DESC: Record<string, Text> = {
 	'DELETE /api/company': ['Menghapus perusahaan aktif beserta SELURUH datanya (tidak bisa dibatalkan); hanya pemilik perusahaan, bukan kunci API. Peristiwa webhook company.deleted dikirim lebih dulu (menunggu hingga 20 detik); bila belum diterima endpoint, jawabannya 409 WEBHOOK_UNDELIVERED kecuali force=true. Jawabannya memuat token untuk perusahaan lain milik akun (kosong bila tak ada).', 'Deletes the active company and ALL its data (irreversible); company owner only, not API keys. The company.deleted webhook event is sent first (waits up to 20 seconds); if an endpoint has not received it the answer is 409 WEBHOOK_UNDELIVERED unless force=true. The answer carries a token for another company of the account (empty if none).'],
 	'GET /api/company/members': ['Daftar anggota dan undangan yang belum diterima.', 'Lists members and pending invitations.'],
 	'PATCH /api/company/members/{id}': ['Mengganti peran anggota. Perusahaan harus tetap punya minimal satu pemilik.', 'Changes a member’s role. The company must keep at least one owner.'],
+	'PUT /api/company/members/{id}/platforms': ['Membatasi perangkat yang boleh dipakai anggota untuk masuk. Pemilik tidak dapat dibatasi.', 'Limits the devices a member may sign in from. Owners cannot be limited.'],
 	'DELETE /api/company/members/{id}': ['Mengeluarkan anggota dari perusahaan. Pemilik terakhir tidak dapat dikeluarkan.', 'Removes a member from the company. The last owner cannot be removed.'],
 	'POST /api/company/invitations': ['Mengundang anggota lewat email dengan tautan sekali pakai. Hanya pemilik yang dapat memberi peran pemilik.', 'Invites a member by email with a single-use link. Only an owner can grant the owner role.'],
 	'DELETE /api/company/invitations/{id}': ['Membatalkan undangan yang belum diterima.', 'Cancels a pending invitation.'],
@@ -657,6 +660,7 @@ export const FIELDS: Record<string, Text> = {
 	'POST /api/auth/login#code': ['Kode TOTP 6 digit atau kode pemulihan; hanya bila MFA aktif.', '6-digit TOTP or recovery code; only when MFA is on.'],
 	'POST /api/me/mfa/enable#code': ['Kode TOTP 6 digit dari aplikasi autentikator.', '6-digit TOTP code from the authenticator app.'],
 	'POST /api/me/mfa/disable#code': ['Kode TOTP atau kode pemulihan.', 'TOTP or recovery code.'],
+	'POST /api/me/pin/verify#pin': ['PIN 6 angka.', '6-digit PIN.'],
 	'POST /api/sales/quotes/{id}/status#status': ['draft, sent, accepted, atau rejected.', 'draft, sent, accepted or rejected.'],
 	'POST /api/purchase/orders/{id}/status#status': ['draft, sent, partial, completed, atau cancelled.', 'draft, sent, partial, completed or cancelled.'],
 	'POST /api/operator/tax/{table}/{id}/verification#verification': ['verified atau needs_review.', 'verified or needs_review.'],
@@ -1026,6 +1030,7 @@ export const FIELDS: Record<string, Text> = {
 	'DELETE /api/company#force': ['true = tetap hapus walau webhook company.deleted belum diterima endpoint. Bawaan false.', 'true = delete even if an endpoint has not received the company.deleted webhook. Default false.'],
 	role_id: ['Id peran dari GET /api/company/roles.', 'Role id from GET /api/company/roles.'],
 	role: ['Kunci peran.', 'Role key.'],
+	platforms: ['Perangkat yang diizinkan: desktop, web, mobile. Minimal satu.', 'Allowed devices: desktop, web, mobile. At least one.'],
 	permissions: ['Daftar izin.', 'Permission list.'],
 	module: ['Modul atau submenu, mis. sales.invoices.', 'Module or submenu, e.g. sales.invoices.'],
 	action: ['Aksi: view, create, edit, delete, approve.', 'Action: view, create, edit, delete, approve.'],

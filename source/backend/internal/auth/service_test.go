@@ -117,6 +117,34 @@ func TestAccountFlows(t *testing.T) {
 		t.Fatal("avatar not removed")
 	}
 
+	// PIN kunci layar: belum ada -> buat -> cek -> ganti wajib PIN lama
+	if err := s.VerifyPIN(ctx, id, "123456"); err != ErrPINNotSet {
+		t.Fatalf("pin unset: %v", err)
+	}
+	for _, bad := range []string{"", "12345", "1234567", "12a456"} {
+		if err := s.SetPIN(ctx, id, "", bad); err != ErrInvalidInput {
+			t.Fatalf("pin %q: %v", bad, err)
+		}
+	}
+	if err := s.SetPIN(ctx, id, "", "123456"); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := s.Me(ctx, id); !a.HasPIN {
+		t.Fatal("has_pin false")
+	}
+	if err := s.VerifyPIN(ctx, id, "654321"); err != ErrPINInvalid {
+		t.Fatalf("wrong pin: %v", err)
+	}
+	if err := s.SetPIN(ctx, id, "000000", "654321"); err != ErrPINInvalid {
+		t.Fatalf("change without old pin: %v", err)
+	}
+	if err := s.SetPIN(ctx, id, "123456", "654321"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.VerifyPIN(ctx, id, "654321"); err != nil {
+		t.Fatal(err)
+	}
+
 	// MFA: setup -> enable -> login needs code -> recovery code is single-use
 	secret, _, err := s.MFASetup(ctx, id)
 	if err != nil {

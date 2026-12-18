@@ -160,6 +160,8 @@ func (e *Eraya) callback(w http.ResponseWriter, r *http.Request, h *Handler) {
 	if err != nil {
 		if err == ErrNotVerified {
 			bad("sso_email_unverified")
+		} else if err == ErrPlatform {
+			bad(err.Error())
 		} else {
 			slog.Error("sso login", "err", err)
 			bad("sso_failed")

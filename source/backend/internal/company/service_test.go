@@ -219,6 +219,45 @@ func TestCompanyIsolationAndAccess(t *testing.T) {
 	is(t, e.svc.ChangeRole(ctx, a1, a.Account, admin.ID), ErrConflict, "demote last owner")
 	is(t, e.svc.ChangeRole(ctx, bInA, a.Account, viewer.ID), ErrForbidden, "viewer changes roles")
 
+	// perangkat: anggota dibatasi ke desktop -> web/HP ditolak saat masuk, refresh, ganti perusahaan, dan akses data
+	const deskUA = "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0 IASkuDesktop"
+	desk, web := rbac.WithPlatform(ctx, deskUA), rbac.WithPlatform(ctx, "Mozilla/5.0 (Windows NT 10.0) Chrome/140.0")
+	phone := rbac.WithPlatform(ctx, "Mozilla/5.0 (Linux; Android 15) Mobile Safari/537.36")
+	loginB := func(c context.Context) (auth.Tokens, error) { return e.auth.LoginEraya(c, "http://test", "b"+e.sfx, bEmail, "b", true) }
+	is(t, e.svc.SetPlatforms(ctx, a1, b.Account, nil), ErrInvalid, "no platform")
+	is(t, e.svc.SetPlatforms(ctx, a1, b.Account, []string{"tv"}), ErrInvalid, "unknown platform")
+	is(t, e.svc.SetPlatforms(ctx, a1, a.Account, []string{"web"}), ErrForbidden, "owner restricted")
+	is(t, e.svc.SetPlatforms(ctx, bInA, b.Account, []string{"web"}), ErrForbidden, "viewer sets platforms")
+	if err := e.svc.SetPlatforms(ctx, a1, b.Account, []string{"desktop"}); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = e.svc.Get(web, bInA)
+	is(t, err, ErrForbidden, "web blocked in company A")
+	if _, _, err = e.svc.Get(desk, bInA); err != nil {
+		t.Fatalf("desktop allowed: %v", err)
+	}
+	_, err = e.auth.SwitchCompany(phone, bInA, a1.Company)
+	is(t, err, auth.ErrPlatform, "phone switches to A")
+	webTok, err := loginB(web) // B masih pemilik perusahaan B, jadi tetap bisa masuk dari web
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cl, _ := e.auth.ParseAccess(webTok.Access); cl.Company != b2.Company {
+		t.Fatalf("web login lands in %v", cl.Company)
+	}
+	if _, err = pool.Exec(ctx, `UPDATE company_members SET platforms = '{desktop}' WHERE account_id = $1`, b.Account); err != nil {
+		t.Fatal(err)
+	}
+	_, err = loginB(web)
+	is(t, err, auth.ErrPlatform, "web login")
+	_, err = loginB(phone)
+	is(t, err, auth.ErrPlatform, "phone login")
+	_, err = e.auth.Refresh(web, webTok.Refresh)
+	is(t, err, auth.ErrPlatform, "web refresh")
+	if _, err = loginB(desk); err != nil {
+		t.Fatalf("desktop login: %v", err)
+	}
+
 	// log aktivitas mencatat semuanya
 	act, err := e.svc.Activity(ctx, a1, ActivityFilter{Limit: 50})
 	if err != nil {
@@ -228,7 +267,7 @@ func TestCompanyIsolationAndAccess(t *testing.T) {
 	for _, x := range act {
 		seen[x.Action] = true
 	}
-	for _, want := range []string{"company.create", "member.invite", "member.join", "role.permissions"} {
+	for _, want := range []string{"company.create", "member.invite", "member.join", "member.platforms", "role.permissions"} {
 		if !seen[want] {
 			t.Fatalf("activity missing %s (have %v)", want, seen)
 		}

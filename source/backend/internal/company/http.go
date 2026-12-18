@@ -38,6 +38,7 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/api/company/invitations", h.invite)
 		r.Delete("/api/company/invitations/{id}", h.revokeInvite)
 		r.Patch("/api/company/members/{id}", h.changeRole)
+		r.Put("/api/company/members/{id}/platforms", h.setPlatforms)
 		r.Delete("/api/company/members/{id}", h.removeMember)
 		r.Get("/api/company/roles", h.roles)
 		r.Put("/api/company/roles/{id}/permissions", h.setPerms)
@@ -60,6 +61,8 @@ func fail(w http.ResponseWriter, err error) {
 		code, msg = http.StatusBadRequest, "invalid_input"
 	case errors.Is(err, ErrForbidden), errors.Is(err, auth.ErrForbidden):
 		code, msg = http.StatusForbidden, "forbidden"
+	case errors.Is(err, auth.ErrPlatform):
+		code, msg = http.StatusForbidden, err.Error()
 	case errors.Is(err, ErrSuspended):
 		code, msg = http.StatusForbidden, "COMPANY_SUSPENDED"
 	case errors.Is(err, ErrNotFound):
@@ -236,6 +239,21 @@ func (h *Handler) changeRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.ChangeRole(r.Context(), claims(r), id, in.RoleID); err != nil {
+		fail(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) setPlatforms(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	var in struct {
+		Platforms []string `json:"platforms"`
+	}
+	if !ok || !body(w, r, &in) {
+		return
+	}
+	if err := h.svc.SetPlatforms(r.Context(), claims(r), id, in.Platforms); err != nil {
 		fail(w, err)
 		return
 	}

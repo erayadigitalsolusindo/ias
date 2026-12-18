@@ -1262,6 +1262,10 @@
      "code": "email_not_verified"
     },
     {
+     "status": 422,
+     "code": "PLATFORM_NOT_ALLOWED"
+    },
+    {
      "status": 429,
      "code": "rate_limited"
     }
@@ -1301,6 +1305,10 @@
     {
      "status": 401,
      "code": "unauthorized"
+    },
+    {
+     "status": 422,
+     "code": "PLATFORM_NOT_ALLOWED"
     }
    ]
   },
@@ -2271,6 +2279,10 @@
     {
      "status": 422,
      "code": "PLAN_LIMIT"
+    },
+    {
+     "status": 422,
+     "code": "PLATFORM_NOT_ALLOWED"
     }
    ]
   },
@@ -2385,6 +2397,10 @@
     {
      "status": 409,
      "code": "no_company"
+    },
+    {
+     "status": 422,
+     "code": "PLATFORM_NOT_ALLOWED"
     },
     {
      "status": 422,
@@ -2763,6 +2779,47 @@
     {
      "status": 409,
      "code": "conflict"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/company/members/{id}/platforms",
+   "auth": "bearer",
+   "perms": [
+    "members.users:edit"
+   ],
+   "fields": [
+    {
+     "name": "platforms",
+     "type": "string[]"
+    }
+   ],
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
     },
     {
      "status": 409,
@@ -4397,6 +4454,10 @@
     {
      "status": 404,
      "code": "not_found"
+    },
+    {
+     "status": 422,
+     "code": "PLATFORM_NOT_ALLOWED"
     }
    ]
   },
@@ -5734,6 +5795,62 @@
        "type": "boolean"
       }
      ]
+    }
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/me/pin",
+   "auth": "bearer",
+   "fields": [
+    {
+     "name": "old",
+     "type": "string"
+    },
+    {
+     "name": "new",
+     "type": "string"
+    }
+   ],
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 429,
+     "code": "rate_limited"
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/me/pin/verify",
+   "auth": "bearer",
+   "fields": [
+    {
+     "name": "pin",
+     "type": "string"
+    }
+   ],
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 429,
+     "code": "rate_limited"
     }
    ]
   },
@@ -11104,6 +11221,10 @@
     {
      "status": 403,
      "code": "forbidden"
+    },
+    {
+     "status": 422,
+     "code": "PLATFORM_NOT_ALLOWED"
     }
    ]
   },
@@ -16090,6 +16211,10 @@
     {
      "status": 409,
      "code": "identity_taken"
+    },
+    {
+     "status": 422,
+     "code": "PLATFORM_NOT_ALLOWED"
     }
    ]
   },
@@ -16320,6 +16445,10 @@
    },
    {
     "name": "mfa_enabled",
+    "type": "boolean"
+   },
+   {
+    "name": "has_pin",
     "type": "boolean"
    },
    {
@@ -19912,6 +20041,11 @@
    {
     "name": "role",
     "type": "string"
+   },
+   {
+    "name": "platforms",
+    "type": "string[]",
+    "note": "desktop, web, mobile"
    }
   ],
   "Numbering": [

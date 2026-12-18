@@ -595,3 +595,8 @@ P6 templat Coretax ────────────────────�
 - Neraca saldo dua sisi debit/kredit per kelas (`trial.ts`); nama akun membuka buku besarnya. Buku besar tanpa akun terpilih menampilkan ringkasan semua akun.
 - API bertambah isian: buku besar `journal_id`, `contra` (akun lawan, nilai terbesar dulu), `total_debit`, `total_credit`; rekap pajak `months` per masa.
 - Pengelompokan arus kas (mengganti aturan W7, berlaku juga untuk `/api/v1/reports/cash-flow`): investasi = aset tidak lancar menurut neraca (`longTerm`) dan seluruh jurnal pelepasan aset tetap; pendanaan = ekuitas, pinjaman pembiayaan/pemilik, dan kewajiban berpenanda tidak lancar; selain itu operasi. Jurnal saldo awal menjadi kas awal, bukan arus kas. Batas: aset tetap yang dibeli lewat tagihan dibayar melalui utang usaha, jadi tampil di operasi.
+
+*Keputusan hak akses perangkat (2026-12-17):*
+- `company_members.platforms` (desktop, web, mobile; bawaan semua) diatur per anggota di halaman Anggota. Berlaku per perusahaan; login ditolak bila tidak satu pun perusahaan akun itu boleh dari perangkat tersebut. Pemilik tidak bisa dibatasi.
+- Perangkat dibaca dari User-Agent (`rbac.WithPlatform`): pembatas kebijakan, bukan pengaman terhadap pengguna yang memalsukan User-Agent. Kunci API tidak terpengaruh.
+- Pemeriksaan keanggotaan baru yang tidak lewat `company.Do` wajib ikut menyaring `platforms`.

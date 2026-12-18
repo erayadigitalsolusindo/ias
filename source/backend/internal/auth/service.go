@@ -18,6 +18,7 @@ import (
 
 	"siak/internal/config"
 	siakmail "siak/internal/mail"
+	"siak/internal/rbac"
 )
 
 var (
@@ -29,6 +30,8 @@ var (
 	ErrInvalidToken    = errors.New("invalid_token")
 	ErrNeedSecondLogin = errors.New("last_login_method")
 	ErrForbidden       = errors.New("forbidden")
+	// ErrPlatform: perangkat ini (desktop/web/mobile) tidak diizinkan untuk anggota tersebut.
+	ErrPlatform = errors.New("PLATFORM_NOT_ALLOWED")
 )
 
 const (
@@ -53,6 +56,7 @@ type Account struct {
 	HasPassword bool      `json:"has_password"`
 	ErayaLinked bool      `json:"eraya_linked"`
 	MFAEnabled  bool      `json:"mfa_enabled"`
+	HasPIN      bool      `json:"has_pin"`
 	CreatedAt   time.Time `json:"created_at"`
 	Avatar      []byte    `json:"avatar"` // JPEG base64; null = belum ada foto
 }
@@ -232,13 +236,30 @@ type Tokens struct {
 	Method  string
 }
 
+// checkPlatform menolak akun yang punya perusahaan tetapi tidak satu pun boleh dibuka dari perangkat ini.
+func (s *Service) checkPlatform(ctx context.Context, id uuid.UUID) error {
+	var blocked bool
+	if err := s.pool.QueryRow(ctx, `SELECT $2::text <> '' AND count(*) > 0 AND NOT coalesce(bool_or($2 = ANY(platforms)), false)
+		FROM company_members WHERE account_id = $1`, id, rbac.PlatformCtx(ctx)).Scan(&blocked); err != nil {
+		return err
+	}
+	if blocked {
+		return ErrPlatform
+	}
+	return nil
+}
+
 func (s *Service) openSession(ctx context.Context, id uuid.UUID, method string) (Tokens, error) {
+	if err := s.checkPlatform(ctx, id); err != nil {
+		return Tokens{}, err
+	}
 	rt := randToken()
 	var sid uuid.UUID
 	var cid *uuid.UUID // perusahaan aktif awal = keanggotaan tertua
 	err := s.pool.QueryRow(ctx, `INSERT INTO auth_sessions (account_id, refresh_hash, method, expires_at, company_id)
-		VALUES ($1,$2,$3,$4, (SELECT company_id FROM company_members WHERE account_id = $1 ORDER BY created_at LIMIT 1)) RETURNING id, company_id`,
-		id, sha256Hex(rt), method, time.Now().Add(refreshTTL)).Scan(&sid, &cid)
+		VALUES ($1,$2,$3,$4, (SELECT company_id FROM company_members WHERE account_id = $1
+			AND ($5::text = '' OR $5 = ANY(platforms)) ORDER BY created_at LIMIT 1)) RETURNING id, company_id`,
+		id, sha256Hex(rt), method, time.Now().Add(refreshTTL), rbac.PlatformCtx(ctx)).Scan(&sid, &cid)
 	if err != nil {
 		return Tokens{}, err
 	}
@@ -294,11 +315,20 @@ func (s *Service) ParseAccess(tok string) (Claims, error) {
 // SwitchCompany sets the session's active company (membership required) and returns a new access token.
 func (s *Service) SwitchCompany(ctx context.Context, c Claims, companyID uuid.UUID) (string, error) {
 	tag, err := s.pool.Exec(ctx, `UPDATE auth_sessions SET company_id = $3 WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL
-		AND EXISTS (SELECT 1 FROM company_members WHERE company_id = $3 AND account_id = $2)`, c.Session, c.Account, companyID)
+		AND EXISTS (SELECT 1 FROM company_members WHERE company_id = $3 AND account_id = $2
+			AND ($4::text = '' OR $4 = ANY(platforms)))`, c.Session, c.Account, companyID, rbac.PlatformCtx(ctx))
 	if err != nil {
 		return "", err
 	}
 	if tag.RowsAffected() != 1 {
+		var member bool
+		if err = s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM company_members WHERE company_id = $1 AND account_id = $2
+			AND $3::text <> '' AND $3 <> ALL(platforms))`, companyID, c.Account, rbac.PlatformCtx(ctx)).Scan(&member); err != nil {
+			return "", err
+		}
+		if member {
+			return "", ErrPlatform
+		}
 		return "", ErrForbidden
 	}
 	return s.signAccess(c.Account, c.Session, &companyID), nil
@@ -311,16 +341,19 @@ func (s *Service) Refresh(ctx context.Context, old string) (Tokens, error) {
 	var acct, sid uuid.UUID
 	var cid *uuid.UUID
 	var method string
-	// Perusahaan aktif dipertahankan hanya bila masih anggota; jika tidak, jatuh ke keanggotaan tertua.
+	// Perusahaan aktif dipertahankan hanya bila masih anggota; dan perangkat ini diizinkan; jika tidak, jatuh ke keanggotaan tertua.
 	err := s.pool.QueryRow(ctx, `UPDATE auth_sessions s SET refresh_hash = $2,
-		company_id = coalesce((SELECT m.company_id FROM company_members m WHERE m.company_id = s.company_id AND m.account_id = s.account_id),
-		                      (SELECT m.company_id FROM company_members m WHERE m.account_id = s.account_id ORDER BY m.created_at LIMIT 1))
+		company_id = coalesce((SELECT m.company_id FROM company_members m WHERE m.company_id = s.company_id AND m.account_id = s.account_id AND ($3::text = '' OR $3 = ANY(m.platforms))),
+		                      (SELECT m.company_id FROM company_members m WHERE m.account_id = s.account_id AND ($3 = '' OR $3 = ANY(m.platforms)) ORDER BY m.created_at LIMIT 1))
 		FROM accounts a
 		WHERE s.refresh_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now() AND a.id = s.account_id AND a.status = 'active'
-		RETURNING s.account_id, s.id, s.method, s.company_id`, sha256Hex(old), sha256Hex(rt)).Scan(&acct, &sid, &method, &cid)
+		RETURNING s.account_id, s.id, s.method, s.company_id`, sha256Hex(old), sha256Hex(rt), rbac.PlatformCtx(ctx)).Scan(&acct, &sid, &method, &cid)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Tokens{}, ErrInvalidToken
 	} else if err != nil {
+		return Tokens{}, err
+	}
+	if err := s.checkPlatform(ctx, acct); err != nil {
 		return Tokens{}, err
 	}
 	return Tokens{Access: s.signAccess(acct, sid, cid), Refresh: rt, Method: method}, nil
@@ -335,8 +368,8 @@ func (s *Service) Logout(ctx context.Context, rt string) (method string) {
 func (s *Service) Me(ctx context.Context, id uuid.UUID) (Account, error) {
 	var a Account
 	err := s.pool.QueryRow(ctx, `SELECT id, email, name, password_hash IS NOT NULL,
-		EXISTS (SELECT 1 FROM account_identities WHERE account_id = accounts.id), totp_enabled_at IS NOT NULL, created_at, avatar
-		FROM accounts WHERE id = $1 AND status = 'active'`, id).Scan(&a.ID, &a.Email, &a.Name, &a.HasPassword, &a.ErayaLinked, &a.MFAEnabled, &a.CreatedAt, &a.Avatar)
+		EXISTS (SELECT 1 FROM account_identities WHERE account_id = accounts.id), totp_enabled_at IS NOT NULL, pin_hash IS NOT NULL, created_at, avatar
+		FROM accounts WHERE id = $1 AND status = 'active'`, id).Scan(&a.ID, &a.Email, &a.Name, &a.HasPassword, &a.ErayaLinked, &a.MFAEnabled, &a.HasPIN, &a.CreatedAt, &a.Avatar)
 	return a, err
 }
 

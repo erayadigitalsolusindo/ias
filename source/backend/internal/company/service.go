@@ -273,8 +273,9 @@ func (s *Service) Do(ctx context.Context, cl auth.Claims, module, action string,
 	return db.WithCompany(ctx, s.pool, cl.Company, func(tx pgx.Tx) error {
 		var ok, suspended bool
 		err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM company_members m JOIN role_permissions p ON p.role_id = m.role_id
-			WHERE m.company_id = $1 AND m.account_id = $2 AND p.module = ANY($3) AND p.action = $4),
-			(SELECT suspended_at IS NOT NULL FROM companies WHERE id = $1)`, cl.Company, cl.Account, rbac.CandidatesCtx(ctx, module), action).Scan(&ok, &suspended)
+			WHERE m.company_id = $1 AND m.account_id = $2 AND p.module = ANY($3) AND p.action = $4
+			AND ($5::text = '' OR $5 = ANY(m.platforms))),
+			(SELECT suspended_at IS NOT NULL FROM companies WHERE id = $1)`, cl.Company, cl.Account, rbac.CandidatesCtx(ctx, module), action, rbac.PlatformCtx(ctx)).Scan(&ok, &suspended)
 		if err != nil {
 			return err
 		}
@@ -367,6 +368,7 @@ type Member struct {
 	Name      string    `json:"name"`
 	RoleID    uuid.UUID `json:"role_id"`
 	Role      string    `json:"role"`
+	Platforms []string  `json:"platforms"` // desktop, web, mobile
 }
 
 type Invitation struct {
@@ -378,7 +380,7 @@ type Invitation struct {
 
 func (s *Service) Members(ctx context.Context, cl auth.Claims) (members []Member, invites []Invitation, err error) {
 	err = s.Do(ctx, cl, "members", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT a.id, a.email, a.name, r.id, r.key FROM company_members m
+		rows, err := tx.Query(ctx, `SELECT a.id, a.email, a.name, r.id, r.key, m.platforms FROM company_members m
 			JOIN accounts a ON a.id = m.account_id JOIN roles r ON r.id = m.role_id WHERE m.company_id = $1 ORDER BY m.created_at`, cl.Company)
 		if err != nil {
 			return err
@@ -515,10 +517,34 @@ func (s *Service) ChangeRole(ctx context.Context, cl auth.Claims, target, roleID
 				return err
 			}
 		}
-		if _, err = tx.Exec(ctx, `UPDATE company_members SET role_id = $3 WHERE company_id = $1 AND account_id = $2`, cl.Company, target, roleID); err != nil {
+		if _, err = tx.Exec(ctx, `UPDATE company_members SET role_id = $3,
+			platforms = CASE WHEN $4 THEN $5::text[] ELSE platforms END WHERE company_id = $1 AND account_id = $2`, cl.Company, target, roleID, newKey == "owner", rbac.Platforms); err != nil {
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "member.role", "member", target.String(), map[string]any{"from": oldKey, "to": newKey})
+	})
+}
+
+// SetPlatforms membatasi perangkat masuk seorang anggota. Pemilik selalu boleh dari semua perangkat agar tidak terkunci.
+func (s *Service) SetPlatforms(ctx context.Context, cl auth.Claims, target uuid.UUID, platforms []string) error {
+	slices.Sort(platforms)
+	platforms = slices.Compact(platforms)
+	if len(platforms) == 0 || slices.ContainsFunc(platforms, func(p string) bool { return !slices.Contains(rbac.Platforms, p) }) {
+		return ErrInvalid
+	}
+	return s.Do(ctx, cl, "members", "edit", func(tx pgx.Tx) error {
+		var key string
+		if err := tx.QueryRow(ctx, `SELECT r.key FROM company_members m JOIN roles r ON r.id = m.role_id
+			WHERE m.company_id = $1 AND m.account_id = $2 FOR UPDATE OF m`, cl.Company, target).Scan(&key); err != nil {
+			return ErrNotFound
+		}
+		if key == "owner" {
+			return ErrForbidden
+		}
+		if _, err := tx.Exec(ctx, `UPDATE company_members SET platforms = $3 WHERE company_id = $1 AND account_id = $2`, cl.Company, target, platforms); err != nil {
+			return err
+		}
+		return activity.Log(ctx, tx, cl.Company, cl.Account, "member.platforms", "member", target.String(), map[string]any{"platforms": platforms})
 	})
 }
 

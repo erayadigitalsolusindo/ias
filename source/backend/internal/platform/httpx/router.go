@@ -20,10 +20,10 @@ type Pinger interface{ Ping(context.Context) error }
 func NewRouter(db Pinger, mounts ...func(chi.Router)) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.RealIP, middleware.Recoverer)
-	// Jalur permintaan dibawa di konteks agar izin dicek per submenu (rbac.Candidates).
+	// Jalur permintaan dibawa di konteks agar izin dicek per submenu (rbac.Candidates), begitu juga perangkatnya (company_members.platforms).
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			next.ServeHTTP(w, req.WithContext(rbac.WithPath(req.Context(), req.URL.Path)))
+			next.ServeHTTP(w, req.WithContext(rbac.WithPlatform(rbac.WithPath(req.Context(), req.URL.Path), req.UserAgent())))
 		})
 	})
 	r.Get("/healthz", func(w http.ResponseWriter, req *http.Request) {

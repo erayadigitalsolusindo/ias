@@ -25,7 +25,8 @@ func (s *Service) Permissions(ctx context.Context, c Claims) (role string, perms
 	// roles/role_permissions are tenant tables (RLS): read inside the company transaction.
 	err = db.WithCompany(ctx, s.pool, c.Company, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT r.key, p.module, p.action FROM company_members m JOIN roles r ON r.id = m.role_id
-			LEFT JOIN role_permissions p ON p.role_id = r.id WHERE m.company_id = $1 AND m.account_id = $2`, c.Company, c.Account)
+			LEFT JOIN role_permissions p ON p.role_id = r.id WHERE m.company_id = $1 AND m.account_id = $2
+			AND ($3::text = '' OR $3 = ANY(m.platforms))`, c.Company, c.Account, rbac.PlatformCtx(ctx))
 		if err != nil {
 			return err
 		}

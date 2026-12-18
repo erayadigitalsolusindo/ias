@@ -32,6 +32,17 @@
 	const link = () => run(async () => { location.href = (await api<{ url: string }>('/api/me/eraya/link', {})).url; });
 	const unlink = () => run(() => api('/api/me/eraya', undefined, 'DELETE'));
 	const removePw = () => run(async () => { await api('/api/me/password', { password: pw }, 'DELETE'); pw = ''; askPw = false; });
+	let pinOpen = $state(false), pinOld = $state(''), pinNew = $state(''), pinRep = $state('');
+	const digits = (v: string) => v.replace(/\D/g, '').slice(0, 6);
+	async function savePin(e: Event) {
+		e.preventDefault();
+		if (!/^\d{6}$/.test(pinNew)) return (error = 'prof.pinFormat');
+		if (pinNew !== pinRep) return (error = 'prof.pinMismatch');
+		if (await run(() => api('/api/me/pin', { old: pinOld, new: pinNew }, 'PUT'))) {
+			pinOpen = false; pinOld = pinNew = pinRep = '';
+			notify('success', t('prof.pinSaved'));
+		}
+	}
 
 	async function saveName(e: Event) {
 		e.preventDefault();
@@ -154,6 +165,25 @@
 							{@render method('shield-check', t('sec.mfa'), a.has_password ? t('prof.mfaHint') : t('sec.mfa.sso'), a.mfa_enabled, t(a.mfa_enabled ? 'sec.mfa.on' : 'sec.mfa.off'))}
 							<a href="/account/security" class="inline-flex items-center rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700"><i class="icon-shield-check mr-1.5"></i>{t('prof.security')}</a>
 						</div>
+					</div>
+				</section>
+				<section class="rounded border bg-white p-4">
+					<div class="space-y-3">
+						{@render method('lock-keyhole', t('prof.pin'), t('prof.pinHint'), a.has_pin, t(a.has_pin ? 'prof.pinSet' : 'prof.pinUnset'))}
+						{#if pinOpen}
+							<form class="grid gap-2 sm:grid-cols-3" onsubmit={savePin}>
+								{#if a.has_pin}<input type="password" inputmode="numeric" maxlength="6" autocomplete="off" bind:value={pinOld} oninput={() => (pinOld = digits(pinOld))} aria-label={t('prof.pinOld')} placeholder={t('prof.pinOld')} class="rounded border px-3 py-2 text-sm tracking-widest" />{/if}
+								<input type="password" inputmode="numeric" maxlength="6" autocomplete="off" bind:value={pinNew} oninput={() => (pinNew = digits(pinNew))} aria-label={t('prof.pinNew')} placeholder={t('prof.pinNew')} class="rounded border px-3 py-2 text-sm tracking-widest" />
+								<input type="password" inputmode="numeric" maxlength="6" autocomplete="off" bind:value={pinRep} oninput={() => (pinRep = digits(pinRep))} aria-label={t('prof.pinConfirm')} placeholder={t('prof.pinConfirm')} class="rounded border px-3 py-2 text-sm tracking-widest" />
+								{#if error}<p class="text-sm text-red-600 sm:col-span-3">{te(error)}</p>{/if}
+								<div class="flex gap-2 sm:col-span-3">
+									<button disabled={busy} class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700 disabled:opacity-50">{t('common.save')}</button>
+									<button type="button" class={btn} onclick={() => { pinOpen = false; pinOld = pinNew = pinRep = ''; }}>{t('common.cancel')}</button>
+								</div>
+							</form>
+						{:else}
+							<button class={btn} onclick={() => (pinOpen = true)}><i class="icon-lock-keyhole mr-1.5"></i>{t(a.has_pin ? 'prof.pinChange' : 'prof.pinCreate')}</button>
+						{/if}
 					</div>
 				</section>
 			</div>

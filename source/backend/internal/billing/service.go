@@ -153,7 +153,8 @@ func (s *Service) allowed(ctx context.Context, cl auth.Claims, action string) er
 	var ok bool
 	err := db.WithCompany(ctx, s.pool, cl.Company, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM company_members m JOIN role_permissions p ON p.role_id = m.role_id
-			WHERE m.company_id = $1 AND m.account_id = $2 AND p.module = ANY($3) AND p.action = $4)`, cl.Company, cl.Account, rbac.CandidatesCtx(ctx, "settings"), action).Scan(&ok)
+			WHERE m.company_id = $1 AND m.account_id = $2 AND p.module = ANY($3) AND p.action = $4
+			AND ($5::text = '' OR $5 = ANY(m.platforms)))`, cl.Company, cl.Account, rbac.CandidatesCtx(ctx, "settings"), action, rbac.PlatformCtx(ctx)).Scan(&ok)
 	})
 	if err != nil {
 		return err

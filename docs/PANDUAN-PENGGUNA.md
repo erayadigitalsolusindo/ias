@@ -5,7 +5,8 @@ Panduan singkat untuk pemakaian harian. Tangkapan layar belum ada.
 ## 1. Mulai
 1. Masuk dengan Eraya SSO atau akun SIAK, lalu buat perusahaan. NPWP boleh dikosongkan: pembukuan tetap berjalan, modul pajak baru aktif bila NPWP diisi.
 2. Ikuti langkah awal: identitas usaha → bagan akun (templat jasa/dagang atau impor CSV) → akun kas/bank → periode.
-3. Ajak anggota di **Pengaturan → Anggota**. Peran: pemilik, admin, akuntan, staf, pembaca. Pembaca hanya bisa melihat.
+3. Ajak anggota di **Pengaturan → Anggota**. Peran: pemilik, admin, akuntan, staf, pembaca. Pembaca hanya bisa melihat. Kolom **Boleh masuk dari** membatasi tiap anggota ke aplikasi desktop, website di komputer, dan/atau HP; pemilik selalu boleh dari semuanya.
+4. Di aplikasi desktop, tampilan bisa diperbesar seperti di browser: **Ctrl +**, **Ctrl −**, atau **Ctrl + roda mouse**; **Ctrl+0** kembali ke 100%. Ukurannya diingat di komputer itu.
 
 ## 2. Pembukuan harian
 - **Kas & Bank**: penerimaan, pengeluaran, transfer. Tiap transaksi langsung menjadi jurnal posted. Rekonsiliasi bank dicatat per akun.

@@ -13,7 +13,7 @@ if (!url) {
 const conf = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
 const version = conf.version;
 const bundleDir = 'src-tauri/target/release/bundle/nsis';
-const exeName = `IASku_${version}_x64-setup.exe`;
+const exeName = `${conf.productName}_${version}_x64-setup.exe`;
 const signature = readFileSync(`${bundleDir}/${exeName}.sig`, 'utf8').trim();
 
 const manifest = {

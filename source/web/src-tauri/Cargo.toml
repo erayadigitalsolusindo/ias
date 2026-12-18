@@ -25,3 +25,7 @@ tauri = { version = "2.13.1", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+
+# Versi sama dengan yang dipakai tauri, untuk tingkat zoom (src/lib.rs).
+[target."cfg(windows)".dependencies]
+webview2-com = "0.39"

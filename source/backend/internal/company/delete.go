@@ -12,6 +12,7 @@ import (
 	"siak/internal/activity"
 	"siak/internal/auth"
 	"siak/internal/db"
+	"siak/internal/rbac"
 )
 
 // ErrWebhookPending: peristiwa company.deleted belum diterima semua endpoint webhook; ulangi dengan force untuk tetap menghapus.
@@ -35,7 +36,7 @@ func (s *Service) Delete(ctx context.Context, cl auth.Claims, confirmName string
 		var name, code, role string
 		err := tx.QueryRow(ctx, `SELECT c.name, c.code, r.key FROM companies c
 			JOIN company_members m ON m.company_id = c.id AND m.account_id = $2 JOIN roles r ON r.id = m.role_id
-			WHERE c.id = $1`, cl.Company, cl.Account).Scan(&name, &code, &role)
+			WHERE c.id = $1 AND ($3::text = '' OR $3 = ANY(m.platforms))`, cl.Company, cl.Account, rbac.PlatformCtx(ctx)).Scan(&name, &code, &role)
 		if errors.Is(err, pgx.ErrNoRows) || err == nil && role != "owner" {
 			return ErrForbidden
 		} else if err != nil {
@@ -88,7 +89,8 @@ func (s *Service) Delete(ctx context.Context, cl auth.Claims, confirmName string
 		return "", err
 	}
 	var next uuid.UUID
-	err = s.pool.QueryRow(ctx, `SELECT company_id FROM company_members WHERE account_id = $1 ORDER BY created_at LIMIT 1`, cl.Account).Scan(&next)
+	err = s.pool.QueryRow(ctx, `SELECT company_id FROM company_members WHERE account_id = $1
+		AND ($2::text = '' OR $2 = ANY(platforms)) ORDER BY created_at LIMIT 1`, cl.Account, rbac.PlatformCtx(ctx)).Scan(&next)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	} else if err != nil {
