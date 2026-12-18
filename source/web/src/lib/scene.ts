@@ -26,8 +26,14 @@ void main(){
 	gl_FragColor=vec4(mix(mix(sky,far,a),near,b),1.);
 }`;
 
-const mat = (color: number, o: { e?: number; ei?: number; r?: number; m?: number } = {}) =>
-	new MeshStandardMaterial({ color, roughness: o.r ?? 0.8, metalness: o.m ?? 0, emissive: o.e ?? 0, emissiveIntensity: o.ei ?? 0 });
+// Material dengan isi sama dipakai bersama: ratusan objek kecil, jadi lebih sedikit material = lebih sedikit kerja per frame.
+const mats = new Map<string, MeshStandardMaterial>();
+const mat = (color: number, o: { e?: number; ei?: number; r?: number; m?: number } = {}) => {
+	const k = `${color}|${o.e}|${o.ei}|${o.r}|${o.m}`;
+	let m = mats.get(k);
+	if (!m) mats.set(k, (m = new MeshStandardMaterial({ color, roughness: o.r ?? 0.8, metalness: o.m ?? 0, emissive: o.e ?? 0, emissiveIntensity: o.ei ?? 0 })));
+	return m;
+};
 const box = (w: number, h: number, d: number, m: MeshStandardMaterial | MeshBasicMaterial, x: number, y: number, z: number) => { const b = new Mesh(new BoxGeometry(w, h, d), m); b.position.set(x, y, z); return b; };
 const v3 = (x: number, y: number, z: number) => new Vector3(x, y, z);
 function limb(a: Vector3, b: Vector3, r: number, m: MeshStandardMaterial) {
@@ -239,7 +245,7 @@ function meetingRoom(dark: boolean) {
 		scene.add(new HemisphereLight(0xffffff, 0xd9d3c8, 1.5));
 		const sun = new DirectionalLight(0xfff4e0, 2.2); sun.position.set(6, 10, 7); sun.target.position.set(0, 0, 0.5); scene.add(sun, sun.target);
 		const sc = sun.shadow.camera; sc.left = sc.bottom = -8; sc.right = sc.top = 8; sc.far = 40;
-		sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.02;
+		sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.normalBias = 0.02;
 		for (const o of [table, pres.g, plant]) o.traverse((m) => { m.castShadow = m.receiveShadow = true; });
 	}
 
@@ -274,7 +280,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { dark: () => boole
 	const gl = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' });
 	gl.autoClear = false;
 	gl.shadowMap.enabled = true;
-	gl.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+	gl.setPixelRatio(1); // latar di balik jendela: resolusi layar penuh × 1 sudah cukup tajam, piksel ekstra hanya membebani GPU
 	const still = matchMedia('(prefers-reduced-motion: reduce)').matches, worlds: Record<string, ReturnType<typeof meetingRoom>> = {}, mouse = new Vector2(), drift = new Vector2();
 	let width = 0, height = 0, raf = 0, last = -1, shown = '', alive = true;
 	function frame(ms: number) {
@@ -299,6 +305,7 @@ export function createScene(canvas: HTMLCanvasElement, opts: { dark: () => boole
 	raf = requestAnimationFrame(frame);
 	return () => {
 		alive = false; cancelAnimationFrame(raf); window.removeEventListener('pointermove', move);
+		mats.clear();
 		for (const s of Object.values(worlds)) s.scene.traverse((o) => {
 			const m = o as Mesh; m.geometry?.dispose();
 			(Array.isArray(m.material) ? m.material : [m.material]).forEach((x) => { (x as MeshBasicMaterial | undefined)?.map?.dispose(); x?.dispose(); });

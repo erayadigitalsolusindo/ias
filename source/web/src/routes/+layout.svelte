@@ -162,6 +162,8 @@
 	if (!embedded) (window as any).__siakEsc = () => document.fullscreenElement && exitFull();
 	// Kunci layar Ctrl+Alt+L. Disimpan di localStorage supaya muat ulang atau tab lain tetap terkunci; jendela (iframe) meneruskan ke induk.
 	let locked = $state(!embedded && localStorage.getItem('locked') === '1');
+	// Fokus pindah ke jendela (iframe) atau aplikasi lain: latar 3D berhenti. Iframe satu origin berbagi thread dengan induk, jadi animasi latar membuat ketikan tersendat.
+	let away = $state(false);
 	function lockScreen() {
 		if (!shell) return;
 		if (!auth.account?.has_pin) return notify('warning', t('lock.noPin'), { label: t('lock.setPin'), run: () => openWin('/account/profile', 'nav.profile', 'circle-user') }, 8000);
@@ -280,7 +282,7 @@
 </script>
 
 <!-- Alamat tidak berubah saat pindah jendela, jadi judul tab mengikuti jendela aktif. Halaman login punya judul sendiri. -->
-<svelte:window onpagehide={saveWins} />
+<svelte:window onpagehide={saveWins} onblur={() => (away = true)} onfocus={() => (away = false)} />
 <svelte:head>{#if page.url.pathname !== '/login'}<title>{title}</title>{/if}</svelte:head>
 
 {#snippet langSwitch()}
@@ -341,7 +343,7 @@
 				</header>
 
 				<div class="relative min-h-0 flex-1 overflow-hidden">
-					<EmptyBg paused={menuOpen || mode !== 'free' || wins.some((w) => w.id === activeId && w.max && !w.min)} />
+					<EmptyBg paused={away || locked || menuOpen || mode !== 'free' || wins.some((w) => w.id === activeId && w.max && !w.min)} />
 					{#if !perms.ready}<p class="p-8">{t('common.loading')}</p>{:else}
 						<div class="absolute inset-0 isolate [container-type:size]">
 						{#each wins as w (w.id)}
