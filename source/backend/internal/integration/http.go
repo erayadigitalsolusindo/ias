@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -11,6 +12,15 @@ import (
 	"siak/internal/auth"
 	"siak/internal/ledger"
 )
+
+// pathParam mengembalikan parameter path yang sudah di-decode (mis. ref berisi "/").
+func pathParam(r *http.Request, name string) string {
+	v := chi.URLParam(r, name)
+	if u, err := url.PathUnescape(v); err == nil {
+		v = u
+	}
+	return v
+}
 
 type Handler struct {
 	svc  *Service
@@ -162,15 +172,15 @@ func (h *Handler) public(r chi.Router) {
 			return
 		}
 		k := fromCtx(r.Context())
-		j, err := h.svc.led.UpdateExternalJournal(r.Context(), k.Company, k.Key, chi.URLParam(r, "source"), chi.URLParam(r, "ref"), in)
+		j, err := h.svc.led.UpdateExternalJournal(r.Context(), k.Company, k.Key, pathParam(r, "source"), pathParam(r, "ref"), in)
 		reply(w, 200, j, err)
 	})
 	r.With(h.svc.RequireKey("journal:write")).Delete("/api/v1/journals/{source}/{ref}", func(w http.ResponseWriter, r *http.Request) {
 		k := fromCtx(r.Context())
-		done(w, h.svc.led.DeleteExternalJournal(r.Context(), k.Company, k.Key, chi.URLParam(r, "source"), chi.URLParam(r, "ref")))
+		done(w, h.svc.led.DeleteExternalJournal(r.Context(), k.Company, k.Key, pathParam(r, "source"), pathParam(r, "ref")))
 	})
 	r.With(h.svc.RequireKey("journal:read")).Get("/api/v1/journals/{source}/{ref}", func(w http.ResponseWriter, r *http.Request) {
-		j, err := h.svc.led.ExternalJournalStatus(r.Context(), fromCtx(r.Context()).Company, chi.URLParam(r, "source"), chi.URLParam(r, "ref"))
+		j, err := h.svc.led.ExternalJournalStatus(r.Context(), fromCtx(r.Context()).Company, pathParam(r, "source"), pathParam(r, "ref"))
 		reply(w, 200, j, err)
 	})
 }
