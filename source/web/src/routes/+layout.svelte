@@ -25,7 +25,7 @@
 
 	let { children } = $props();
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	const publicPaths = ['/login', '/register', '/verify-email', '/forgot-password', '/reset-password'];
+	const publicPaths = ['/login', '/register', '/verify-email', '/forgot-password', '/reset-password', '/docs'];
 
 	// ---- Jendela: tiap menu dibuka sebagai jendela (iframe halaman yang sama) + tab di bawah ----
 	const embedded = window.self !== window.top;

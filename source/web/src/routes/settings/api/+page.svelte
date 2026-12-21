@@ -7,9 +7,10 @@
 	import { co } from '#lib/company.svelte.ts';
 	import { can } from '#lib/permissions.svelte.ts';
 	import ApiReference from './ApiReference.svelte';
+	import WebhookDocs from './WebhookDocs.svelte';
 	import { ENDPOINTS } from '#lib/apidocs.ts';
-	import { EVENT_GROUPS, HOOK_NOTES, type Text } from '#lib/apidocs.text.ts';
-	import { HOOK_SAMPLE, LANGS, requestSample, verifySample, type Lang } from '#lib/devdocs.ts';
+	import { EVENT_GROUPS, type Text } from '#lib/apidocs.text.ts';
+	import { LANGS, requestSample, type Lang } from '#lib/devdocs.ts';
 
 	type ApiKey = { id: string; name: string; key_id: string; scopes: string[]; allowed_ips: string[]; rate_per_min: number; created_at: string; last_used_at: string | null; revoked_at: string | null; secret?: string };
 	type Hook = { id: string; url: string; events: string[]; active: boolean; created_at: string; secret?: string };
@@ -24,7 +25,7 @@
 	const deliveries = createQuery(() => ({ queryKey: ['webhook-deliveries', co.active], queryFn: () => api<Delivery[]>('/api/settings/webhook-deliveries'), refetchInterval: tab === 'logs' ? 5000 : false }));
 	const refresh = () => qc.invalidateQueries({ predicate: (q) => ['api-keys', 'webhooks', 'webhook-deliveries'].includes(q.queryKey[0] as string) });
 
-	let lang = $state<Lang>('cURL'), vlang = $state<Lang>('Node.js');
+	let lang = $state<Lang>('cURL');
 	let error = $state(''), copied = $state(''), shown = $state<{ what: string; id: string; secret: string } | null>(null);
 	let editKey = $state(''), name = $state(''), scopes = $state<string[]>(['journal:write']), ips = $state(''), rate = $state(120), showKeyForm = $state(false);
 	let editHook = $state(''), url = $state(''), events = $state<string[]>(['journal.posted']), showHookForm = $state(false);
@@ -214,18 +215,7 @@
 					</tbody>
 				</table>
 			</div>
-			<div class="grid gap-3 lg:grid-cols-2">
-				<div class="rounded-xl border bg-white p-4"><h3 class="text-sm font-semibold">{t('api.events')}</h3>
-					{#each EVENT_GROUPS as g}<h4 class="mt-3 text-xs font-semibold text-slate-600">{tx(g.title)}</h4>
-					<ul class="divide-y text-sm">{#each g.events as e (e.key)}<li class="flex items-start justify-between gap-3 py-1.5"><code class="font-mono text-xs">{e.key}</code><span class="text-right text-xs text-slate-500">{tx(e.text)}</span></li>{/each}</ul>{/each}</div>
-				<div class="space-y-3 self-start">
-				<div class="rounded-xl border bg-white p-4"><h3 class="mb-2 text-sm font-semibold">{t('api.hookPayload')}</h3>
-					{@render code(HOOK_SAMPLE, 'hook')}
-					<ul class="mt-2 list-disc space-y-1 pl-4 text-xs text-slate-500">{#each HOOK_NOTES as n}<li>{tx(n)}</li>{/each}</ul></div>
-				<div class="rounded-xl border bg-white p-4"><h3 class="text-sm font-semibold">{t('api.verifyTitle')}</h3><p class="mb-2 mt-1 text-xs text-slate-500">{t('api.docsHook')}</p>
-					{@render langTabs(vlang, (l) => (vlang = l))}{@render code(verifySample(vlang), 'ver')}</div>
-				</div>
-			</div>
+			<WebhookDocs {code} {langTabs} />
 		</section>
 	{:else if tab === 'ref'}
 		<ApiReference {base} {sampleKey} {lang} setLang={(l) => (lang = l)} {code} {langTabs} />

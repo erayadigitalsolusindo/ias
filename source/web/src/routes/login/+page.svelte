@@ -128,6 +128,7 @@
 			</form>
 
 			<p class="text-center text-[12.5px] mt-6"><a href="/register" class="font-semibold text-primary-900">{t('login.register')}</a></p>
+			<p class="text-center text-[12px] mt-2"><a href="/docs" class="text-slate-500 hover:underline">{t('api.tabRef')}</a></p>
 		</div>
 	</div>
 </div>
