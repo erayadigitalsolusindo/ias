@@ -75,9 +75,15 @@ func TestAccountFlows(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := cl.Account
-	// refresh rotates: the old token dies
+	// refresh rotates: the old token only gets an access token during the grace period, then dies
 	tk2, err := s.Refresh(ctx, tk.Refresh)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if g, err := s.Refresh(ctx, tk.Refresh); err != nil || g.Access == "" || g.Refresh != "" {
+		t.Fatalf("refresh within grace: %v %+v", err, g)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE auth_sessions SET rotated_at = now() - interval '2 minutes' WHERE id = $1`, cl.Session); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Refresh(ctx, tk.Refresh); err != ErrInvalidToken {

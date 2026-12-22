@@ -37,6 +37,8 @@ var (
 const (
 	accessTTL  = 15 * time.Minute
 	refreshTTL = 30 * 24 * time.Hour
+	// refreshGrace: lama refresh token yang baru diganti masih diterima (tab/iframe yang kalah cepat).
+	refreshGrace = time.Minute
 )
 
 type Service struct {
@@ -337,6 +339,7 @@ func (s *Service) SwitchCompany(ctx context.Context, c Claims, companyID uuid.UU
 }
 
 // Refresh rotates the refresh token and returns a new access token.
+// A token rotated less than refreshGrace ago still yields an access token, with Refresh empty: the winner already set the new cookie.
 // shortcut: no reuse detection of rotated tokens; add family revocation like the SSO does.
 func (s *Service) Refresh(ctx context.Context, old string) (Tokens, error) {
 	rt := randToken()
@@ -344,12 +347,18 @@ func (s *Service) Refresh(ctx context.Context, old string) (Tokens, error) {
 	var cid *uuid.UUID
 	var method string
 	// Perusahaan aktif dipertahankan hanya bila masih anggota; dan perangkat ini diizinkan; jika tidak, jatuh ke keanggotaan tertua.
-	err := s.pool.QueryRow(ctx, `UPDATE auth_sessions s SET refresh_hash = $2,
+	err := s.pool.QueryRow(ctx, `UPDATE auth_sessions s SET refresh_hash = $2, prev_refresh_hash = s.refresh_hash, rotated_at = now(),
 		company_id = coalesce((SELECT m.company_id FROM company_members m WHERE m.company_id = s.company_id AND m.account_id = s.account_id AND ($3::text = '' OR $3 = ANY(m.platforms))),
 		                      (SELECT m.company_id FROM company_members m WHERE m.account_id = s.account_id AND ($3 = '' OR $3 = ANY(m.platforms)) ORDER BY m.created_at LIMIT 1))
 		FROM accounts a
 		WHERE s.refresh_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > now() AND a.id = s.account_id AND a.status = 'active'
 		RETURNING s.account_id, s.id, s.method, s.company_id`, sha256Hex(old), sha256Hex(rt), rbac.PlatformCtx(ctx)).Scan(&acct, &sid, &method, &cid)
+	if errors.Is(err, pgx.ErrNoRows) {
+		rt = ""
+		err = s.pool.QueryRow(ctx, `SELECT s.account_id, s.id, s.method, s.company_id FROM auth_sessions s JOIN accounts a ON a.id = s.account_id
+			WHERE s.prev_refresh_hash = $1 AND s.rotated_at > now() - make_interval(secs => $2)
+			AND s.revoked_at IS NULL AND s.expires_at > now() AND a.status = 'active'`, sha256Hex(old), refreshGrace.Seconds()).Scan(&acct, &sid, &method, &cid)
+	}
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Tokens{}, ErrInvalidToken
 	} else if err != nil {

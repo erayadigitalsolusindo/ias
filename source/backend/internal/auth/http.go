@@ -211,12 +211,18 @@ func (h *Handler) refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t, err := h.svc.Refresh(r.Context(), c.Value)
+	if err != nil && !errors.Is(err, ErrInvalidToken) && !errors.Is(err, ErrPlatform) {
+		h.mapErr(w, err) // gangguan sesaat (mis. database) tidak boleh menghapus sesi yang masih sah
+		return
+	}
 	if err != nil {
 		h.clearSession(w)
 		fail(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	h.setSession(w, t)
+	if t.Refresh != "" {
+		h.setSession(w, t)
+	}
 	writeJSON(w, http.StatusOK, map[string]string{"access_token": t.Access})
 }
 
