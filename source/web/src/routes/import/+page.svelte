@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t, te } from '#lib/i18n/index.svelte.ts';
+	import { t, te, type Key } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { fmtMoney } from '#lib/money.ts';
@@ -9,10 +9,16 @@
 	const types = ['coa', 'opening', 'customers', 'suppliers'] as const;
 	type ImportType = (typeof types)[number];
 
-	// Panduan COA: nama kolom dan nilainya harus sama dengan yang diterima buildCOA di server.
-	const cols = [
-		['code', 'code', true], ['name', 'name', true], ['class', 'class', true], ['parent_code', 'parent', false], ['is_group', 'group', false],
-		['is_cash_bank', 'cash', false], ['noncurrent', 'nc', false], ['pl_section', 'pl', false]
+	// Panduan: nama kolom dan nilainya harus sama dengan yang diterima buildCOA/buildOpening di server.
+	type Col = readonly [name: string, text: Key, required: boolean];
+	const cols: readonly Col[] = [
+		['code', 'imp.g.code', true], ['name', 'imp.g.name', true], ['class', 'imp.g.class', true], ['parent_code', 'imp.g.parent', false], ['is_group', 'imp.g.group', false],
+		['is_cash_bank', 'imp.g.cash', false], ['noncurrent', 'imp.g.nc', false], ['pl_section', 'imp.g.pl', false]
+	];
+	const openingCols: readonly Col[] = [['account_code', 'imp.o.acc', true], ['debit', 'imp.o.debit', false], ['credit', 'imp.o.credit', false]];
+	const sides = [
+		['debit', 'coa.c.asset.t', 'coa.c.asset.e'], ['credit', 'imp.o.contra.t', 'imp.o.contra.e'], ['credit', 'coa.c.liability.t', 'coa.c.liability.e'],
+		['credit', 'coa.c.equity.t', 'coa.c.equity.e'], ['debit', 'imp.o.loss.t', 'imp.o.loss.e']
 	] as const;
 	const classes = [
 		['asset', '', 'coa.c.asset.t', 'coa.c.asset.e'], ['liability', '', 'coa.c.liability.t', 'coa.c.liability.e'], ['equity', '', 'coa.c.equity.t', 'coa.c.equity.e'],
@@ -149,28 +155,33 @@
 		</section>
 	{/if}
 
+	{#snippet basics(steps: Key[], note: Key, columns: readonly Col[])}
+		<ol class="mt-3 list-decimal space-y-1 pl-5">
+			{#each steps as k}<li>{t(k)}</li>{/each}
+		</ol>
+		<p class="mt-3 rounded border bg-slate-50 px-3 py-2">{t(note)}</p>
+
+		<p class="mt-5 font-semibold">{t('imp.g.colTitle')}</p>
+		<div class="mt-2 overflow-x-auto">
+			<table class="w-full">
+				<thead><tr class="text-left text-slate-500"><th class="py-2 pr-4">{t('imp.g.col')}</th><th class="pr-4"></th><th>{t('imp.g.fill')}</th></tr></thead>
+				<tbody>
+					{#each columns as [col, key, required]}
+						<tr class="border-t align-top">
+							<td class="py-2 pr-4 font-mono text-xs">{col}</td>
+							<td class="py-2 pr-4 text-xs {required ? 'font-semibold text-red-600' : 'text-slate-500'}">{t(required ? 'imp.g.req' : 'imp.g.opt')}</td>
+							<td class="min-w-64 whitespace-normal! py-2">{t(key)}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{/snippet}
+
 	{#if type === 'coa'}
 		<details open class="mt-6 rounded border bg-white p-4 text-sm" data-nofilter>
 			<summary class="cursor-pointer font-semibold">{t('imp.g.title')}</summary>
-			<ol class="mt-3 list-decimal space-y-1 pl-5">
-				{#each ['imp.g.s1', 'imp.g.s2', 'imp.g.s3', 'imp.g.s4'] as const as k}<li>{t(k)}</li>{/each}
-			</ol>
-
-			<p class="mt-5 font-semibold">{t('imp.g.colTitle')}</p>
-			<div class="mt-2 overflow-x-auto">
-				<table class="w-full">
-					<thead><tr class="text-left text-slate-500"><th class="py-2 pr-4">{t('imp.g.col')}</th><th class="pr-4"></th><th>{t('imp.g.fill')}</th></tr></thead>
-					<tbody>
-						{#each cols as [col, key, required]}
-							<tr class="border-t align-top">
-								<td class="py-2 pr-4 font-mono text-xs">{col}</td>
-								<td class="py-2 pr-4 text-xs {required ? 'font-semibold text-red-600' : 'text-slate-500'}">{t(required ? 'imp.g.req' : 'imp.g.opt')}</td>
-								<td class="min-w-64 whitespace-normal! py-2">{t(`imp.g.${key}`)}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
-			</div>
+			{@render basics(['imp.g.s1', 'imp.g.s2', 'imp.g.s3', 'imp.g.s4'], 'imp.g.keep', cols)}
 
 			<p class="mt-5 font-semibold">{t('imp.g.classTitle')}</p>
 			<p class="mt-1 text-slate-600">{t('imp.g.classHint')}</p>
@@ -182,6 +193,27 @@
 							<tr class="border-t align-top">
 								<td class="py-2 pr-4 font-mono text-xs">{cls}</td>
 								<td class="py-2 pr-4 text-xs {pl ? 'font-mono' : 'italic text-slate-500'}">{pl || t('imp.g.empty')}</td>
+								<td class="min-w-64 whitespace-normal! py-2"><span class="font-medium">{t(title)}</span><br /><span class="text-slate-600">{t(example)}</span></td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		</details>
+	{:else if type === 'opening'}
+		<details open class="mt-6 rounded border bg-white p-4 text-sm" data-nofilter>
+			<summary class="cursor-pointer font-semibold">{t('imp.o.title')}</summary>
+			{@render basics(['imp.g.s1', 'imp.o.s2', 'imp.g.s3', 'imp.g.s4', 'imp.o.s5'], 'imp.o.keep', openingCols)}
+
+			<p class="mt-5 font-semibold">{t('imp.o.sideTitle')}</p>
+			<p class="mt-1 text-slate-600">{t('imp.o.sideHint')}</p>
+			<div class="mt-2 overflow-x-auto">
+				<table class="w-full">
+					<thead><tr class="text-left text-slate-500"><th class="py-2 pr-4">{t('imp.o.side')}</th><th>{t('imp.g.for')}</th></tr></thead>
+					<tbody>
+						{#each sides as [side, title, example]}
+							<tr class="border-t align-top">
+								<td class="py-2 pr-4 font-mono text-xs">{side}</td>
 								<td class="min-w-64 whitespace-normal! py-2"><span class="font-medium">{t(title)}</span><br /><span class="text-slate-600">{t(example)}</span></td>
 							</tr>
 						{/each}
