@@ -5,8 +5,10 @@ package fx
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"math/big"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,9 +39,10 @@ var WIB = time.FixedZone("WIB", 7*3600)
 var Slots = []int{7, 10, 13, 16, 19}
 
 type Service struct {
-	pool *pgxpool.Pool
-	co   *company.Service
-	prov RateProvider
+	pool       *pgxpool.Pool
+	co         *company.Service
+	prov       RateProvider
+	refreshing sync.Mutex
 }
 
 func New(pool *pgxpool.Pool, co *company.Service, prov RateProvider) *Service {
@@ -416,6 +419,29 @@ func (s *Service) Fetch(ctx context.Context, date, slot string) error {
 		return e
 	}
 	return err
+}
+
+// refreshEvery: jarak minimum antar permintaan ke provider. Kuota 1.000/bulan; 5 slot + tiap jam masih muat.
+const refreshEvery = time.Hour
+
+// RefreshIfStale mengambil kurs hari ini bila pengambilan terakhir (berhasil atau gagal) sudah lebih dari
+// refreshEvery. Sesudah 19:00 WIB kurs harian yang sudah ada terkunci dan tidak diganti. Gagal = cukup dicatat; pemanggil memakai tabel kurs.
+func (s *Service) RefreshIfStale(ctx context.Context) {
+	now := time.Now()
+	if s.prov == nil || !s.refreshing.TryLock() {
+		return
+	}
+	defer s.refreshing.Unlock()
+	var fresh bool
+	if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM fx_fetch_log WHERE at > $1)
+		OR ($2 AND EXISTS (SELECT 1 FROM fx_rates WHERE source = 'provider' AND rate_date = $3::date))`,
+		now.Add(-refreshEvery), now.In(WIB).Hour() >= 19, now.In(WIB).Format("2006-01-02")).Scan(&fresh); err != nil || fresh {
+		return
+	}
+	// Pengguna menutup halaman tidak boleh membatalkan pencatatan, nanti kuota terpakai tanpa batas.
+	if err := s.Fetch(context.WithoutCancel(ctx), "", "live"); err != nil {
+		slog.Warn("fx refresh gagal", "err", err)
+	}
 }
 
 func (s *Service) FetchLog(ctx context.Context, limit int) (out []map[string]any, err error) {

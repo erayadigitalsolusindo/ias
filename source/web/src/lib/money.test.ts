@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { fmtCents, fmtMoney, fmtWhole, toCents } from './money.ts';
+import { fmtCents, fmtMoney, fmtWhole, setViewRate, toCents } from './money.ts';
 
 describe('toCents', () => {
 	test('reads decimal strings', () => {
@@ -41,4 +41,18 @@ describe('formatting', () => {
 test('rupiah penuh: bulat, negatif dalam kurung', () => {
 	expect(fmtWhole('1234567.50')).toBe('1.234.568');
 	expect(fmtWhole('-2000.00')).toBe('(2.000)');
+});
+
+test('mata uang tampilan: rupiah dibagi kurs, nilai asal tidak berubah', () => {
+	setViewRate(() => 16000);
+	try {
+		expect(fmtMoney('1600000.00')).toBe('100,00');
+		expect(fmtMoney('-24000.00')).toBe('(1,50)');
+		expect(fmtMoney('-10.00')).toBe('0,00');
+		expect(fmtWhole('40000.00')).toBe('2,50');
+		expect(toCents('1600000.00')).toBe(160000000);
+	} finally {
+		setViewRate(() => 0);
+	}
+	expect(fmtMoney('1600000.00')).toBe('1.600.000,00');
 });

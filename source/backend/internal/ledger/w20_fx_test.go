@@ -124,9 +124,9 @@ func TestW20FX(t *testing.T) {
 	}
 	eq(usdBal, 1_500_000_00, "saldo kas valas (rupiah)")
 
-	bal, err := svc.FXBalances(ctx, a, day("31"))
+	bal, err := svc.FXBalances(ctx, a, day("31"), false)
 	must(err)
-	if len(bal.Rows) != 1 || bal.Rows[0].Currency != "USD" || bal.Rows[0].ReceivableIDR != 1_500_000_00 || bal.Rows[0].OverdueIDR != 0 {
+	if len(bal.Rows) != 1 || bal.Rows[0].Currency != "USD" || bal.Rows[0].Receivable != 100_00 || bal.Rows[0].ReceivableIDR != 1_500_000_00 || bal.Rows[0].OverdueIDR != 0 {
 		t.Fatalf("saldo valas: %+v", bal)
 	}
 	eq(bal.TotalReceivableIDR, 1_500_000_00, "total piutang valas")
@@ -134,6 +134,18 @@ func TestW20FX(t *testing.T) {
 		t.Fatalf("saldo kas valas: %+v", bal.Cash)
 	}
 	eq(bal.TotalCashIDR, 1_500_000_00, "total kas valas")
+
+	// Kurs terbaru: nilai rupiah ikut kurs 16.000, jurnal tidak bertambah.
+	live, err := svc.FXBalances(ctx, a, day("31"), true)
+	must(err)
+	eq(live.TotalReceivableIDR, 1_600_000_00, "piutang kurs terbaru")
+	eq(live.TotalCashIDR, 1_600_000_00, "kas kurs terbaru")
+	if len(live.Rates) != 1 || live.Rates[0].RateDate != day("31") {
+		t.Fatalf("kurs yang dipakai: %+v", live.Rates)
+	}
+	bal, err = svc.FXBalances(ctx, a, day("31"), false)
+	must(err)
+	eq(bal.TotalCashIDR, 1_500_000_00, "nilai buku tidak berubah")
 
 	rv, err := svc.RevalueFX(ctx, a, day("31"))
 	must(err)
@@ -180,6 +192,17 @@ func TestW20FX(t *testing.T) {
 		return tx.QueryRow(ctx, `SELECT COALESCE(sum(((l.debit-l.credit)*100)::bigint),0) FROM journal_lines l JOIN journals j ON j.id=l.journal_id WHERE l.account_id=$1 AND j.status='posted'`, usdCash).Scan(&cashBal)
 	}))
 	eq(cashBal, 1_500_000_00, "kas valas setelah revaluasi + balik")
+
+	// Pelunasan faktur ke rekening valas ikut menambah saldo valas rekening itu, dan ikut direvaluasi.
+	_, err = svc.CreateReceipt(ctx, a, ReceiptInput{Kind: "payment", CustomerID: &cust, Date: day("20"), CashAccountID: usdCash, Currency: "USD", FXRate: "15000",
+		AmountForeign: 100_00, Allocations: []AllocInput{{InvoiceID: inv, AmountForeign: 100_00}}})
+	must(err)
+	live, err = svc.FXBalances(ctx, a, day("31"), true)
+	must(err)
+	if len(live.Rows) != 0 || len(live.Cash) != 1 || live.Cash[0].Foreign != 200_00 {
+		t.Fatalf("saldo valas setelah pelunasan: %+v", live)
+	}
+	eq(live.TotalCashIDR, 3_200_000_00, "kas kurs terbaru setelah pelunasan")
 
 	// Sebelum ada dokumen valas: tidak ada yang dijurnal.
 	_, err = svc.RevalueFX(ctx, a, day("01"))

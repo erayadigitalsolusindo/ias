@@ -9,6 +9,7 @@
 	import { auth, errKey, initAuth, loadMe, logout } from '#lib/auth.svelte.ts';
 	import { co, leaveSupport, loadCompanies, resetCompanies, switchCompany, type SupportNotice } from '#lib/company.svelte.ts';
 	import { appName, applyCachedBrand, brand, loadBrand } from '#lib/brand.svelte.ts';
+	import { applyViewCurrency, loadViewRate, view, viewActive, viewFailed, viewNote } from '#lib/viewCurrency.svelte.ts';
 	import { initTheme, theme, toggleTheme } from '#lib/theme.svelte.ts';
 	import { api, getToken, setToken } from '#lib/api.ts';
 	import { menu } from '#lib/menu.ts';
@@ -207,6 +208,7 @@
 		const sync = (e: StorageEvent) => {
 			if (e.key === 'theme') initTheme();
 			if (e.key === 'brand') applyCachedBrand();
+			if (e.key === 'viewCurrency') applyViewCurrency(e.newValue);
 			if (e.key === 'locked' && !embedded) locked = e.newValue ?? '';
 			if (e.key === 'loggedOut' && !embedded && auth.account) location.reload(); // keluar di tab lain
 			if (e.key === 'locale' && (locales as readonly string[]).includes(e.newValue ?? '')) { i18n.locale = e.newValue as typeof i18n.locale; document.documentElement.lang = i18n.locale; }
@@ -281,6 +283,13 @@
 	$effect(() => {
 		if (accountId && co.active) { perms.ready = false; loadPerms().catch(() => resetPerms()); }
 	});
+	// Kurs mata uang tampilan: diambil saat dipilih, lalu disegarkan tiap 5 menit.
+	$effect(() => {
+		if (!accountId || view.code === 'IDR') return;
+		loadViewRate();
+		const every = setInterval(loadViewRate, 300_000);
+		return () => clearInterval(every);
+	});
 	async function change(e: Event) {
 		const el = e.target as HTMLSelectElement;
 		try { await switchCompany(el.value); } catch (x) { el.value = co.active; notify('danger', te(errKey(x))); return; }
@@ -352,6 +361,11 @@
 	</div>
 {/snippet}
 
+{#snippet viewBar()}
+	{#if viewActive()}<p class="bg-amber-100 px-4 py-1.5 text-xs text-amber-900" role="status">{viewNote()}. {t('cur.note')}</p>
+	{:else if viewFailed()}<p class="bg-red-50 px-4 py-1.5 text-xs text-red-600" role="alert">{view.code}: {t('cur.failed')}</p>{/if}
+{/snippet}
+
 {#snippet themeBtn()}
 	<button class="flex h-10 w-10 items-center justify-center rounded-full text-lg {theme.dark ? 'bg-indigo-100 text-indigo-600' : 'bg-amber-100 text-amber-600'} hover:opacity-80" title={t(theme.dark ? 'ui.light' : 'ui.dark')} onclick={toggleTheme}><i class="{theme.dark ? 'icon-moon' : 'icon-sun'}"></i></button>
 {/snippet}
@@ -359,7 +373,7 @@
 <QueryClientProvider {client}>
 	<div class="min-h-screen bg-slate-50 text-slate-800">
 		{#if embedded}
-			<main>{#if auth.ready && (isPublic || (auth.account && co.ready)) && perms.ready}{@render children()}{:else}<p class="p-8">{t('common.loading')}</p>{/if}</main>
+			<main>{#if auth.ready && (isPublic || (auth.account && co.ready)) && perms.ready}{@render viewBar()}{@render children()}{:else}<p class="p-8">{t('common.loading')}</p>{/if}</main>
 		{:else if shell}
 			<div class="flex h-screen flex-col bg-primary-50" inert={covered}>
 				<header class="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-white px-4 py-1.5">
@@ -506,7 +520,7 @@
 			</header>
 			{/if}
 			<main inert={covered}>
-				{#if auth.ready && (isPublic || (auth.account && co.ready))}{@render children()}{:else}<p class="p-8">{t('common.loading')}</p>{/if}
+				{#if auth.ready && (isPublic || (auth.account && co.ready))}{@render viewBar()}{@render children()}{:else}<p class="p-8">{t('common.loading')}</p>{/if}
 			</main>
 		{/if}
 		{#if covered}<LockScreen idle={locked === 'idle'} onunlock={unlock} onlogout={out} />{/if}

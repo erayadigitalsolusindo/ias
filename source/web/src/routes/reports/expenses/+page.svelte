@@ -5,6 +5,7 @@
 	import { api } from '#lib/api.ts';
 	import { co } from '#lib/company.svelte.ts';
 	import { fmtCents, fmtMoney, fmtWhole, toCents } from '#lib/money.ts';
+	import { viewActive } from '#lib/viewCurrency.svelte.ts';
 	import { reportYears } from '#lib/dates.ts';
 	import { downloadCsv } from '#lib/export.ts';
 
@@ -62,7 +63,7 @@
 				{/each}</tbody>
 				<tfoot><tr><td>{t('ro.total')}</td>{#each v.months as m, i (i)}<td class={num}>{cell(m)}</td>{/each}<td class={num}>{fmtWhole(v.total)}</td><td></td></tr></tfoot>
 			</table></div>
-			<p class="mt-2 text-xs text-slate-500">{t('ro.ex.round')}</p>
+			{#if !viewActive()}<p class="mt-2 text-xs text-slate-500">{t('ro.ex.round')}</p>{/if}
 			<h2 class="mt-8 font-medium">{t('ro.ex.bySupplier')}</h2>
 			<div class="mt-2 overflow-x-auto"><table class="w-full bg-white text-sm">
 				<thead><tr class="text-left"><th>{t('pu.supplier')}</th><th class="text-right">{t('ro.ex.docs')}</th><th class="text-right">{t('ro.total')}</th><th class="text-right">{t('ro.share')}</th></tr></thead>

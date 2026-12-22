@@ -20,6 +20,23 @@ import (
 
 var ErrNothingToRevalue = errors.New("FX_NOTHING_TO_REVALUE")
 
+// Sisa piutang/hutang dalam valas (sen) per $1; pasangan valas dari outstandingSQL/pOutstandingSQL.
+const foreignOutstandingSQL = `(i.total_foreign*100)::bigint
+	- (COALESCE((SELECT sum(a.amount_foreign) FROM sales_allocations a WHERE a.invoice_id=i.id AND a.alloc_date <= $1),0)*100)::bigint
+	- (COALESCE((SELECT sum(c.total_foreign) FROM sales_invoices c WHERE c.ref_invoice_id=i.id AND c.doc_date <= $1),0)*100)::bigint`
+const pForeignOutstandingSQL = `(i.total_foreign*100)::bigint
+	- (COALESCE((SELECT sum(a.amount_foreign) FROM purchase_allocations a WHERE a.bill_id=i.id AND a.alloc_date <= $1),0)*100)::bigint
+	- (COALESCE((SELECT sum(c.total_foreign) FROM purchase_bills c WHERE c.ref_bill_id=i.id AND c.doc_date <= $1),0)*100)::bigint`
+
+// Saldo valas (sen) akun kas/bank a per $1: transaksi bank + pelunasan faktur/tagihan ke akun itu.
+// shortcut: jurnal manual ke akun valas tidak punya nilai valas, catat jumlah valasnya bila jurnal manual valas dibuka.
+const cashForeignSQL = `((
+	COALESCE((SELECT sum(CASE WHEN e.kind IN ('receipt','transfer_in') THEN e.amount_foreign ELSE -e.amount_foreign END)
+		FROM bank_fx_entries e WHERE e.account_id = a.id AND e.entry_date <= $1),0)
+	+ COALESCE((SELECT sum(r.amount_foreign) FROM sales_receipts r WHERE r.cash_account_id = a.id AND r.currency = a.currency AND r.receipt_date <= $1),0)
+	- COALESCE((SELECT sum(p.amount_foreign) FROM purchase_payments p WHERE p.cash_account_id = a.id AND p.currency = a.currency AND p.pay_date <= $1),0)
+	)*100)::bigint`
+
 type FXBalanceRow struct {
 	Currency      string `json:"currency"`
 	Count         int    `json:"count"`
@@ -46,15 +63,23 @@ type FXBalances struct {
 	TotalReceivableIDR Money          `json:"total_receivable_idr"`
 	TotalPayableIDR    Money          `json:"total_payable_idr"`
 	TotalCashIDR       Money          `json:"total_cash_idr"`
+	// Kurs yang dipakai; kosong bila dinilai dengan kurs dokumen.
+	Rates []fx.RateResult `json:"rates"`
 }
 
-// FXBalances: sisa piutang & hutang valas per mata uang pada satu tanggal, dinilai kurs dokumen.
-func (s *Service) FXBalances(ctx context.Context, cl auth.Claims, asOf string) (out FXBalances, err error) {
+// FXBalances: sisa piutang & hutang valas per mata uang pada satu tanggal, dinilai kurs dokumen,
+// atau (latest) kurs terbaru sampai tanggal itu. Hanya tampilan: jurnal tidak berubah, itu tugas RevalueFX.
+func (s *Service) FXBalances(ctx context.Context, cl auth.Claims, asOf string, latest bool) (out FXBalances, err error) {
 	d, err := parseDate(asOf)
 	if err != nil || d.Year() < 2000 || d.Year() > 2100 {
 		return out, ErrInvalid
 	}
-	out.AsOf, out.Rows, out.Cash = asOf, []FXBalanceRow{}, []FXCashRow{}
+	out.AsOf, out.Rows, out.Cash, out.Rates = asOf, []FXBalanceRow{}, []FXCashRow{}, []fx.RateResult{}
+	if latest && s.refreshRates != nil && asOf == time.Now().In(fx.WIB).Format("2006-01-02") {
+		s.refreshRates(ctx)
+	}
+	now := time.Now() // sesudah penyegaran: RateFor mengabaikan snapshot yang lebih baru dari now
+	overdueForeign := map[string]Money{}
 	idx := map[string]int{}
 	get := func(cur string) *FXBalanceRow {
 		if i, ok := idx[cur]; ok {
@@ -66,7 +91,9 @@ func (s *Service) FXBalances(ctx context.Context, cl auth.Claims, asOf string) (
 	}
 	err = s.co.Do(ctx, cl, "reports", "view", func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT i.currency, count(*), COALESCE(sum(`+outstandingSQL+`),0)::bigint,
-			COALESCE(sum(CASE WHEN i.due_date < $1 THEN `+outstandingSQL+` ELSE 0 END),0)::bigint
+			COALESCE(sum(CASE WHEN i.due_date < $1 THEN `+outstandingSQL+` ELSE 0 END),0)::bigint,
+			COALESCE(sum(`+foreignOutstandingSQL+`),0)::bigint,
+			COALESCE(sum(CASE WHEN i.due_date < $1 THEN `+foreignOutstandingSQL+` ELSE 0 END),0)::bigint
 			FROM sales_invoices i WHERE i.kind='invoice' AND i.currency <> 'IDR' AND i.doc_date <= $1
 			GROUP BY i.currency HAVING sum(`+outstandingSQL+`) <> 0 ORDER BY i.currency`, d)
 		if err != nil {
@@ -75,19 +102,21 @@ func (s *Service) FXBalances(ctx context.Context, cl auth.Claims, asOf string) (
 		for rows.Next() {
 			var cur string
 			var cnt int
-			var idr, overdue Money
-			if err := rows.Scan(&cur, &cnt, &idr, &overdue); err != nil {
+			var idr, overdue, foreign, foreignOverdue Money
+			if err := rows.Scan(&cur, &cnt, &idr, &overdue, &foreign, &foreignOverdue); err != nil {
 				rows.Close()
 				return err
 			}
 			r := get(cur)
 			r.Count, r.ReceivableIDR, r.OverdueIDR = r.Count+cnt, r.ReceivableIDR+idr, r.OverdueIDR+overdue
+			r.Receivable, overdueForeign[cur] = foreign, foreignOverdue
 			out.TotalReceivableIDR += idr
 		}
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		prows, err := tx.Query(ctx, `SELECT i.currency, count(*), COALESCE(sum(`+pOutstandingSQL+`),0)::bigint
+		prows, err := tx.Query(ctx, `SELECT i.currency, count(*), COALESCE(sum(`+pOutstandingSQL+`),0)::bigint,
+			COALESCE(sum(`+pForeignOutstandingSQL+`),0)::bigint
 			FROM purchase_bills i WHERE i.kind='bill' AND i.currency <> 'IDR' AND i.doc_date <= $1
 			GROUP BY i.currency HAVING sum(`+pOutstandingSQL+`) <> 0 ORDER BY i.currency`, d)
 		if err != nil {
@@ -97,21 +126,21 @@ func (s *Service) FXBalances(ctx context.Context, cl auth.Claims, asOf string) (
 		for prows.Next() {
 			var cur string
 			var cnt int
-			var idr Money
-			if err := prows.Scan(&cur, &cnt, &idr); err != nil {
+			var idr, foreign Money
+			if err := prows.Scan(&cur, &cnt, &idr, &foreign); err != nil {
 				return err
 			}
 			r := get(cur)
 			r.Count, r.PayableIDR = r.Count+cnt, r.PayableIDR+idr
+			r.Payable = foreign
 			out.TotalPayableIDR += idr
 		}
 		if err := prows.Err(); err != nil {
 			return err
 		}
-		// Kas/bank valas: nilai valas dari bank_fx_entries, nilai rupiah dari buku besar.
+		// Kas/bank valas: nilai rupiah dari buku besar.
 		crows, err := tx.Query(ctx, `SELECT a.id, a.code, a.name, a.currency,
-			COALESCE((SELECT sum(CASE WHEN e.kind IN ('receipt','transfer_in') THEN e.amount_foreign ELSE -e.amount_foreign END)*100
-				FROM bank_fx_entries e WHERE e.account_id = a.id AND e.entry_date <= $1),0)::bigint,
+			`+cashForeignSQL+`,
 			COALESCE((SELECT sum((l.debit-l.credit)*100) FROM journal_lines l JOIN journals j ON j.id=l.journal_id
 				WHERE l.account_id = a.id AND j.status='posted' AND j.journal_date <= $1),0)::bigint
 			FROM gl_accounts a WHERE a.is_cash_bank AND a.active AND a.currency <> 'IDR' ORDER BY a.code`, d)
@@ -127,9 +156,60 @@ func (s *Service) FXBalances(ctx context.Context, cl auth.Claims, asOf string) (
 			out.Cash = append(out.Cash, c)
 			out.TotalCashIDR += c.IDR
 		}
-		return crows.Err()
+		if err := crows.Err(); err != nil || !latest {
+			return err
+		}
+		return out.revalue(ctx, tx, d, now, overdueForeign)
 	})
 	return
+}
+
+// revalue mengganti nilai rupiah dengan nilai valas × kurs terbaru sampai tanggal d.
+func (b *FXBalances) revalue(ctx context.Context, tx pgx.Tx, d, now time.Time, overdue map[string]Money) error {
+	rates := map[string]string{}
+	value := func(cur string, foreign Money) (Money, error) {
+		if _, ok := rates[cur]; !ok {
+			res, err := fx.RateFor(ctx, tx, cur, d, now)
+			if errors.Is(err, fx.ErrRateMissing) {
+				return 0, ErrRateMissing
+			}
+			if err != nil {
+				return 0, err
+			}
+			rates[cur] = res.Rate
+			b.Rates = append(b.Rates, res)
+		}
+		// Bukan idrOf: saldo kas valas boleh negatif.
+		v, err := fx.MulSen(int64(foreign), rates[cur])
+		return Money(v), err
+	}
+	b.TotalReceivableIDR, b.TotalPayableIDR, b.TotalCashIDR = 0, 0, 0
+	var err error
+	for i := range b.Rows {
+		r := &b.Rows[i]
+		if r.ReceivableIDR, err = value(r.Currency, r.Receivable); err != nil {
+			return err
+		}
+		if r.PayableIDR, err = value(r.Currency, r.Payable); err != nil {
+			return err
+		}
+		if r.OverdueIDR, err = value(r.Currency, overdue[r.Currency]); err != nil {
+			return err
+		}
+		b.TotalReceivableIDR += r.ReceivableIDR
+		b.TotalPayableIDR += r.PayableIDR
+	}
+	for i := range b.Cash {
+		c := &b.Cash[i]
+		// Tanpa nilai valas (mis. hanya jurnal manual) nilai buku dipertahankan, sama seperti RevalueFX.
+		if c.Foreign != 0 {
+			if c.IDR, err = value(c.Currency, c.Foreign); err != nil {
+				return err
+			}
+		}
+		b.TotalCashIDR += c.IDR
+	}
+	return nil
 }
 
 type RevalueRow struct {
@@ -182,9 +262,7 @@ func (s *Service) RevalueFX(ctx context.Context, cl auth.Claims, date string) (o
 		}
 		codes := map[string]bool{}
 		arRows, err := tx.Query(ctx, `SELECT i.currency, to_char(i.doc_date,'YYYY-MM-DD'),
-			(i.total_foreign*100)::bigint
-				- (COALESCE((SELECT sum(a.amount_foreign) FROM sales_allocations a WHERE a.invoice_id=i.id AND a.alloc_date <= $1),0)*100)::bigint
-				- (COALESCE((SELECT sum(c.total_foreign) FROM sales_invoices c WHERE c.ref_invoice_id=i.id AND c.doc_date <= $1),0)*100)::bigint,
+			`+foreignOutstandingSQL+`,
 			`+outstandingSQL+`
 			FROM sales_invoices i WHERE i.kind='invoice' AND i.currency <> 'IDR' AND i.doc_date <= $1`, d)
 		if err != nil {
@@ -213,9 +291,7 @@ func (s *Service) RevalueFX(ctx context.Context, cl auth.Claims, date string) (o
 		}
 		var aps []doc
 		apRows, err := tx.Query(ctx, `SELECT i.currency,
-			(i.total_foreign*100)::bigint
-				- (COALESCE((SELECT sum(a.amount_foreign) FROM purchase_allocations a WHERE a.bill_id=i.id AND a.alloc_date <= $1),0)*100)::bigint
-				- (COALESCE((SELECT sum(c.total_foreign) FROM purchase_bills c WHERE c.ref_bill_id=i.id AND c.doc_date <= $1),0)*100)::bigint,
+			`+pForeignOutstandingSQL+`,
 			`+pOutstandingSQL+`
 			FROM purchase_bills i WHERE i.kind='bill' AND i.currency <> 'IDR' AND i.doc_date <= $1`, d)
 		if err != nil {
@@ -288,10 +364,8 @@ func (s *Service) RevalueFX(ctx context.Context, cl auth.Claims, date string) (o
 		var jl []Line
 		// Kas/bank valas ikut dinilai ulang: nilai valas × kurs vs saldo rupiah buku besar.
 		cashRows, err := tx.Query(ctx, `SELECT a.id, a.currency,
-			COALESCE((SELECT sum(CASE WHEN e.kind IN ('receipt','transfer_in') THEN e.amount_foreign ELSE -e.amount_foreign END)*100
-				FROM bank_fx_entries e WHERE e.account_id = a.id AND e.entry_date <= $1),0)::bigint
-			FROM gl_accounts a WHERE a.is_cash_bank AND a.active AND a.currency <> 'IDR' AND
-				EXISTS (SELECT 1 FROM bank_fx_entries e WHERE e.account_id = a.id AND e.entry_date <= $1) ORDER BY a.code`, d)
+			`+cashForeignSQL+`
+			FROM gl_accounts a WHERE a.is_cash_bank AND a.active AND a.currency <> 'IDR' ORDER BY a.code`, d)
 		if err != nil {
 			return err
 		}
@@ -421,7 +495,12 @@ func (h *Handler) fxBalances(w http.ResponseWriter, r *http.Request) {
 	if asOf == "" {
 		asOf = time.Now().Format("2006-01-02")
 	}
-	v, err := h.svc.FXBalances(r.Context(), claims(r), asOf)
+	rates := r.URL.Query().Get("rates")
+	if rates != "" && rates != "latest" {
+		fail(w, ErrInvalid)
+		return
+	}
+	v, err := h.svc.FXBalances(r.Context(), claims(r), asOf, rates == "latest")
 	if err != nil {
 		fail(w, err)
 		return

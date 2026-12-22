@@ -10,12 +10,19 @@ export function toCents(s: string): number {
 	return neg ? -c : c;
 }
 
+// Kurs mata uang tampilan (Rp per 1 unit; 0 = rupiah), dipasang viewCurrency.svelte.ts.
+let viewRate = () => 0;
+export const setViewRate = (fn: () => number) => { viewRate = fn; };
+/** Sen rupiah -> sen mata uang tampilan. Hanya untuk ditampilkan. */
+export const toView = (c: number) => { const r = viewRate(); return r ? Math.round(c / r) : c; };
+
 // Gaya akuntansi: angka negatif ditulis dalam kurung, mis. (1.500.000,00).
 export const fmtCents = (c: number, locale = 'id-ID') => {
 	if (Number.isNaN(c)) return 'NaN';
+	c = toView(c);
 	const s = (Math.abs(c) / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 	return c < 0 ? `(${s})` : s;
 };
 export const fmtMoney = (s: string, locale = 'id-ID') => fmtCents(toCents(s), locale);
-// Dibulatkan ke rupiah penuh, untuk tabel berkolom banyak.
-export const fmtWhole = (s: string) => fmtCents(Math.round(toCents(s) / 100) * 100).replace(',00', '');
+// Dibulatkan ke rupiah penuh, untuk tabel berkolom banyak. Mata uang tampilan lain tetap dengan sen.
+export const fmtWhole = (s: string) => viewRate() ? fmtMoney(s) : fmtCents(Math.round(toCents(s) / 100) * 100).replace(',00', '');

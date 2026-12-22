@@ -61,7 +61,7 @@ const EXTRA: Record<string, Record<string, string>> = {
 // Parameter query yang boleh kosong; selain ini wajib.
 export const OPTIONAL_QUERY: Record<string, string> = {
 	'GET /api/assets': 'status', 'GET /api/assets/schedule': 'asset', 'GET /api/company/activity': 'q user action entity limit before from to', 'GET /api/equity/ledger': 'as_of',
-	'GET /api/fx/balances': 'as_of', 'GET /api/fx/rate': 'date', 'GET /api/fx/rates': 'from to', 'GET /api/fx/tax-rates': 'weeks currency', 'GET /api/group/reports': 'companies', 'GET /api/group/reports/owners': 'companies',
+	'GET /api/fx/balances': 'as_of rates', 'GET /api/fx/rate': 'date', 'GET /api/fx/rates': 'from to', 'GET /api/fx/tax-rates': 'weeks currency', 'GET /api/group/reports': 'companies', 'GET /api/group/reports/owners': 'companies',
 	'GET /api/journals': 'limit status q from to cursor', 'GET /api/periods/{id}/docs': 'draft limit cursor q', 'GET /api/banking/reconcile': 'from', 'GET /api/v1/journals': 'limit status q from to cursor', 'GET /api/partners': 'kind id active limit cursor q', 'GET /api/v1/partners': 'kind id active limit cursor q', 'GET /api/payroll/ter': 'category',
 	'GET /api/purchase/bills': 'supplier_id kind limit cursor q only', 'GET /api/v1/purchase/bills': 'supplier_id kind limit cursor q only', 'GET /api/sales/invoices': 'customer_id kind limit cursor q only', 'GET /api/v1/invoices': 'customer_id kind limit cursor q only', 'GET /api/stock/docs': 'kind limit cursor q',
 	'GET /api/reports/consignment': 'as_of', 'GET /api/reports/subledger-recon': 'as_of', 'GET /api/reports/inventory-value': 'as_of group_by', 'GET /api/reports/journal': 'cursor', 'GET /api/reports/ledger': 'cursor',

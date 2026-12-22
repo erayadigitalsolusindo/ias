@@ -666,6 +666,7 @@ export const FIELDS: Record<string, Text> = {
 	'GET /api/group/reports/owners#companies': ['Daftar id perusahaan dipisah koma; kosong = semua.', 'Comma-separated company ids; empty = all.'],
 	'GET /api/fx/tax-rates#weeks': ['Jumlah minggu ke belakang, 1–104 (bawaan 26).', 'Weeks to look back, 1–104 (default 26).'],
 	'GET /api/fx/tax-rates#currency': ['Kode mata uang 3 huruf; kosong = semua.', '3-letter currency code; empty = all.'],
+	'GET /api/fx/balances#rates': ['latest = nilai rupiah memakai kurs terbaru sampai tanggal itu; kosong = kurs dokumen.', 'latest = rupiah values use the latest rate up to that date; empty = document rates.'],
 	'GET /api/fx/rates#currency': ['Kode mata uang 3 huruf.', '3-letter currency code.'],
 	'GET /api/fx/rate#currency': ['Kode mata uang 3 huruf.', '3-letter currency code.'],
 	'GET /api/fx/rate#date': ['Tanggal kurs; kosong = hari ini.', 'Rate date; empty = today.'],

@@ -3658,6 +3658,10 @@
     {
      "name": "as_of",
      "type": "date"
+    },
+    {
+     "name": "rates",
+     "type": "string"
     }
    ],
    "responses": [
@@ -3682,6 +3686,10 @@
     {
      "status": 409,
      "code": "no_company"
+    },
+    {
+     "status": 422,
+     "code": "FX_RATE_MISSING"
     }
    ]
   },
@@ -3812,6 +3820,10 @@
     {
      "status": 400,
      "code": "invalid_input"
+    },
+    {
+     "status": 409,
+     "code": "FX_PROVIDER_NOT_CONFIGURED"
     },
     {
      "status": 422,
@@ -19846,6 +19858,10 @@
    {
     "name": "total_cash_idr",
     "type": "money"
+   },
+   {
+    "name": "rates",
+    "type": "{RateResult}[]"
    }
   ],
   "FXCashRow": [

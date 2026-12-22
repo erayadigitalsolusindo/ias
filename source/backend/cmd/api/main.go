@@ -82,6 +82,7 @@ func run() error {
 	fxsvc := fx.New(pool, cs, fx.NewProvider(cfg.FXProvider, cfg.FXBaseURL, cfg.FXAPIKey, nil))
 	fh := fx.NewHandler(fxsvc, ah, osvc)
 	fxsvc.StartScheduler(ctx)
+	led.WithRates(fxsvc.RefreshIfStale)
 	bh := billing.NewHandler(billing.New(pool, billing.NewProvider(cfg.PaymentProvider)), ah)
 	billingRoutes := bh.Routes
 	if cfg.BillingOff() {

@@ -183,6 +183,7 @@ func (h *Handler) rate(w http.ResponseWriter, r *http.Request) {
 	code := q.Get("currency")
 	date := q.Get("date")
 	if date == "" {
+		h.svc.RefreshIfStale(r.Context())
 		date = time.Now().In(WIB).Format("2006-01-02")
 	}
 	d, ok := dateOf(date)

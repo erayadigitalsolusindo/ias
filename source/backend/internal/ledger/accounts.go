@@ -15,12 +15,19 @@ import (
 )
 
 type Service struct {
-	co   *company.Service
-	mail siakmail.Sender
+	co           *company.Service
+	mail         siakmail.Sender
+	refreshRates func(context.Context)
 }
 
 // WithMail memasang pengirim email (opsional; tanpa ini pengiriman faktur ditolak).
 func (s *Service) WithMail(m siakmail.Sender) *Service { s.mail = m; return s }
+
+// WithRates memasang penyegar kurs provider (opsional; tanpa ini kurs terbaru = isi tabel kurs).
+func (s *Service) WithRates(refresh func(context.Context)) *Service {
+	s.refreshRates = refresh
+	return s
+}
 
 func New(co *company.Service) *Service { return &Service{co: co} }
 

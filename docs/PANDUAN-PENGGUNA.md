@@ -18,7 +18,7 @@ Panduan singkat untuk pemakaian harian. Tangkapan layar belum ada.
 - **Penjualan**: penawaran → faktur; penerimaan pembayaran dengan alokasi; uang muka; nota kredit. Cetak faktur dari browser; kirim email berisi ringkasan (tanpa lampiran PDF).
 - **Pembelian**: pesanan → tagihan; pembayaran dengan alokasi; uang muka; nota debit; biaya tanpa tagihan. Pembayaran jasa dapat memotong PPh 23/4(2).
 - **Persediaan**: stok per gudang, rata-rata bergerak atau FIFO, batch/seri, rakitan, konsinyasi. Faktur penjualan barang stok otomatis membuat jurnal HPP.
-- **Valas**: aktifkan mata uang di **Pengaturan → Mata uang**, isi kurs (otomatis atau manual). Faktur/tagihan valas disimpan dalam rupiah; selisih kurs saat pelunasan dijurnal otomatis.
+- **Valas**: aktifkan mata uang di **Pengaturan → Mata uang**, isi kurs (otomatis atau manual). Faktur/tagihan valas disimpan dalam rupiah; selisih kurs saat pelunasan dijurnal otomatis. Di **Laporan → Saldo valas**, pilih nilai rupiah memakai **kurs dokumen** (tersimpan) atau **kurs terbaru**; pilihan ini hanya mengubah tampilan, untuk membukukannya jalankan revaluasi. Untuk melihat Beranda dan laporan dalam dolar atau mata uang lain, pilih **Mata uang tampilan** di **Profil & login**.
 
 ## 4. Pajak
 Modul pajak aktif setelah NPWP diisi dan status PKP ditandai di **Pengaturan → Pajak**. Semua tarif awal berstatus `needs_review` sampai diverifikasi operator. Jangan pakai angkanya untuk lapor sebelum diverifikasi. **Dokumen pajak hanya membaca faktur/tagihan; jurnal tidak berubah.**

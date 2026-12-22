@@ -5,6 +5,7 @@
 	import { t } from '#lib/i18n/index.svelte.ts';
 	import Letterhead from '#lib/Letterhead.svelte';
 	import { letterheadQuery } from '#lib/letterhead.ts';
+	import { viewActive, viewNote } from '#lib/viewCurrency.svelte.ts';
 	import { longDate, todayISO } from '#lib/dates.ts';
 
 	let { title, period, sub = '', sign = false, children }: { title: string; period: string; sub?: string; sign?: boolean; children: Snippet } = $props();
@@ -20,7 +21,7 @@
 		{#if sub}<p class="text-xs text-slate-500">{sub}</p>{/if}
 		<h2 class="mt-0.5 text-xl font-semibold">{title}</h2>
 		<p class="mt-1 text-sm text-slate-600">{period}</p>
-		<p class="text-xs italic text-slate-500">{t('st.inRupiah')}</p>
+		<p class="text-xs italic text-slate-500">{viewActive() ? viewNote() : t('st.inRupiah')}</p>
 	</header>
 	{@render children()}
 	{#if sign}

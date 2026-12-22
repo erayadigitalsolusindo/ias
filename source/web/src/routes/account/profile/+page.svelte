@@ -6,6 +6,7 @@
 	import { auth, errKey, loadMe } from '#lib/auth.svelte.ts';
 	import { ask, notify } from '#lib/alerts.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
+	import { setViewCurrency, view, viewCodes } from '#lib/viewCurrency.svelte.ts';
 	import { brand } from '#lib/brand.svelte.ts';
 	import Avatar from '#lib/Avatar.svelte';
 	import AvatarCrop from '#lib/AvatarCrop.svelte';
@@ -191,6 +192,13 @@
 							<button class={btn} onclick={() => (pinOpen = true)}><i class="icon-lock-keyhole mr-1.5"></i>{t(a.has_pin ? 'prof.pinChange' : 'prof.pinCreate')}</button>
 						{/if}
 					</div>
+				</section>
+				<section class="rounded border bg-white p-4">
+					<h2>{t('cur.title')}</h2>
+					<p class="mb-3 text-xs text-slate-500">{t('cur.hint')}</p>
+					<select class="h-9 w-72 max-w-full rounded border px-3 text-sm" aria-label={t('cur.title')} value={view.code} onchange={(e) => { setViewCurrency(e.currentTarget.value); notify('success', t('common.saved')); }}>
+						{#each viewCodes as c}<option value={c}>{c} · {new Intl.DisplayNames(i18n.locale, { type: 'currency' }).of(c)}</option>{/each}
+					</select>
 				</section>
 				<section class="rounded border bg-white p-4">
 					<h2>{t('prof.idle')}</h2>

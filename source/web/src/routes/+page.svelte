@@ -5,7 +5,7 @@
 	import { co } from '#lib/company.svelte.ts';
 	import { api } from '#lib/api.ts';
 	import { can } from '#lib/permissions.svelte.ts';
-	import { fmtCents, toCents } from '#lib/money.ts';
+	import { fmtCents, toCents, toView } from '#lib/money.ts';
 	import { todayISO } from '#lib/dates.ts';
 	import { i18n } from '#lib/i18n/index.svelte.ts';
 
@@ -41,7 +41,7 @@
 
 	const c = (s?: string) => toCents(s ?? '0');
 	const money = (v: number) => fmtCents(v, loc);
-	const compact = (v: number) => (v / 100).toLocaleString(i18n.locale, { notation: 'compact', maximumFractionDigits: 1 });
+	const compact = (v: number) => (toView(v) / 100).toLocaleString(i18n.locale, { notation: 'compact', maximumFractionDigits: 1 });
 
 	const trend = $derived((trendQ.data ?? []).map((d, i) => ({ label: months[i].m.toLocaleDateString(i18n.locale, { month: 'short' }), rev: c(d.total_revenue), exp: c(d.total_cogs) + c(d.total_expense), net: c(d.net_profit) })));
 	const cur = $derived(trend[5]), prev = $derived(trend[4]);
