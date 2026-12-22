@@ -31,6 +31,10 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/api/session/company", h.switchCompany)
 		r.Post("/api/invitations/accept", h.accept)
 
+		r.Post("/api/support/enter", h.enterSupport)
+		r.Post("/api/support/leave", h.leaveSupport)
+		r.Get("/api/company/support", h.supportNotice)
+
 		r.Get("/api/company", h.get)
 		r.Patch("/api/company", h.update)
 		r.Delete("/api/company", h.remove)

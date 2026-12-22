@@ -75,9 +75,9 @@ func TestOperatorFlow(t *testing.T) {
 	opCl, opTok := mk("op")
 	bCl, bTok := mk("tenant")
 
-	// peran operator: hanya pemilik DB yang dapat memberi; aplikasi (siak_app) tidak
-	if _, err := pool.Exec(ctx, `INSERT INTO platform_operators (account_id) VALUES ($1)`, bCl.Account); err == nil {
-		t.Fatal("siak_app must not grant operator")
+	// super user: hanya pemilik DB yang dapat memberi; aplikasi (siak_app) tidak
+	if _, err := pool.Exec(ctx, `INSERT INTO platform_operators (account_id, level) VALUES ($1, 'super')`, bCl.Account); err == nil {
+		t.Fatal("siak_app must not grant super")
 	}
 	if ok, _ := svc.IsOperator(ctx, opCl.Account); ok {
 		t.Fatal("operator before grant")
@@ -169,7 +169,7 @@ func TestOperatorFlow(t *testing.T) {
 	if by != nil {
 		t.Fatal("approval not cleared on revert")
 	}
-	list, err := svc.Companies(ctx)
+	list, err := svc.Companies(ctx, nil)
 	must(err)
 	found := false
 	for _, c := range list {
@@ -189,7 +189,7 @@ func TestOperatorFlow(t *testing.T) {
 	}
 
 	// penangguhan
-	if err := svc.SetSuspended(ctx, opCl.Account, bCl.Company, true, " "); !errors.Is(err, ErrInvalid) {
+	if err := svc.SetSuspended(ctx, opCl.Account, nil, bCl.Company, true, " "); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("suspend without reason: %v", err)
 	}
 	if c := call(opTok, "POST", "/api/operator/companies/"+bCl.Company.String()+"/suspend", `{"reason":"tunggakan"}`).Code; c != 204 {
@@ -198,19 +198,90 @@ func TestOperatorFlow(t *testing.T) {
 	if _, _, err := cs.Get(ctx, bCl); !errors.Is(err, company.ErrSuspended) {
 		t.Fatalf("suspended company readable: %v", err)
 	}
-	if err := svc.SetSuspended(ctx, opCl.Account, bCl.Company, false, ""); err != nil {
+	if err := svc.SetSuspended(ctx, opCl.Account, nil, bCl.Company, false, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := cs.Get(ctx, bCl); err != nil {
 		t.Fatalf("after activate: %v", err)
 	}
-	if err := svc.SetSuspended(ctx, opCl.Account, uuid.New(), true, "x"); !errors.Is(err, ErrNotFound) {
+	if err := svc.SetSuspended(ctx, opCl.Account, nil, uuid.New(), true, "x"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown company: %v", err)
 	}
+
+	// tingkat akses: super > platform > org
+	suCl, suTok := mk("super")
+	defer owner.Exec(ctx, `DELETE FROM platform_operators WHERE account_id = $1`, suCl.Account) //nolint:errcheck
+	_, err = owner.Exec(ctx, `INSERT INTO platform_operators (account_id, level) VALUES ($1, 'super')`, suCl.Account)
+	must(err)
+	orgOf := func(cl auth.Claims) (id string) {
+		must(owner.QueryRow(ctx, `SELECT organization_id::text FROM companies WHERE id = $1`, cl.Company).Scan(&id))
+		return
+	}
+	want := func(what string, rec *httptest.ResponseRecorder, code int) {
+		t.Helper()
+		if rec.Code != code {
+			t.Fatalf("%s: %d, want %d (%s)", what, rec.Code, code, rec.Body)
+		}
+	}
+	const acc = "/api/operator/access"
+	mail := "optenant" + sfx + "@example.com"
+	grantOrg := func(org string) string { return `{"email":"` + mail + `","level":"org","organization_id":"` + org + `"}` }
+	want("platform grants platform", call(opTok, "POST", acc, `{"email":"`+mail+`","level":"platform"}`), 403)
+	want("grant super", call(suTok, "POST", acc, `{"email":"`+mail+`","level":"super"}`), 400)
+	want("org without organization", call(opTok, "POST", acc, `{"email":"`+mail+`","level":"org"}`), 400)
+	want("unregistered", call(opTok, "POST", acc, `{"email":"none`+sfx+`@example.com","level":"org","organization_id":"`+orgOf(bCl)+`"}`), 422)
+	want("foreign organization", call(opTok, "POST", acc, grantOrg(orgOf(opCl))), 422)
+	want("platform grants org", call(opTok, "POST", acc, grantOrg(orgOf(bCl))), 204)
+	want("grant twice", call(opTok, "POST", acc, grantOrg(orgOf(bCl))), 409)
+	// pengelola organisasi: hanya organisasinya, tanpa pengaturan seluruh instalasi
+	for _, p := range []string{"companies", "tenants"} {
+		rec := call(bTok, "GET", "/api/operator/"+p, "")
+		want("org "+p, rec, 200)
+		if b := rec.Body.String(); !strings.Contains(b, orgOf(bCl)) && !strings.Contains(b, bCl.Company.String()) || strings.Contains(b, orgOf(opCl)) || strings.Contains(b, opCl.Company.String()) {
+			t.Fatalf("org scope %s: %s", p, b)
+		}
+	}
+	if rec := call(bTok, "GET", "/api/operator/audit", ""); rec.Code != 200 || strings.Contains(rec.Body.String(), "brand.update") || !strings.Contains(rec.Body.String(), bCl.Company.String()) {
+		t.Fatalf("org audit %d %s", rec.Code, rec.Body)
+	}
+	for _, p := range []string{"me", "plans", "tax", "access"} {
+		want("org "+p, call(bTok, "GET", "/api/operator/"+p, ""), 403)
+	}
+	want("org brand", call(bTok, "PUT", "/api/operator/brand", `{}`), 403)
+	want("org grants", call(bTok, "POST", acc, grantOrg(orgOf(bCl))), 403)
+	if ok, _ := svc.IsOperator(ctx, bCl.Account); ok { // dipakai endpoint kurs
+		t.Fatal("org level counts as operator")
+	}
+	susp := func(cl auth.Claims, act string) string { return "/api/operator/companies/" + cl.Company.String() + "/" + act }
+	want("org suspends foreign", call(bTok, "POST", susp(opCl, "suspend"), `{"reason":"x"}`), 404)
+	want("org suspends own", call(bTok, "POST", susp(bCl, "suspend"), `{"reason":"x"}`), 204)
+	want("org activates own", call(bTok, "POST", susp(bCl, "activate"), ""), 204)
+	want("platform suspends", call(opTok, "POST", susp(bCl, "suspend"), `{"reason":"x"}`), 204)
+	want("org re-suspends platform suspension", call(bTok, "POST", susp(bCl, "suspend"), `{"reason":"x"}`), 403)
+	want("org lifts platform suspension", call(bTok, "POST", susp(bCl, "activate"), ""), 403)
+	want("platform activates", call(opTok, "POST", susp(bCl, "activate"), ""), 204)
+	// keluar dari organisasi = akses gugur
+	_, err = owner.Exec(ctx, `UPDATE platform_operators SET organization_id = $2 WHERE account_id = $1`, bCl.Account, orgOf(opCl))
+	must(err)
+	want("no longer in organization", call(bTok, "GET", "/api/operator/companies", ""), 403)
+	// pencabutan
+	want("platform revokes super", call(opTok, "DELETE", acc+"/"+suCl.Account.String(), ""), 403)
+	want("super revokes super", call(suTok, "DELETE", acc+"/"+suCl.Account.String(), ""), 403)
+	if tag, err := pool.Exec(ctx, `DELETE FROM platform_operators WHERE level = 'super'`); err != nil || tag.RowsAffected() != 0 {
+		t.Fatalf("siak_app removed super: %v %v", tag, err)
+	}
+	want("platform revokes org", call(opTok, "DELETE", acc+"/"+bCl.Account.String(), ""), 204)
+	want("super grants platform", call(suTok, "POST", acc, `{"email":" `+strings.ToUpper(mail)+`","level":"platform"}`), 204)
+	want("platform revokes platform", call(opTok, "DELETE", acc+"/"+bCl.Account.String(), ""), 403)
+	want("super revokes platform", call(suTok, "DELETE", acc+"/"+bCl.Account.String(), ""), 204)
+	want("revoked at once", call(bTok, "GET", "/api/operator/companies", ""), 403)
+	want("super revokes first platform", call(suTok, "DELETE", acc+"/"+opCl.Account.String(), ""), 204)
+	want("super sees audit", call(suTok, "GET", "/api/operator/audit", ""), 200)
+
 	// audit operator: tercatat dan append-only bagi aplikasi
 	var n int
 	must(owner.QueryRow(ctx, `SELECT count(*) FROM operator_audit WHERE account_id = $1 AND action IN ('company.suspend','company.activate')`, opCl.Account).Scan(&n))
-	if n != 2 {
+	if n != 4 {
 		t.Fatalf("audit rows %d", n)
 	}
 	for _, q := range []string{`UPDATE operator_audit SET action = 'x'`, `DELETE FROM operator_audit`} {

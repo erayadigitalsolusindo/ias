@@ -133,7 +133,7 @@ export const GROUPS: { id: string; title: Text; match: RegExp }[] = [
 	{ id: 'group', title: ['Konsolidasi grup', 'Group consolidation'], match: /^\/api\/group/ },
 	{ id: 'settings', title: ['Pengaturan, kunci API & webhook', 'Settings, API keys & webhooks'], match: /^\/api\/settings/ },
 	{ id: 'billing', title: ['Langganan', 'Subscription'], match: /^\/api\/billing/ },
-	{ id: 'operator', title: ['Operator platform', 'Platform operator'], match: /^\/api\/(operator|brand)/ },
+	{ id: 'operator', title: ['Operator platform', 'Platform operator'], match: /^\/api\/(operator|brand|support)/ },
 	{ id: 'health', title: ['Status server', 'Server health'], match: /^\/(healthz|readyz)/ }
 ];
 
@@ -557,9 +557,15 @@ export const DESC: Record<string, Text> = {
 
 	// ---- Operator ----
 	'GET /api/operator/me': ['Memeriksa apakah akun ini operator platform; selain operator dijawab 403.', 'Checks whether this account is a platform operator; others get 403.'],
-	'GET /api/operator/companies': ['Metadata dan jumlah data semua perusahaan, paling banyak 500. Isi pembukuan tidak dibaca.', 'Metadata and counts of every company, at most 500. No bookkeeping content.'],
+	'POST /api/support/enter': ['Super user masuk ke perusahaan klien selama 2 jam dengan alasan. Pemilik diberi tahu lewat email dan kejadiannya masuk log aktivitas. Pakai access_token yang dikembalikan.', 'A super user enters a client company for 2 hours with a reason. Owners are emailed and it is written to the activity log. Use the returned access_token.'],
+	'POST /api/support/leave': ['Mengakhiri akses dukungan di perusahaan aktif. Panggil POST /api/auth/refresh sesudahnya untuk token perusahaan sendiri.', 'Ends support access to the active company. Call POST /api/auth/refresh afterwards for a token of your own company.'],
+	'GET /api/company/support': ['Akses dukungan terakhir dalam 7 hari di perusahaan aktif; null bila tidak ada.', 'The latest support access to the active company in the last 7 days; null when there is none.'],
+	'GET /api/operator/access': ['Daftar akun yang punya akses platform beserta tingkatnya.', 'Accounts with platform access and their level.'],
+	'POST /api/operator/access': ['Mengangkat akun terdaftar. Super user boleh memberi platform atau org; platform hanya org. Super user tidak bisa dibuat lewat API.', 'Grants access to a registered account. A super user may grant platform or org; platform may only grant org. Super users cannot be created through the API.'],
+	'DELETE /api/operator/access/{id}': ['Mencabut akses platform sebuah akun (id akun). Platform hanya bisa dicabut super user; super user tidak bisa dicabut lewat API.', 'Revokes platform access of an account (account id). Platform can only be revoked by a super user; super users cannot be revoked through the API.'],
+	'GET /api/operator/companies': ['Metadata dan jumlah data perusahaan, paling banyak 500; pengelola organisasi hanya melihat organisasinya. Isi pembukuan tidak dibaca.', 'Metadata and counts of companies, at most 500; organization managers only see their own organization. No bookkeeping content.'],
 	'POST /api/operator/companies/{id}/suspend': ['Menangguhkan perusahaan dengan alasan; semua akses datanya ditolak.', 'Suspends a company with a reason; all access to its data is refused.'],
-	'POST /api/operator/companies/{id}/activate': ['Mengaktifkan kembali perusahaan yang ditangguhkan.', 'Reactivates a suspended company.'],
+	'POST /api/operator/companies/{id}/activate': ['Mengaktifkan kembali perusahaan yang ditangguhkan. Penangguhan oleh platform tidak bisa dibuka pengelola organisasi.', 'Reactivates a suspended company. Organization managers cannot lift a suspension made by the platform.'],
 	'GET /api/operator/plans': ['Semua paket langganan beserta jumlah pelanggannya.', 'All subscription plans with their subscriber count.'],
 	'POST /api/operator/plans': ['Membuat paket langganan.', 'Creates a subscription plan.'],
 	'PUT /api/operator/plans/{id}': ['Mengubah paket langganan.', 'Updates a subscription plan.'],
@@ -749,6 +755,8 @@ export const FIELDS: Record<string, Text> = {
 	'SalesLineIn.consignor_id': ['Pemilik titipan bila menjual barang konsinyasi.', 'Consignor when selling consigned goods.'],
 	'ReceiptInput.kind': ['payment = pelunasan/uang muka pelanggan; no_invoice = penerimaan tanpa faktur.', 'payment = customer settlement/advance; no_invoice = receipt without an invoice.'],
 	'ReceiptInput.customer_id': ['Wajib bila kind=payment.', 'Required when kind=payment.'],
+	'AccessInput.level': ['platform = seluruh instalasi, org = satu organisasi.', 'platform = whole installation, org = one organization.'],
+	'AccessInput.organization_id': ['Wajib bila level=org, harus kosong bila platform. Akun harus sudah menjadi bagian organisasi itu.', 'Required when level=org, must be empty for platform. The account must already belong to that organization.'],
 	'ReceiptInput.counter_account_id': ['Akun lawan; wajib bila kind=no_invoice, harus kosong bila payment.', 'Counter account; required when kind=no_invoice, must be empty for payment.'],
 	'ReceiptInput.amount': ['Jumlah diterima dalam IDR; untuk valas dihitung dari amount_foreign × kurs.', 'Amount received in IDR; for foreign currency it is derived from amount_foreign × rate.'],
 	'ReceiptInput.allocations': ['Faktur yang dilunasi; sisa yang tidak dialokasikan menjadi uang muka.', 'Invoices settled; the unallocated rest becomes an advance.'],

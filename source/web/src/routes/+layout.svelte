@@ -7,10 +7,10 @@
 	import { i18n, locales, localeNames, setLocale, t, te } from '#lib/i18n/index.svelte.ts';
 	import type { Key } from '#lib/i18n/index.svelte.ts';
 	import { auth, errKey, initAuth, loadMe, logout } from '#lib/auth.svelte.ts';
-	import { co, loadCompanies, resetCompanies, switchCompany } from '#lib/company.svelte.ts';
+	import { co, leaveSupport, loadCompanies, resetCompanies, switchCompany, type SupportNotice } from '#lib/company.svelte.ts';
 	import { appName, applyCachedBrand, brand, loadBrand } from '#lib/brand.svelte.ts';
 	import { initTheme, theme, toggleTheme } from '#lib/theme.svelte.ts';
-	import { getToken, setToken } from '#lib/api.ts';
+	import { api, getToken, setToken } from '#lib/api.ts';
 	import { menu } from '#lib/menu.ts';
 	import EmptyBg from '#lib/EmptyBg.svelte';
 	import SelectSearch from '#lib/SelectSearch.svelte';
@@ -66,7 +66,7 @@
 	let cat = $state<Key | ''>('');
 	let langEl = $state<HTMLDialogElement>();
 	// Menu yang boleh dilihat; pencarian mencakup judul dan keterangan di semua kelompok.
-	const allowed = $derived(menu.map((g) => ({ ...g, items: g.items.filter((i) => (i.operator ? perms.operator : i.owner ? perms.role === 'owner' : !i.module || can(i.module))) })).filter((g) => g.items.length));
+	const allowed = $derived(menu.map((g) => ({ ...g, items: g.items.filter((i) => (i.operator ? (i.operator === 'any' ? !!perms.level : perms.operator) : i.owner ? perms.role === 'owner' : !i.module || can(i.module))) })).filter((g) => g.items.length));
 	const shown = $derived.by(() => {
 		const s = q.trim().toLowerCase();
 		if (!s) return allowed.filter((g) => !cat || g.label === cat);
@@ -291,7 +291,31 @@
 		notify('success', `${t('alert.switched')}: ${co.list.find((c) => c.id === co.active)?.name ?? ''}`);
 		goto('/');
 	}
-	// Dipanggil jendela Tambah Perusahaan: token baru harus dipakai induk juga, lalu semua jendela dimuat ulang.
+	// Akses dukungan: semua anggota melihat siapa yang masuk dan alasannya; dicek tiap menit.
+	let support = $state<SupportNotice | null>(null);
+	let supportSeen = $state(0); // id terakhir yang sudah ditutup, per perusahaan
+	const supporting = $derived(!!support?.active && support.email === auth.account?.email);
+	$effect(() => {
+		if (embedded || !accountId || !co.active) return;
+		const cid = co.active;
+		support = null;
+		supportSeen = Number(localStorage.getItem(`supportSeen:${cid}`) ?? 0);
+		const load = () => api<{ notice: SupportNotice | null }>('/api/company/support').then((r) => { if (cid === co.active) support = r.notice; }).catch(() => {});
+		load();
+		const timer = setInterval(load, 60_000);
+		return () => clearInterval(timer);
+	});
+	$effect(() => {
+		if (!supporting) return;
+		const timer = setTimeout(endSupport, Math.max(0, new Date(support!.until).getTime() - Date.now()));
+		return () => clearTimeout(timer);
+	});
+	async function endSupport() {
+		try { await leaveSupport(); } catch (x) { notify('danger', te(errKey(x))); return; }
+		entered();
+	}
+	const time = (s: string) => new Date(s).toLocaleString(i18n.locale, { dateStyle: 'medium', timeStyle: 'short' });
+	// Dipanggil jendela Tambah Perusahaan dan panel Operator: token baru harus dipakai induk juga, lalu semua jendela dimuat ulang.
 	if (!embedded) (window as any).__siakCreated = async (token: string) => {
 		setToken(token);
 		await loadCompanies();
@@ -372,6 +396,15 @@
 						</details>
 					</div>
 				</header>
+
+				{#if support && (supporting || support.id > supportSeen)}
+					<div role="status" class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-amber-300 bg-amber-100 px-4 py-2 text-sm text-amber-900">
+						<i class="icon-shield-check"></i>
+						<span class="min-w-0 flex-1">{#if supporting}{t('support.mine')} {time(support.until)}.{:else}<strong>{support.name || support.email}</strong> ({support.email}) {t(support.active ? 'support.active' : 'support.past')} {time(support.at)}.{/if} {t('support.reason')}: {support.reason}</span>
+						{#if supporting}<button class="rounded border border-amber-700 px-2 py-1 font-medium" onclick={endSupport}>{t('support.leave')}</button>
+						{:else}<button class="rounded border border-amber-700 px-2 py-1 font-medium" onclick={() => { supportSeen = support!.id; localStorage.setItem(`supportSeen:${co.active}`, String(supportSeen)); }}>{t('support.ok')}</button>{/if}
+					</div>
+				{/if}
 
 				<div class="relative min-h-0 flex-1 overflow-hidden">
 					<EmptyBg paused={away || covered || menuOpen || mode !== 'free' || wins.some((w) => w.id === activeId && w.max && !w.min)} />

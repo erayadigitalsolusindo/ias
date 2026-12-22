@@ -147,7 +147,7 @@ func (s *Service) ClosePeriod(ctx context.Context, cl auth.Claims, id uuid.UUID,
 			// Pengaju boleh menyetujui sendiri hanya bila tidak ada anggota lain yang berhak.
 			var other bool
 			if err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM company_members m JOIN role_permissions r ON r.role_id = m.role_id
-				WHERE m.company_id = $1 AND m.account_id <> $2 AND r.module = ANY($3) AND r.action = 'approve')`, cl.Company, cl.Account, rbac.CandidatesCtx(ctx, "settings")).Scan(&other); err != nil {
+				WHERE m.company_id = $1 AND m.account_id <> $2 AND m.support_until IS NULL AND r.module = ANY($3) AND r.action = 'approve')`, cl.Company, cl.Account, rbac.CandidatesCtx(ctx, "settings")).Scan(&other); err != nil {
 				return err
 			}
 			if other {

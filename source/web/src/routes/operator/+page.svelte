@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
-	import { api } from '#lib/api.ts';
+	import { api, setToken } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { perms } from '#lib/permissions.svelte.ts';
 	import { fmtMoney } from '#lib/money.ts';
@@ -16,11 +16,30 @@
 	const blank = (): Form => ({ id: '', key: '', name: '', price: '0.00', period_months: 1, max_companies: 1, max_users: 1, features: '', active: true, sort: 100 });
 
 	const qc = useQueryClient();
-	const ok = () => ({ enabled: perms.operator });
-	const companies = createQuery(() => ({ queryKey: ['operator-companies'], queryFn: () => api<{ companies: C[] }>('/api/operator/companies'), ...ok() }));
-	const tenants = createQuery(() => ({ queryKey: ['operator-tenants'], queryFn: () => api<{ tenants: Tenant[] }>('/api/operator/tenants'), ...ok() }));
+	const ok = () => ({ enabled: perms.operator }); // seluruh instalasi
+	const any = () => ({ enabled: !!perms.level }); // termasuk pengelola organisasi
+	const companies = createQuery(() => ({ queryKey: ['operator-companies'], queryFn: () => api<{ companies: C[] }>('/api/operator/companies'), ...any() }));
+	const tenants = createQuery(() => ({ queryKey: ['operator-tenants'], queryFn: () => api<{ tenants: Tenant[] }>('/api/operator/tenants'), ...any() }));
 	const plans = createQuery(() => ({ queryKey: ['operator-plans'], queryFn: () => api<{ plans: Plan[] }>('/api/operator/plans'), ...ok() }));
-	const audit = createQuery(() => ({ queryKey: ['operator-audit'], queryFn: () => api<{ audit: Audit[] }>('/api/operator/audit'), ...ok() }));
+	const audit = createQuery(() => ({ queryKey: ['operator-audit'], queryFn: () => api<{ audit: Audit[] }>('/api/operator/audit'), ...any() }));
+	type Access = { account_id: string; email: string; name: string; level: 'super' | 'platform' | 'org'; organization: string | null; created_at: string };
+	const access = createQuery(() => ({ queryKey: ['operator-access'], queryFn: () => api<{ access: Access[] }>('/api/operator/access'), ...ok() }));
+	let gEmail = $state(''), gLevel = $state<'org' | 'platform'>('org'), gOrg = $state('');
+	const canRevoke = (a: Access) => a.level === 'org' || (a.level === 'platform' && perms.level === 'super');
+	async function changeAccess(fn: () => Promise<unknown>) {
+		error = info = '';
+		try {
+			await fn();
+			info = t('op.access.saved');
+			qc.invalidateQueries({ queryKey: ['operator-access'] });
+			qc.invalidateQueries({ queryKey: ['operator-audit'] });
+		} catch (x) { error = errKey(x); }
+	}
+	const grant = (e: Event) => {
+		e.preventDefault();
+		changeAccess(async () => { await api('/api/operator/access', { email: gEmail, level: gLevel, organization_id: gLevel === 'org' ? gOrg : null }); gEmail = gOrg = ''; });
+	};
+	const revoke = (a: Access) => { if (confirm(`${t('op.access.confirm')}\n${a.email}`)) changeAccess(() => api(`/api/operator/access/${a.account_id}`, undefined, 'DELETE')); };
 	type TaxRow = { id: string; label: string; valid_from: string; detail: string; verification: string };
 	const tax = createQuery(() => ({ queryKey: ['operator-tax'], queryFn: () => api<{ rules: TaxRow[]; codes: TaxRow[] }>('/api/operator/tax'), ...ok() }));
 	type FxLog = { id: number; at: string; slot: string; ok: boolean; message: string; requests: number };
@@ -74,6 +93,17 @@
 			error = errKey(x);
 		}
 	}
+	async function enter(c: C) {
+		error = '';
+		const reason = prompt(`${t('support.ask')}\n${c.name}`);
+		if (!reason?.trim()) return;
+		try {
+			const r = await api<{ access_token: string }>('/api/support/enter', { company_id: c.id, reason });
+			const desk = window.parent as any;
+			if (desk !== window) await desk.__siakCreated(r.access_token);
+			else { setToken(r.access_token); location.href = '/'; }
+		} catch (x) { error = errKey(x); }
+	}
 	const edit = (p: Plan) =>
 		(form = { id: p.id, key: p.key, name: p.name, price: p.price, period_months: p.period_months, max_companies: p.max_companies, max_users: p.max_users, features: p.features.join(', '), active: p.active, sort: p.sort });
 	async function save() {
@@ -107,10 +137,41 @@
 	<div>
 		<h1 class="text-2xl font-semibold">{t('op.panel.title')}</h1>
 		<p class="mt-1 text-sm text-slate-500">{t('op.panel.hint')}</p>
-		{#if !perms.operator}<p class="mt-4 text-red-600">{te('err.forbidden')}</p>{/if}
+		{#if !perms.level}<p class="mt-4 text-red-600">{te('err.forbidden')}</p>{/if}
 		{#if error}<p class="mt-3 text-sm text-red-600">{te(error)}</p>{/if}
 		{#if info}<p class="mt-3 text-sm text-green-700">{info}</p>{/if}
 	</div>
+
+	{#if perms.operator}
+	<section>
+		<h2 class="font-medium">{t('op.access.title')}</h2>
+		<p class="mt-1 text-sm text-slate-500">{t('op.access.hint')}</p>
+		<form class="mt-3 flex flex-wrap items-end gap-3 rounded border bg-white p-4" onsubmit={grant}>
+			<label class="text-sm">{t('members.email')}<input type="email" required bind:value={gEmail} class="mt-1 block w-64 rounded border px-3 py-2" /></label>
+			{#if perms.level === 'super'}
+				<label class="text-sm">{t('op.access.level')}<select bind:value={gLevel} class="mt-1 block rounded border px-3 py-2"><option value="org">{t('op.access.level.org')}</option><option value="platform">{t('op.access.level.platform')}</option></select></label>
+			{/if}
+			{#if gLevel === 'org'}
+				<label class="text-sm">{t('op.panel.org')}<select required bind:value={gOrg} class="mt-1 block w-64 rounded border px-3 py-2"><option value="" disabled>{t('op.access.pickOrg')}</option>{#each tenants.data?.tenants ?? [] as x (x.organization_id)}<option value={x.organization_id}>{x.name}</option>{/each}</select></label>
+			{/if}
+			<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('op.access.grant')}</button>
+		</form>
+		{#if access.isError}<p class="mt-2 text-sm text-red-600">{te(errKey(access.error))}</p>{/if}
+		<div class="mt-2 overflow-x-auto">
+			<table class="w-full bg-white text-sm">
+				<thead><tr class="text-left text-slate-500"><th class="py-2">{t('members.email')}</th><th>{t('op.access.level')}</th><th>{t('op.panel.org')}</th><th>{t('op.panel.created')}</th><th></th></tr></thead>
+				<tbody>
+					{#each access.data?.access ?? [] as a (a.account_id)}
+						<tr class="border-t">
+							<td class="py-1.5">{a.email}<span class="ml-2 text-slate-500">{a.name}</span></td><td>{te(`op.access.level.${a.level}`)}</td><td>{a.organization ?? '—'}</td><td>{fmt(a.created_at)}</td>
+							<td class="text-right">{#if canRevoke(a)}<button class="text-red-600 hover:underline" onclick={() => revoke(a)}>{t('op.access.revoke')}</button>{/if}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	</section>
+	{/if}
 
 	<section>
 		<h2 class="font-medium">{t('op.panel.tenants')}</h2>
@@ -135,6 +196,7 @@
 		</div>
 	</section>
 
+	{#if perms.operator}
 	<section>
 		<div class="flex items-center justify-between">
 			<h2 class="font-medium">{t('op.panel.plans')}</h2>
@@ -181,6 +243,8 @@
 		{/if}
 	</section>
 
+	{/if}
+
 	<section>
 		<h2 class="font-medium">{t('op.panel.company')}</h2>
 		{#if companies.isError}<p class="mt-2 text-sm text-red-600">{te(errKey(companies.error))}</p>{/if}
@@ -193,7 +257,7 @@
 							<td class="py-1.5">{c.name}</td><td>{c.organization}</td><td>{fmt(c.created_at)}</td>
 							<td class="text-right">{c.members}</td><td class="text-right">{c.journals}</td><td class="pl-4">{fmt(c.last_activity)}</td>
 							<td class={c.suspended_at ? 'text-red-600' : 'text-green-700'}>{c.suspended_at ? t('op.panel.suspended') : t('op.panel.active')}</td>
-							<td class="text-right"><button class="text-orange-700 hover:underline" onclick={() => toggle(c)}>{c.suspended_at ? t('op.panel.activate') : t('op.panel.suspend')}</button></td>
+							<td class="space-x-2 whitespace-nowrap text-right">{#if perms.level === 'super' && !c.suspended_at}<button class="text-primary-700 hover:underline" onclick={() => enter(c)}>{t('support.enter')}</button>{/if}<button class="text-orange-700 hover:underline" onclick={() => toggle(c)}>{c.suspended_at ? t('op.panel.activate') : t('op.panel.suspend')}</button></td>
 						</tr>
 					{/each}
 				</tbody>
@@ -201,6 +265,7 @@
 		</div>
 	</section>
 
+	{#if perms.operator}
 	<section>
 		<h2 class="font-medium">{t('op.tax.title')}</h2>
 		<p class="mt-1 text-sm text-slate-500">{t('op.tax.hint')}</p>
@@ -252,6 +317,8 @@
 			<p class="mt-2 text-sm text-red-600">{te(errKey(fxq.error))}</p>
 		{/if}
 	</section>
+
+	{/if}
 
 	<section>
 		<h2 class="font-medium">{t('op.panel.audit')}</h2>

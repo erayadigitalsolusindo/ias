@@ -2104,12 +2104,24 @@
      "code": "invalid_input"
     },
     {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
      "status": 404,
      "code": "not_found"
     },
     {
      "status": 409,
      "code": "conflict"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_NOT_REGISTERED"
+    },
+    {
+     "status": 422,
+     "code": "NOT_IN_ORGANIZATION"
     },
     {
      "status": 500,
@@ -2128,12 +2140,24 @@
      "code": "invalid_input"
     },
     {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
      "status": 404,
      "code": "not_found"
     },
     {
      "status": 409,
      "code": "conflict"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_NOT_REGISTERED"
+    },
+    {
+     "status": 422,
+     "code": "NOT_IN_ORGANIZATION"
     },
     {
      "status": 500,
@@ -2152,12 +2176,24 @@
      "code": "invalid_input"
     },
     {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
      "status": 404,
      "code": "not_found"
     },
     {
      "status": 409,
      "code": "conflict"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_NOT_REGISTERED"
+    },
+    {
+     "status": 422,
+     "code": "NOT_IN_ORGANIZATION"
     },
     {
      "status": 500,
@@ -2176,12 +2212,24 @@
      "code": "invalid_input"
     },
     {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
      "status": 404,
      "code": "not_found"
     },
     {
      "status": 409,
      "code": "conflict"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_NOT_REGISTERED"
+    },
+    {
+     "status": 422,
+     "code": "NOT_IN_ORGANIZATION"
     },
     {
      "status": 500,
@@ -3064,6 +3112,39 @@
     {
      "status": 404,
      "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/company/support",
+   "auth": "bearer",
+   "perms": [
+    "company.profile:view"
+   ],
+   "responses": [
+    {
+     "status": 200,
+     "fields": [
+      {
+       "name": "notice",
+       "type": "{SupportNotice}"
+      }
+     ]
+    }
+   ],
+   "errors": [
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
     },
     {
      "status": 409,
@@ -5985,6 +6066,10 @@
       {
        "name": "operator",
        "type": "boolean"
+      },
+      {
+       "name": "operator_level",
+       "type": "string"
       }
      ]
     }
@@ -6147,6 +6232,133 @@
   },
   {
    "method": "GET",
+   "path": "/api/operator/access",
+   "auth": "operator",
+   "responses": [
+    {
+     "status": 200,
+     "fields": [
+      {
+       "name": "access",
+       "type": "{AccessRow}[]"
+      }
+     ]
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "conflict"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_NOT_REGISTERED"
+    },
+    {
+     "status": 422,
+     "code": "NOT_IN_ORGANIZATION"
+    },
+    {
+     "status": 500,
+     "code": "server_error"
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/operator/access",
+   "auth": "operator",
+   "body": "{AccessInput}",
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "conflict"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_NOT_REGISTERED"
+    },
+    {
+     "status": 422,
+     "code": "NOT_IN_ORGANIZATION"
+    },
+    {
+     "status": 500,
+     "code": "server_error"
+    }
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/operator/access/{id}",
+   "auth": "operator",
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "conflict"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_NOT_REGISTERED"
+    },
+    {
+     "status": 422,
+     "code": "NOT_IN_ORGANIZATION"
+    },
+    {
+     "status": 500,
+     "code": "server_error"
+    }
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/operator/audit",
    "auth": "operator",
    "responses": [
@@ -6184,12 +6396,24 @@
      "code": "invalid_input"
     },
     {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
      "status": 404,
      "code": "not_found"
     },
     {
      "status": 409,
      "code": "conflict"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_NOT_REGISTERED"
+    },
+    {
+     "status": 422,
+     "code": "NOT_IN_ORGANIZATION"
     },
     {
      "status": 500,
@@ -6240,6 +6464,10 @@
      "code": "invalid_input"
     },
     {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
      "status": 404,
      "code": "not_found"
     },
@@ -6268,6 +6496,10 @@
     {
      "status": 400,
      "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
     },
     {
      "status": 404,
@@ -6469,12 +6701,24 @@
      "code": "invalid_input"
     },
     {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
      "status": 404,
      "code": "not_found"
     },
     {
      "status": 409,
      "code": "conflict"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_NOT_REGISTERED"
+    },
+    {
+     "status": 422,
+     "code": "NOT_IN_ORGANIZATION"
     },
     {
      "status": 500,
@@ -6504,12 +6748,24 @@
      "code": "invalid_input"
     },
     {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
      "status": 404,
      "code": "not_found"
     },
     {
      "status": 409,
      "code": "conflict"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_NOT_REGISTERED"
+    },
+    {
+     "status": 422,
+     "code": "NOT_IN_ORGANIZATION"
     },
     {
      "status": 500,
@@ -6542,12 +6798,24 @@
      "code": "invalid_input"
     },
     {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
      "status": 404,
      "code": "not_found"
     },
     {
      "status": 409,
      "code": "conflict"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_NOT_REGISTERED"
+    },
+    {
+     "status": 422,
+     "code": "NOT_IN_ORGANIZATION"
     },
     {
      "status": 500,
@@ -6576,12 +6844,24 @@
      "code": "invalid_input"
     },
     {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
      "status": 404,
      "code": "not_found"
     },
     {
      "status": 409,
      "code": "conflict"
+    },
+    {
+     "status": 422,
+     "code": "ACCOUNT_NOT_REGISTERED"
+    },
+    {
+     "status": 422,
+     "code": "NOT_IN_ORGANIZATION"
     },
     {
      "status": 500,
@@ -13267,6 +13547,61 @@
    ]
   },
   {
+   "method": "POST",
+   "path": "/api/support/enter",
+   "auth": "bearer",
+   "body": "{SupportInput}",
+   "responses": [
+    {
+     "status": 200,
+     "fields": [
+      {
+       "name": "access_token",
+       "type": "string"
+      }
+     ]
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 422,
+     "code": "PLATFORM_NOT_ALLOWED"
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/support/leave",
+   "auth": "bearer",
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
    "method": "GET",
    "path": "/api/tax/calendar",
    "auth": "bearer",
@@ -16979,6 +17314,51 @@
    {
     "name": "months",
     "type": "{A1Month}[]"
+   }
+  ],
+  "AccessInput": [
+   {
+    "name": "email",
+    "type": "string"
+   },
+   {
+    "name": "level",
+    "type": "string",
+    "note": "platform | org"
+   },
+   {
+    "name": "organization_id",
+    "type": "uuid",
+    "opt": true,
+    "note": "wajib untuk org, harus kosong untuk platform"
+   }
+  ],
+  "AccessRow": [
+   {
+    "name": "account_id",
+    "type": "uuid"
+   },
+   {
+    "name": "email",
+    "type": "string"
+   },
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "level",
+    "type": "string",
+    "note": "super | platform | org"
+   },
+   {
+    "name": "organization",
+    "type": "string",
+    "opt": true
+   },
+   {
+    "name": "created_at",
+    "type": "datetime"
    }
   ],
   "Account": [
@@ -23618,6 +23998,46 @@
    {
     "name": "months",
     "type": "integer"
+   }
+  ],
+  "SupportInput": [
+   {
+    "name": "company_id",
+    "type": "uuid"
+   },
+   {
+    "name": "reason",
+    "type": "string"
+   }
+  ],
+  "SupportNotice": [
+   {
+    "name": "id",
+    "type": "integer"
+   },
+   {
+    "name": "email",
+    "type": "string"
+   },
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "reason",
+    "type": "string"
+   },
+   {
+    "name": "at",
+    "type": "datetime"
+   },
+   {
+    "name": "until",
+    "type": "datetime"
+   },
+   {
+    "name": "active",
+    "type": "boolean"
    }
   ],
   "TERBracket": [

@@ -235,12 +235,12 @@ func TestW9Billing(t *testing.T) {
 	if _, err = ops.SavePlan(ctx, owner.Account, operator.PlanInput{Key: "x", Name: "", PeriodMonths: 1}); !errors.Is(err, operator.ErrInvalid) {
 		t.Fatalf("paket tidak valid: %v", err)
 	}
-	audit, err := ops.Audit(ctx, 10)
+	audit, err := ops.Audit(ctx, nil, 10)
 	must(err)
 	if len(audit) == 0 || audit[0].Action != "plan.update" {
 		t.Fatalf("audit operator: %+v", audit)
 	}
-	tenants, err := ops.Tenants(ctx)
+	tenants, err := ops.Tenants(ctx, nil)
 	must(err)
 	mine := false
 	for _, tn := range tenants {

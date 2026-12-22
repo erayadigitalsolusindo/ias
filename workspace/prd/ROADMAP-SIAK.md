@@ -628,3 +628,15 @@ P6 templat Coretax ────────────────────�
 *Keputusan mode on-premise (2026-12-22):*
 - `PAYMENT_PROVIDER=off` mematikan langganan untuk satu instalasi: `checkPlanLimit` tidak membatasi, rute `/api/billing` tidak didaftarkan, dan izin `settings.billing` dibuang dari `/api/me/permissions` sehingga menunya hilang. Bawaan tetap `sandbox`.
 - Diatur di `.env` server, bukan di panel. Ini bukan lisensi: klien yang memegang server bisa mengubahnya sendiri.
+
+*Keputusan tingkat akses platform (2026-12-22):*
+- `platform_operators.level`: `super`, `platform` (bawaan, termasuk operator lama), `org` (terikat `organization_id`). Super mengangkat dan mencabut platform/org; platform hanya org; org tidak bisa mengangkat. Diatur di `/operator`, tercatat di audit.
+- Super user hanya dibuat dan dicabut lewat SQL pemilik: RLS di `platform_operators` menolak `siak_app` menambah atau menghapus baris `super`.
+- `org` hanya melihat, menangguhkan, dan mengaktifkan perusahaan di organisasinya, tidak bisa membuka penangguhan oleh platform (`companies.suspended_by_org`), dan gugur begitu akunnya keluar dari organisasi. Rute untuk seluruh instalasi dijaga `requireWhole`; `IsOperator` tidak mencakup `org`.
+- Tidak ada tingkat yang membuka isi pembukuan tanpa keanggotaan perusahaan; super user memakai akses dukungan di bawah.
+
+*Keputusan akses dukungan (2026-12-22):*
+- `company/support.go`: super user masuk ke perusahaan mana pun sebagai `admin` sementara (`company_members.support_until`, 2 jam) dengan alasan wajib. Tidak perlu persetujuan klien, tetapi selalu terlihat: email ke pemilik, pita di aplikasi (7 hari), log aktivitas perusahaan, dan audit operator.
+- Batas waktu ditegakkan RLS di `company_members`: baris yang lewat waktu, atau yang super user-nya dicabut, tidak terlihat oleh aplikasi. Penambahan anggota baru wajib memanggil `purge_support` lebih dulu agar tidak bentrok dengan baris tersembunyi.
+- `rbac.SupportDenied` melarang perubahan anggota, peran, kunci API, dan webhook supaya akses sementara tidak bisa dijadikan tetap.
+- Hanya masuk, keluar, dan perubahan data yang dicatat; membuka halaman tidak dicatat satu per satu.

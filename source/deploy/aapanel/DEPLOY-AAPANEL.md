@@ -135,6 +135,22 @@ sudo docker exec -i siak_postgres psql -U siak -d siak -c "INSERT INTO platform_
 ```
 Cabut: `DELETE FROM platform_operators WHERE …`.
 
+**Super user** (di atas semua operator; bisa mengangkat dan mencabut akses platform dari panel Operator) hanya bisa dibuat dari server:
+```bash
+sudo docker exec -i siak_postgres psql -U siak -d siak -c "INSERT INTO platform_operators (account_id, level) SELECT id, 'super' FROM accounts WHERE lower(email) = lower('<email-anda>') ON CONFLICT (account_id) DO UPDATE SET level = 'super', organization_id = NULL"
+```
+Hasilnya harus `INSERT 0 1`; `INSERT 0 0` berarti emailnya belum terdaftar.
+
+| Tingkat | Cakupan | Bisa mengangkat dan mencabut |
+|---|---|---|
+| `super` | seluruh instalasi | platform dan pengelola organisasi |
+| `platform` (operator yang sudah ada) | seluruh instalasi | pengelola organisasi |
+| `org` | perusahaan di satu organisasi: melihat, menangguhkan, mengaktifkan | tidak ada |
+
+**Akses dukungan (khusus super user):** Operator → Perusahaan → **Masuk**, isi alasan. Super user menjadi admin sementara di perusahaan itu selama 2 jam, tanpa kata sandi klien. Pemilik mendapat email, semua anggota melihat pita pemberitahuan, dan masuk, keluar, serta setiap perubahan tercatat di Log Aktivitas klien. Klien bisa menghentikannya di Pengaturan → Anggota → Keluarkan. Selama akses ini anggota, peran, kunci API, dan webhook tidak bisa diubah.
+
+Tingkat lain tidak bisa membuka isi pembukuan; akunnya harus diundang sebagai anggota perusahaan.
+
 ### Domain dan email klien (whitelabel)
 Satu instalasi = satu merek, jadi tiap klien whitelabel memakai server (atau folder, port, dan database) sendiri.
 1. DNS klien: `A keuangan.klien.co.id → IP server`. Buat situsnya seperti langkah 7 dengan domain itu.

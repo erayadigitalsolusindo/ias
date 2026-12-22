@@ -378,9 +378,8 @@ func (h *Handler) permissions(w http.ResponseWriter, r *http.Request) {
 		h.mapErr(w, err)
 		return
 	}
-	var op bool // penanda untuk UI saja; endpoint operator memeriksa sendiri
-	_ = h.svc.pool.QueryRow(r.Context(), `SELECT EXISTS (SELECT 1 FROM platform_operators WHERE account_id = $1)`, FromContext(r.Context()).Account).Scan(&op)
-	writeJSON(w, http.StatusOK, map[string]any{"role": role, "permissions": perms, "operator": op})
+	level, _, _ := OperatorAccess(r.Context(), h.svc.pool, FromContext(r.Context()).Account) // penanda untuk UI saja; endpoint operator memeriksa sendiri
+	writeJSON(w, http.StatusOK, map[string]any{"role": role, "permissions": perms, "operator": level == "super" || level == "platform", "operator_level": level})
 }
 
 func (h *Handler) erayaLink(w http.ResponseWriter, r *http.Request) {

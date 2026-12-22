@@ -272,15 +272,18 @@ func (s *Service) Do(ctx context.Context, cl auth.Claims, module, action string,
 		return s.System(ctx, cl.Company, fn)
 	}
 	return db.WithCompany(ctx, s.pool, cl.Company, func(tx pgx.Tx) error {
-		var ok, suspended bool
+		cand := rbac.CandidatesCtx(ctx, module)
+		var ok, suspended, support bool
 		err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM company_members m JOIN role_permissions p ON p.role_id = m.role_id
 			WHERE m.company_id = $1 AND m.account_id = $2 AND p.module = ANY($3) AND p.action = $4
 			AND ($5::text = '' OR $5 = ANY(m.platforms))),
-			(SELECT suspended_at IS NOT NULL FROM companies WHERE id = $1)`, cl.Company, cl.Account, rbac.CandidatesCtx(ctx, module), action, rbac.PlatformCtx(ctx)).Scan(&ok, &suspended)
+			(SELECT suspended_at IS NOT NULL FROM companies WHERE id = $1),
+			EXISTS (SELECT 1 FROM company_members WHERE company_id = $1 AND account_id = $2 AND support_until IS NOT NULL)`,
+			cl.Company, cl.Account, cand, action, rbac.PlatformCtx(ctx)).Scan(&ok, &suspended, &support)
 		if err != nil {
 			return err
 		}
-		if !ok {
+		if !ok || support && (rbac.SupportDenied(module, action) || len(cand) == 2 && rbac.SupportDenied(cand[1], action)) {
 			return ErrForbidden
 		}
 		if suspended {
@@ -493,7 +496,12 @@ func (s *Service) Accept(ctx context.Context, cl auth.Claims, token string) (uui
 		if err != nil || tag.RowsAffected() != 1 {
 			return errors.Join(err, ErrNotFound)
 		}
-		if _, err = tx.Exec(ctx, `INSERT INTO company_members (company_id, account_id, role_id) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, companyID, cl.Account, roleID); err != nil {
+		if _, err = tx.Exec(ctx, `SELECT purge_support($1)`, cl.Account); err != nil {
+			return err
+		}
+		// Undangan mengubah akses dukungan yang sedang berjalan menjadi anggota tetap.
+		if _, err = tx.Exec(ctx, `INSERT INTO company_members (company_id, account_id, role_id) VALUES ($1,$2,$3)
+			ON CONFLICT (company_id, account_id) DO UPDATE SET role_id = EXCLUDED.role_id, support_until = NULL WHERE company_members.support_until IS NOT NULL`, companyID, cl.Account, roleID); err != nil {
 			return err
 		}
 		return activity.Log(ctx, tx, companyID, cl.Account, "member.join", "member", cl.Account.String(), map[string]any{})
@@ -553,7 +561,7 @@ func (s *Service) SetPlatforms(ctx context.Context, cl auth.Claims, target uuid.
 func (s *Service) ensureAnotherOwner(ctx context.Context, tx pgx.Tx, company, leaving uuid.UUID) error {
 	var n int
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM company_members m JOIN roles r ON r.id = m.role_id
-		WHERE m.company_id = $1 AND r.key = 'owner' AND m.account_id <> $2`, company, leaving).Scan(&n); err != nil {
+		WHERE m.company_id = $1 AND r.key = 'owner' AND m.account_id <> $2 AND m.support_until IS NULL`, company, leaving).Scan(&n); err != nil {
 		return err
 	}
 	if n == 0 {

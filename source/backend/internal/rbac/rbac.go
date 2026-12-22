@@ -91,6 +91,11 @@ func Candidates(module, path string) []string {
 	return append([]string{module}, children(module)...)
 }
 
+// SupportDenied: akses dukungan sementara tidak boleh meninggalkan akses tetap (anggota, peran, kunci API, webhook).
+func SupportDenied(module, action string) bool {
+	return action != "view" && (module == "members" || strings.HasPrefix(module, "members.") || module == "settings.api")
+}
+
 type pathKey struct{}
 
 func WithPath(ctx context.Context, p string) context.Context { return context.WithValue(ctx, pathKey{}, p) }

@@ -1,8 +1,9 @@
 import type { Key } from '#lib/i18n/index.svelte.ts';
 
 // Keterangan tiap menu ada di kamus dengan kunci `d.<label>`.
+// operator: 'any' = semua tingkat akses platform, 'whole' = super dan platform saja.
 // Menu per modul: item tersembunyi bila pengguna tidak punya izin `view` modulnya.
-export type MenuItem = { href: string; icon: string; label: Key; module?: string; operator?: boolean; owner?: boolean };
+export type MenuItem = { href: string; icon: string; label: Key; module?: string; operator?: 'any' | 'whole'; owner?: boolean };
 export const menu: { icon: string; label: Key; items: MenuItem[] }[] = [
 	{ icon: 'house', label: 'nav.dashboard', items: [{ href: '/', icon: 'house', label: 'nav.dashboard' }] },
 	{
@@ -92,7 +93,7 @@ export const menu: { icon: string; label: Key; items: MenuItem[] }[] = [
 			{ href: '/reports/custom', icon: 'layout-template', label: 'nav.customReports', module: 'reports.financial' }
 		]
 	},
-	{ icon: 'building-2', label: 'nav.operator', items: [{ href: '/operator', icon: 'building-2', label: 'nav.operator', operator: true }] },
+	{ icon: 'building-2', label: 'nav.operator', items: [{ href: '/operator', icon: 'building-2', label: 'nav.operator', operator: 'any' }] },
 	{
 		icon: 'settings',
 		label: 'nav.settings',
@@ -107,7 +108,7 @@ export const menu: { icon: string; label: Key; items: MenuItem[] }[] = [
 			{ href: '/settings/api', icon: 'key-round', label: 'nav.api', module: 'settings.api' },
 			{ href: '/settings/members', icon: 'user-cog', label: 'nav.members', module: 'members.users' },
 			{ href: '/settings/activity', icon: 'history', label: 'nav.activity', module: 'audit' },
-			{ href: '/settings/whitelabel', icon: 'palette', label: 'nav.whitelabel', operator: true },
+			{ href: '/settings/whitelabel', icon: 'palette', label: 'nav.whitelabel', operator: 'whole' },
 			{ href: '/settings/danger', icon: 'triangle-alert', label: 'nav.danger', owner: true }
 		]
 	}

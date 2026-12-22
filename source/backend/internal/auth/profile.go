@@ -19,12 +19,13 @@ import (
 // Permissions returns the caller's role key and effective permissions in the active company.
 func (s *Service) Permissions(ctx context.Context, c Claims) (role string, perms []map[string]string, err error) {
 	perms = []map[string]string{}
+	var support bool
 	if c.Company == uuid.Nil {
 		return "", perms, nil
 	}
 	// roles/role_permissions are tenant tables (RLS): read inside the company transaction.
 	err = db.WithCompany(ctx, s.pool, c.Company, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT r.key, p.module, p.action FROM company_members m JOIN roles r ON r.id = m.role_id
+		rows, err := tx.Query(ctx, `SELECT r.key, p.module, p.action, m.support_until IS NOT NULL FROM company_members m JOIN roles r ON r.id = m.role_id
 			LEFT JOIN role_permissions p ON p.role_id = r.id WHERE m.company_id = $1 AND m.account_id = $2
 			AND ($3::text = '' OR $3 = ANY(m.platforms))`, c.Company, c.Account, rbac.PlatformCtx(ctx))
 		if err != nil {
@@ -33,7 +34,7 @@ func (s *Service) Permissions(ctx context.Context, c Claims) (role string, perms
 		defer rows.Close()
 		for rows.Next() {
 			var mod, act *string
-			if err = rows.Scan(&role, &mod, &act); err != nil {
+			if err = rows.Scan(&role, &mod, &act, &support); err != nil {
 				return err
 			}
 			if mod != nil {
@@ -50,6 +51,9 @@ func (s *Service) Permissions(ctx context.Context, c Claims) (role string, perms
 	for _, p := range rbac.Effective(raw) {
 		if p.Module == "settings.billing" && s.cfg.BillingOff() {
 			continue // menu langganan disembunyikan
+		}
+		if support && rbac.SupportDenied(p.Module, p.Action) {
+			continue
 		}
 		perms = append(perms, map[string]string{"module": p.Module, "action": p.Action})
 	}

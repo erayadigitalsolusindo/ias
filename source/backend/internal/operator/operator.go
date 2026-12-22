@@ -48,9 +48,10 @@ type Service struct{ pool *pgxpool.Pool }
 
 func New(pool *pgxpool.Pool) *Service { return &Service{pool: pool} }
 
+// IsOperator: akses ke seluruh instalasi (super atau platform); pengelola organisasi tidak termasuk.
 func (s *Service) IsOperator(ctx context.Context, account uuid.UUID) (ok bool, err error) {
-	err = s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM platform_operators WHERE account_id = $1)`, account).Scan(&ok)
-	return
+	level, _, err := auth.OperatorAccess(ctx, s.pool, account)
+	return level == "super" || level == "platform", err
 }
 
 type CompanyRow struct {
@@ -64,10 +65,12 @@ type CompanyRow struct {
 	SuspendedAt  *time.Time `json:"suspended_at"`
 }
 
-func (s *Service) Companies(ctx context.Context) ([]CompanyRow, error) {
+// Companies: org nil = semua organisasi.
+func (s *Service) Companies(ctx context.Context, org *uuid.UUID) ([]CompanyRow, error) {
 	rows, err := s.pool.Query(ctx, `SELECT c.id, c.name, o.name, c.created_at, c.suspended_at,
 		(SELECT count(*) FROM company_members m WHERE m.company_id = c.id)
-		FROM companies c JOIN organizations o ON o.id = c.organization_id ORDER BY c.created_at DESC LIMIT $1`, maxCompanies)
+		FROM companies c JOIN organizations o ON o.id = c.organization_id
+		WHERE $2::uuid IS NULL OR c.organization_id = $2 ORDER BY c.created_at DESC LIMIT $1`, maxCompanies, org)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +96,8 @@ func (s *Service) Companies(ctx context.Context) ([]CompanyRow, error) {
 }
 
 // SetSuspended suspends or reactivates a company; the audit row is written in the same transaction.
-func (s *Service) SetSuspended(ctx context.Context, op, company uuid.UUID, suspend bool, reason string) error {
+// org terisi = pengelola organisasi: hanya perusahaan di organisasinya, dan tidak bisa membuka penangguhan oleh platform.
+func (s *Service) SetSuspended(ctx context.Context, op uuid.UUID, org *uuid.UUID, company uuid.UUID, suspend bool, reason string) error {
 	reason = strings.TrimSpace(reason)
 	if suspend && (reason == "" || len(reason) > 500) {
 		return ErrInvalid
@@ -103,12 +107,20 @@ func (s *Service) SetSuspended(ctx context.Context, op, company uuid.UUID, suspe
 		return err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
-	tag, err := tx.Exec(ctx, `UPDATE companies SET suspended_at = CASE WHEN $2 THEN COALESCE(suspended_at, now()) ELSE NULL END WHERE id = $1`, company, suspend)
-	if err != nil {
+	var byPlatform bool
+	err = tx.QueryRow(ctx, `SELECT suspended_at IS NOT NULL AND NOT suspended_by_org FROM companies
+		WHERE id = $1 AND ($2::uuid IS NULL OR organization_id = $2) FOR UPDATE`, company, org).Scan(&byPlatform)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
 		return err
 	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
+	if org != nil && byPlatform {
+		return ErrForbidden
+	}
+	if _, err = tx.Exec(ctx, `UPDATE companies SET suspended_at = CASE WHEN $2 THEN COALESCE(suspended_at, now()) END, suspended_by_org = $3 WHERE id = $1`,
+		company, suspend, suspend && org != nil); err != nil {
+		return err
 	}
 	action := "company.activate"
 	if suspend {
@@ -256,7 +268,7 @@ type TenantRow struct {
 }
 
 // Tenants lists organizations with their subscription and usage counts (metadata only).
-func (s *Service) Tenants(ctx context.Context) (out []TenantRow, err error) {
+func (s *Service) Tenants(ctx context.Context, org *uuid.UUID) (out []TenantRow, err error) {
 	rows, err := s.pool.Query(ctx, `SELECT o.id, o.name, o.created_at,
 		(SELECT count(*) FROM companies c WHERE c.organization_id = o.id),
 		(SELECT count(*) FROM memberships m WHERE m.organization_id = o.id),
@@ -264,7 +276,7 @@ func (s *Service) Tenants(ctx context.Context) (out []TenantRow, err error) {
 		FROM organizations o
 		LEFT JOIN subscriptions s ON s.organization_id = o.id
 		LEFT JOIN plans p ON p.id = s.plan_id
-		ORDER BY o.created_at DESC LIMIT $1`, maxCompanies)
+		WHERE $2::uuid IS NULL OR o.id = $2 ORDER BY o.created_at DESC LIMIT $1`, maxCompanies, org)
 	if err != nil {
 		return nil, err
 	}
@@ -284,12 +296,14 @@ type AuditRow struct {
 	At      time.Time       `json:"at"`
 }
 
-func (s *Service) Audit(ctx context.Context, limit int) (out []AuditRow, err error) {
+// Audit: pengelola organisasi hanya melihat tindakan atas perusahaan di organisasinya.
+func (s *Service) Audit(ctx context.Context, org *uuid.UUID, limit int) (out []AuditRow, err error) {
 	if limit < 1 || limit > 200 {
 		limit = 100
 	}
 	rows, err := s.pool.Query(ctx, `SELECT l.id, a.email, l.action, l.target, l.detail, l.at FROM operator_audit l
-		LEFT JOIN accounts a ON a.id = l.account_id ORDER BY l.id DESC LIMIT $1`, limit)
+		LEFT JOIN accounts a ON a.id = l.account_id
+		WHERE $2::uuid IS NULL OR l.target IN (SELECT id::text FROM companies WHERE organization_id = $2) ORDER BY l.id DESC LIMIT $1`, limit, org)
 	if err != nil {
 		return nil, err
 	}
@@ -315,36 +329,61 @@ func (h *Handler) Routes(r chi.Router) {
 	r.Get("/api/brand/favicon", func(w http.ResponseWriter, r *http.Request) { h.brandImage(w, r, "favicon") })
 	r.Get("/api/brand/login-bg", func(w http.ResponseWriter, r *http.Request) { h.brandImage(w, r, "login_bg") })
 	r.Route("/api/operator", func(r chi.Router) {
-		r.Use(h.auth.RequireAuth, h.RequireOperator)
-		r.Get("/me", func(w http.ResponseWriter, _ *http.Request) { write(w, 200, map[string]bool{"operator": true}) })
+		r.Use(h.auth.RequireAuth, h.requireAccess)
 		r.Get("/companies", h.companies)
 		r.Post("/companies/{id}/suspend", func(w http.ResponseWriter, r *http.Request) { h.suspend(w, r, true) })
 		r.Post("/companies/{id}/activate", func(w http.ResponseWriter, r *http.Request) { h.suspend(w, r, false) })
-		r.Get("/plans", h.plans)
-		r.Post("/plans", h.savePlan)
-		r.Put("/plans/{id}", h.savePlan)
 		r.Get("/tenants", h.tenants)
 		r.Get("/audit", h.audit)
-		r.Put("/brand", h.saveBrand)
-		r.Get("/tax", h.taxRows)
-		r.Post("/tax/{table}/{id}/verification", h.taxVerify)
+		r.Group(func(r chi.Router) { // seluruh instalasi: pengelola organisasi ditolak
+			r.Use(requireWhole)
+			r.Get("/me", func(w http.ResponseWriter, _ *http.Request) { write(w, 200, map[string]bool{"operator": true}) })
+			r.Get("/plans", h.plans)
+			r.Post("/plans", h.savePlan)
+			r.Put("/plans/{id}", h.savePlan)
+			r.Put("/brand", h.saveBrand)
+			r.Get("/tax", h.taxRows)
+			r.Post("/tax/{table}/{id}/verification", h.taxVerify)
+			r.Get("/access", h.accessList)
+			r.Post("/access", h.grantAccess)
+			r.Delete("/access/{id}", h.revokeAccess)
+		})
 	})
 }
 
-// RequireOperator must run after RequireAuth. The role is checked in the DB on every request (revocation is immediate).
-func (h *Handler) RequireOperator(next http.Handler) http.Handler {
+type accessKey struct{}
+
+type access struct {
+	level string
+	org   *uuid.UUID // nil = seluruh instalasi
+}
+
+func accessOf(r *http.Request) access { a, _ := r.Context().Value(accessKey{}).(access); return a }
+
+func requireWhole(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ok, err := h.svc.IsOperator(r.Context(), auth.AccountID(r.Context()))
+		if l := accessOf(r).level; l != "super" && l != "platform" {
+			write(w, 403, map[string]string{"error": "forbidden"})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// requireAccess must run after RequireAuth. The role is checked in the DB on every request (revocation is immediate).
+func (h *Handler) requireAccess(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		level, org, err := auth.OperatorAccess(r.Context(), h.svc.pool, auth.AccountID(r.Context()))
 		if err != nil {
 			slog.Error("operator", "err", err)
 			write(w, 500, map[string]string{"error": "server_error"})
 			return
 		}
-		if !ok {
+		if level == "" {
 			write(w, 403, map[string]string{"error": "forbidden"})
 			return
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), accessKey{}, access{level, org})))
 	})
 }
 
@@ -356,7 +395,7 @@ func write(w http.ResponseWriter, code int, v any) {
 }
 
 func (h *Handler) companies(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.Companies(r.Context())
+	l, err := h.svc.Companies(r.Context(), accessOf(r).org)
 	if err != nil {
 		slog.Error("operator", "err", err)
 		write(w, 500, map[string]string{"error": "server_error"})
@@ -402,6 +441,12 @@ func (h *Handler) planErr(w http.ResponseWriter, err error) {
 		write(w, 404, map[string]string{"error": "not_found"})
 	case errors.Is(err, ErrInvalid):
 		write(w, 400, map[string]string{"error": "invalid_input"})
+	case errors.Is(err, ErrForbidden):
+		write(w, 403, map[string]string{"error": "forbidden"})
+	case errors.Is(err, ErrNoAccount):
+		write(w, 422, map[string]string{"error": "ACCOUNT_NOT_REGISTERED"})
+	case errors.Is(err, ErrNotMember):
+		write(w, 422, map[string]string{"error": "NOT_IN_ORGANIZATION"})
 	case errors.Is(err, ErrConflict):
 		write(w, 409, map[string]string{"error": "conflict"})
 	default:
@@ -411,7 +456,7 @@ func (h *Handler) planErr(w http.ResponseWriter, err error) {
 }
 
 func (h *Handler) tenants(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.Tenants(r.Context())
+	l, err := h.svc.Tenants(r.Context(), accessOf(r).org)
 	if err != nil {
 		slog.Error("operator", "err", err)
 		write(w, 500, map[string]string{"error": "server_error"})
@@ -421,7 +466,7 @@ func (h *Handler) tenants(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) audit(w http.ResponseWriter, r *http.Request) {
-	l, err := h.svc.Audit(r.Context(), 200)
+	l, err := h.svc.Audit(r.Context(), accessOf(r).org, 200)
 	if err != nil {
 		slog.Error("operator", "err", err)
 		write(w, 500, map[string]string{"error": "server_error"})
@@ -438,13 +483,15 @@ func (h *Handler) suspend(w http.ResponseWriter, r *http.Request, suspend bool) 
 	if err != nil || suspend && json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in) != nil {
 		err = ErrInvalid
 	} else {
-		err = h.svc.SetSuspended(r.Context(), auth.AccountID(r.Context()), id, suspend, in.Reason)
+		err = h.svc.SetSuspended(r.Context(), auth.AccountID(r.Context()), accessOf(r).org, id, suspend, in.Reason)
 	}
 	switch {
 	case err == nil:
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, ErrNotFound):
 		write(w, 404, map[string]string{"error": "not_found"})
+	case errors.Is(err, ErrForbidden):
+		write(w, 403, map[string]string{"error": "forbidden"})
 	case errors.Is(err, ErrInvalid):
 		write(w, 400, map[string]string{"error": "invalid_input"})
 	default:

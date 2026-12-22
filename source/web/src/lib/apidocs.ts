@@ -24,7 +24,7 @@ export const REQUIRED: Record<string, string> = {
 	OrderInput: 'supplier_id date lines', BillInput: 'supplier_id date lines', PaymentInput: 'kind date cash_account_id amount', ExpenseInput: 'date expense_account_id cash_account_id amount',
 	PartnerInput: 'kind code name', AccountInput: 'code name class', CostCenterInput: 'code name kind', ImportInput: 'type content',
 	AssetInput: 'name acquired_on cost life_months method', AssetSettings: 'asset_account_id accum_account_id depr_expense_account_id gain_loss_account_id', DisposeInput: 'date', FiscalGroupRow: 'code life_years',
-	PrepaymentInput: 'name start_on months amount prepaid_account_id expense_account_id', BankEntryInput: 'date amount cash_account_id account_id', TransferInput: 'date amount from_account_id to_account_id',
+	AccessInput: 'email level', SupportInput: 'company_id reason', PrepaymentInput: 'name start_on months amount prepaid_account_id expense_account_id', BankEntryInput: 'date amount cash_account_id account_id', TransferInput: 'date amount from_account_id to_account_id',
 	ReconInput: 'account_id as_of statement_balance', OpeningCashInput: 'date amount', SubscribeInput: 'plan_id months', CompanyInput: 'name', KeyInput: 'name scopes', EndpointInput: 'url events',
 	SalesSettings: 'ar_account_id revenue_account_id', PurchaseSettings: 'ap_account_id expense_account_id', InventorySettings: 'valuation', PayrollSettings: 'salary_account_id pph21_account_id cash_account_id',
 	TERInput: 'category min rate', PayrollLineInput: 'employee_id gross', EmployeeInput: 'code name ptkp_status', HonorariumInput: 'date kind recipient gross', PPh26Input: 'date recipient gross', A1Input: 'year issue_date signer_name',
