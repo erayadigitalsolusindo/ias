@@ -110,6 +110,39 @@ body {
 	--color-orange-700: #6aa3f0;
 }
 
+/* Whitelabel: warna merek (--brand, brand.svelte.ts) menggantikan skala biru. Terang/gelap tiap tingkat mengikuti skala bawaan di atas,
+   dan warna tombol dibatasi supaya tulisan putih tetap terbaca. */
+:root[data-brand] {
+	--color-primary-50: oklch(from var(--brand) 0.97 min(c, 0.015) h);
+	--color-primary-100: oklch(from var(--brand) 0.955 min(c, 0.025) h);
+	--color-primary-200: oklch(from var(--brand) 0.895 min(c, 0.05) h);
+	--color-primary-300: oklch(from var(--brand) 0.86 min(c, 0.07) h);
+	--color-primary-400: oklch(from var(--brand) 0.7 min(c, 0.12) h);
+	--color-primary-500: oklch(from var(--brand) 0.565 c h);
+	--color-primary-600: oklch(from var(--brand) min(l, 0.52) c h);
+	--color-primary-700: oklch(from var(--brand) calc(min(l, 0.52) * 0.91) c h);
+	--color-primary-800: oklch(from var(--brand) calc(min(l, 0.52) * 0.84) c h);
+	--color-primary-900: oklch(from var(--brand) calc(min(l, 0.52) * 0.72) min(c, 0.12) h);
+	--color-primary-950: oklch(from var(--brand) 0.28 min(c, 0.07) h);
+	--color-primary-hover: var(--color-primary-800);
+	--color-primary-transparent: var(--color-primary-50);
+	--shadow-glow-primary: 0 8px 24px -6px color-mix(in srgb, var(--color-primary-600) 35%, transparent);
+	--color-orange-50: var(--color-primary-50);
+	--color-orange-500: var(--color-primary-500);
+	--color-orange-600: var(--color-primary-600);
+	--color-orange-700: var(--color-primary-700);
+}
+:root[data-brand][data-theme='dark'] {
+	--color-primary-50: oklch(from var(--brand) 0.25 min(c, 0.05) h);
+	--color-primary-100: oklch(from var(--brand) 0.31 min(c, 0.07) h);
+	--color-primary-200: oklch(from var(--brand) 0.39 min(c, 0.1) h);
+	--color-primary-300: oklch(from var(--brand) 0.52 min(c, 0.13) h);
+	--color-primary-800: oklch(from var(--brand) 0.62 c h);
+	--color-primary-900: oklch(from var(--brand) 0.81 min(c, 0.09) h);
+	--color-orange-600: oklch(from var(--brand) 0.62 c h);
+	--color-orange-700: oklch(from var(--brand) 0.71 min(c, 0.13) h);
+}
+
 /* Cetak selalu di kertas putih: mode gelap kembali ke skala warna terang. */
 @media print {
 	:root[data-theme='dark'] {
@@ -130,6 +163,9 @@ body {
 		--surface-raised: #fff;
 		--surface-sunken: #fff;
 		--color-primary-900: #1b3e5e;
+	}
+	:root[data-brand][data-theme='dark'] {
+		--color-primary-900: oklch(from var(--brand) calc(min(l, 0.52) * 0.72) min(c, 0.12) h);
 	}
 	:root[data-theme='dark'] :is(h1, h2, h3, h4) {
 		color: #1e293b !important;

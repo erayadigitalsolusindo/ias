@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { locales, t, te } from '#lib/i18n/index.svelte.ts';
+	import { appName, brand } from '#lib/brand.svelte.ts';
 	import { menu } from '#lib/menu.ts';
 	import { notify } from '#lib/alerts.svelte.ts';
 	import { enterFull } from '#lib/fullscreen.ts';
@@ -38,22 +39,22 @@
 	}
 </script>
 
-<svelte:head><title>{t('login.heading')}</title></svelte:head>
+<svelte:head><title>{brand.name || t('login.heading')}</title></svelte:head>
 
 <div class="grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
 	<!-- Kiri: panel merek -->
 	<section class="brand relative hidden flex-col justify-center gap-8 overflow-hidden px-12 py-10 text-[#fff]/80 lg:flex">
 		<div class="dots absolute inset-0" aria-hidden="true"></div>
-		<div class="blob -left-24 -top-24 size-96 bg-[#3b7cb4]/40" aria-hidden="true"></div>
-		<div class="blob -bottom-24 -right-24 size-96 bg-[#6fa5dc]/25" style="animation-delay:-6s" aria-hidden="true"></div>
+		<div class="blob -left-24 -top-24 size-96 bg-primary-500/40" aria-hidden="true"></div>
+		<div class="blob -bottom-24 -right-24 size-96 bg-primary-400/25" style="animation-delay:-6s" aria-hidden="true"></div>
 		{#each floats as [n, l, tp, size, d, dur] (n)}<i class="icon-{n} float" style="left:{l}%;top:{tp}%;font-size:{size}px;animation-delay:{d}s;animation-duration:{dur}s" aria-hidden="true"></i>{/each}
 
 		<div class="rise relative" style="animation-delay:.2s">
-			<h2 class="mb-3 text-[clamp(1.7rem,2.8vw,2.6rem)] font-extrabold leading-[1.15] text-[#fff]">{t('login.promo.headline')}</h2>
-			<p class="mb-7 text-[15px] leading-relaxed">{t('login.promo.body')}</p>
+			<h2 class="mb-3 text-[clamp(1.7rem,2.8vw,2.6rem)] font-extrabold leading-[1.15] text-[#fff]">{brand.headline || t('login.promo.headline')}</h2>
+			<p class="mb-7 text-[15px] leading-relaxed">{brand.tagline || t('login.promo.body')}</p>
 			<div class="rounded-lg border border-[#fff]/10 bg-[#fff]/[0.06] px-5 py-4">
 				<div class="flex items-center gap-2 text-[13px] font-semibold text-[#fff]"><span class="dot"></span>{t('login.promo.card')}</div>
-				<svg class="my-2.5 block h-[66px] w-full" viewBox="0 0 400 66" preserveAspectRatio="none" fill="none" stroke="#9cc8f5" stroke-width="2" aria-hidden="true"><path d={trend} stroke-opacity="0.3" /><path class="run" d={trend} pathLength="100" /></svg>
+				<svg class="my-2.5 block h-[66px] w-full" viewBox="0 0 400 66" preserveAspectRatio="none" fill="none" stroke="var(--lite)" stroke-width="2" aria-hidden="true"><path d={trend} stroke-opacity="0.3" /><path class="run" d={trend} pathLength="100" /></svg>
 				<div class="grid grid-cols-3 gap-3">
 					{#each stats as [n, key] (key)}<div><b class="block text-2xl tabular-nums text-[#fff]">{n}</b><span class="text-xs">{t(key)}</span></div>{/each}
 				</div>
@@ -61,7 +62,7 @@
 		</div>
 
 		<ul class="rise relative grid gap-x-6 gap-y-2.5 text-[13px] text-[#fff] xl:grid-cols-2" style="animation-delay:.4s">
-			{#each points as key (key)}<li class="flex items-start gap-2"><i class="icon-circle-check mt-0.5 shrink-0 text-[15px] text-[#9cc8f5]"></i>{t(key)}</li>{/each}
+			{#each points as key (key)}<li class="flex items-start gap-2"><i class="icon-circle-check mt-0.5 shrink-0 text-[15px] text-[var(--lite)]"></i>{t(key)}</li>{/each}
 		</ul>
 	</section>
 
@@ -70,8 +71,8 @@
 		<div class="blob -right-20 -top-20 size-72 bg-primary-400/15" aria-hidden="true"></div>
 		<div class="blob -bottom-24 -left-24 size-80 bg-primary-400/20" style="animation-delay:-7s" aria-hidden="true"></div>
 		<div class="rise relative w-full max-w-[400px]">
-			<h1 class="text-center text-[26px] font-bold text-slate-900">{t('login.heading')}</h1>
-			<img src="/logo.webp" alt="Intelligent Accounting System" class="logo mx-auto -mb-1 w-44 lg:-mb-2 lg:-mt-1 lg:w-64" />
+			<h1 class="text-center text-[26px] font-bold text-slate-900">{brand.name || t('login.heading')}</h1>
+			<img src={brand.logo || '/logo.webp'} alt={appName()} class="logo mx-auto {brand.logo ? 'my-4 h-24 w-64 object-contain' : '-mb-1 w-44 lg:-mb-2 lg:-mt-1 lg:w-64'}" />
 			<p class="text-center text-sm text-slate-500">{t('login.lead')}</p>
 
 			{#await eraya then on}
@@ -134,13 +135,13 @@
 </div>
 
 <style>
-	/* Panel ini selalu gelap di kedua tema, jadi warnanya tetap. */
-	.brand { background: radial-gradient(80% 60% at 100% 0%, rgb(111 165 220 / 0.3), transparent 65%), radial-gradient(60% 50% at 0% 100%, rgb(59 124 180 / 0.45), transparent 70%), #12293f; }
+	/* Panel ini selalu gelap di kedua tema: primary-400/500/950 tidak dibalik mode gelap (app.css). */
+	.brand { --lite: color-mix(in srgb, var(--color-primary-400) 70%, #fff); background: radial-gradient(80% 60% at 100% 0%, color-mix(in srgb, var(--color-primary-400) 30%, transparent), transparent 65%), radial-gradient(60% 50% at 0% 100%, color-mix(in srgb, var(--color-primary-500) 45%, transparent), transparent 70%), var(--color-primary-950); }
 	.dots { background: radial-gradient(rgb(255 255 255 / 0.14) 1.2px, transparent 1.6px) 0 0 / 22px 22px; mask-image: radial-gradient(90% 80% at 50% 50%, #000 30%, transparent 100%); }
 	.side { background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--color-primary-400) 22%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px, linear-gradient(160deg, var(--color-primary-50), var(--color-white) 55%); }
 	.blob { position: absolute; pointer-events: none; border-radius: 999px; filter: blur(64px); animation: drift 14s ease-in-out infinite alternate; }
 	.float { position: absolute; pointer-events: none; color: rgb(255 255 255 / 0.1); animation: float ease-in-out infinite alternate; }
-	.dot { width: 8px; height: 8px; border-radius: 99px; background: #9cc8f5; animation: pulse 1.8s infinite; }
+	.dot { width: 8px; height: 8px; border-radius: 99px; background: var(--lite); animation: pulse 1.8s infinite; }
 	.run { stroke-dasharray: 14 86; stroke-linecap: round; animation: run 5s linear infinite; }
 	.rise { animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 	@keyframes drift { to { transform: translate(50px, 40px) scale(1.15); } }

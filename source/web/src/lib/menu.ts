@@ -107,6 +107,7 @@ export const menu: { icon: string; label: Key; items: MenuItem[] }[] = [
 			{ href: '/settings/api', icon: 'key-round', label: 'nav.api', module: 'settings.api' },
 			{ href: '/settings/members', icon: 'user-cog', label: 'nav.members', module: 'members.users' },
 			{ href: '/settings/activity', icon: 'history', label: 'nav.activity', module: 'audit' },
+			{ href: '/settings/whitelabel', icon: 'palette', label: 'nav.whitelabel', operator: true },
 			{ href: '/settings/danger', icon: 'triangle-alert', label: 'nav.danger', owner: true }
 		]
 	}

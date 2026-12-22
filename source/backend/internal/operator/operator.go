@@ -310,6 +310,9 @@ type Handler struct {
 func NewHandler(svc *Service, a *auth.Handler) *Handler { return &Handler{svc: svc, auth: a} }
 
 func (h *Handler) Routes(r chi.Router) {
+	r.Get("/api/brand", h.brand)
+	r.Get("/api/brand/logo", func(w http.ResponseWriter, r *http.Request) { h.brandImage(w, r, false) })
+	r.Get("/api/brand/favicon", func(w http.ResponseWriter, r *http.Request) { h.brandImage(w, r, true) })
 	r.Route("/api/operator", func(r chi.Router) {
 		r.Use(h.auth.RequireAuth, h.RequireOperator)
 		r.Get("/me", func(w http.ResponseWriter, _ *http.Request) { write(w, 200, map[string]bool{"operator": true}) })
@@ -321,6 +324,7 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Put("/plans/{id}", h.savePlan)
 		r.Get("/tenants", h.tenants)
 		r.Get("/audit", h.audit)
+		r.Put("/brand", h.saveBrand)
 		r.Get("/tax", h.taxRows)
 		r.Post("/tax/{table}/{id}/verification", h.taxVerify)
 	})

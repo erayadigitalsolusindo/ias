@@ -1,10 +1,11 @@
 // Latar 3D meja kerja (Three.js): ruang rapat kantor. Presenter menunjuk grafik pertumbuhan di layar, peserta menyimak,
-// satu orang tertidur dengan huruf ZzzZ melayang. Terang = siang dengan langit kota; gelap = malam, ruangan sudah kosong kecuali yang tertidur, layar menampilkan logo IAS.
+// satu orang tertidur dengan huruf ZzzZ melayang. Terang = siang dengan langit kota; gelap = malam, ruangan sudah kosong kecuali yang tertidur, layar menampilkan logo aplikasi.
 // Dimuat dengan import dinamis dari EmptyBg.svelte supaya tidak membebani halaman lain.
 import {
 	AmbientLight, BoxGeometry, CanvasTexture, CapsuleGeometry, CircleGeometry, Color, CylinderGeometry, DirectionalLight, Group, HemisphereLight, Mesh, MeshBasicMaterial,
 	MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PointLight, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3, WebGLRenderer
 } from 'three';
+import { brand } from '#lib/brand.svelte.ts';
 
 // Pemandangan kota di jendela: dua lapis gedung; siang langit biru, malam jendela gedung menyala acak.
 const UV_VERT = `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`;
@@ -104,7 +105,7 @@ function presenter(l: Look) {
 }
 
 // Layar presentasi digambar di kanvas. Siang: grafik yang batangnya tumbuh tiap siklus lalu diam (kanvas hanya digambar ulang saat tumbuh).
-// Malam: rapat sudah bubar, layar menampilkan logo IAS.
+// Malam: rapat sudah bubar, layar menampilkan logo aplikasi.
 function chartScreen(dark: boolean) {
 	const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 576;
 	const c = cv.getContext('2d')!, tex = new CanvasTexture(cv); tex.colorSpace = SRGBColorSpace;
@@ -133,12 +134,12 @@ function chartScreen(dark: boolean) {
 		c.fillStyle = bgr; c.fillRect(0, 0, 1024, 576); tex.needsUpdate = true;
 		const img = new Image();
 		img.onload = () => {
-			const w = 780, h = (w * img.naturalHeight) / img.naturalWidth;
+			const k = Math.min(780 / img.naturalWidth, 440 / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
 			// Garis tepi putih seperti logo di header mode gelap (app.css .logo).
 			c.filter = 'drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 0 24px rgba(120,180,255,.6))';
 			c.drawImage(img, 512 - w / 2, 288 - h / 2, w, h); c.filter = 'none'; tex.needsUpdate = true;
 		};
-		img.src = '/logo.webp';
+		img.src = brand.logo || '/logo.webp';
 	}
 	if (dark) logo(); else draw(0);
 	const g = new Group();

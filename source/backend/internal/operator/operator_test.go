@@ -1,8 +1,12 @@
 package operator
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
+	"image"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +18,7 @@ import (
 	"github.com/google/uuid"
 
 	"siak/internal/auth"
+	"siak/internal/brand"
 	"siak/internal/company"
 	"siak/internal/config"
 	"siak/internal/db"
@@ -101,6 +106,38 @@ func TestOperatorFlow(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), bCl.Company.String()) {
 		t.Fatalf("operator list %d %s", rec.Code, rec.Body)
 	}
+	// whitelabel: dibaca tanpa login, diubah hanya oleh operator; gambar yang tidak dikirim tetap, "" menghapus
+	defer owner.Exec(ctx, `UPDATE app_brand SET name='', color='', headline='', tagline='', logo=NULL, favicon=NULL`) //nolint:errcheck
+	var pic bytes.Buffer
+	must(png.Encode(&pic, image.NewNRGBA(image.Rect(0, 0, 4, 2))))
+	full := `{"name":"Buku Klien","color":"#c0392b","headline":"H","tagline":"T","logo":"` + base64.StdEncoding.EncodeToString(pic.Bytes()) + `"}`
+	if c := call(bTok, "PUT", "/api/operator/brand", full).Code; c != 403 {
+		t.Fatalf("non-operator brand got %d", c)
+	}
+	if rec := call(opTok, "PUT", "/api/operator/brand", full); rec.Code != 200 {
+		t.Fatalf("brand %d %s", rec.Code, rec.Body)
+	}
+	if rec := call("", "GET", "/api/brand", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Buku Klien") {
+		t.Fatalf("public brand %d %s", rec.Code, rec.Body)
+	}
+	if n := brand.Name(ctx, pool); n != "Buku Klien" {
+		t.Fatalf("mail name %q", n)
+	}
+	if rec := call(opTok, "PUT", "/api/operator/brand", `{}`); rec.Code != 200 {
+		t.Fatalf("reset text %d", rec.Code)
+	}
+	if rec := call("", "GET", "/api/brand/logo", ""); rec.Code != 200 || !bytes.Equal(rec.Body.Bytes(), pic.Bytes()) {
+		t.Fatalf("logo lost when not sent: %d", rec.Code)
+	}
+	if rec := call(opTok, "PUT", "/api/operator/brand", `{"logo":""}`); rec.Code != 200 {
+		t.Fatalf("remove logo %d", rec.Code)
+	}
+	if rec := call("", "GET", "/api/brand/logo", ""); rec.Code != 404 {
+		t.Fatalf("logo after removal %d", rec.Code)
+	}
+	if n := brand.Name(ctx, pool); n != brand.DefaultName {
+		t.Fatalf("default name %q", n)
+	}
 	// verifikasi aturan pajak: hanya operator; tercatat di audit; dikembalikan ke needs_review sesudahnya
 	_, codes, err := svc.TaxRows(ctx)
 	must(err)
@@ -180,6 +217,29 @@ func TestOperatorFlow(t *testing.T) {
 		if _, err := pool.Exec(ctx, q); err == nil {
 			t.Fatalf("siak_app allowed: %s", q)
 		}
+	}
+}
+
+func TestBrandInput(t *testing.T) {
+	pic := func(w, h int) *[]byte {
+		var b bytes.Buffer
+		if err := png.Encode(&b, image.NewNRGBA(image.Rect(0, 0, w, h))); err != nil {
+			t.Fatal(err)
+		}
+		v := b.Bytes()
+		return &v
+	}
+	svg := []byte(`<svg onload="alert(1)"/>`)
+	for n, in := range map[string]BrandInput{
+		"name": {Name: strings.Repeat("a", 41)}, "nul": {Headline: "a\x00b"}, "css": {Color: "red;}"}, "svg": {Logo: &svg}, "big": {Logo: pic(601, 10)},
+	} {
+		if err := in.normalize(); !errors.Is(err, ErrInvalid) {
+			t.Errorf("%s accepted: %v", n, err)
+		}
+	}
+	ok := BrandInput{Name: " Buku\r\nKlien ", Color: "#C0392B", Logo: pic(600, 200), Favicon: &[]byte{}}
+	if err := ok.normalize(); err != nil || ok.Name != "Buku Klien" || ok.Color != "#c0392b" {
+		t.Fatalf("%v %+v", err, ok)
 	}
 }
 

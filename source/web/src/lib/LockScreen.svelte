@@ -47,7 +47,7 @@
 			<p class="flex items-center justify-center gap-1.5 text-xs text-[#fff]/70"><i class="icon-lock"></i>{t(idle ? 'idle.title' : 'lock.title')}</p>
 		</div>
 		{#if choosing}
-			<button type="button" class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#fff] py-2.5 text-sm font-semibold text-[#1b3e5e] hover:opacity-90" onclick={() => (resumed = true)}><i class="icon-play"></i>{t('idle.continue')}</button>
+			<button type="button" class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#fff] py-2.5 text-sm font-semibold text-primary-950 hover:opacity-90" onclick={() => (resumed = true)}><i class="icon-play"></i>{t('idle.continue')}</button>
 			<button type="button" class="flex w-full items-center justify-center gap-2 rounded-xl border border-[#fff]/30 py-2.5 text-sm font-semibold hover:bg-[#fff]/10" onclick={onlogout}><i class="icon-log-out"></i>{t('nav.logout')}</button>
 		{:else}
 		<label class="sr-only" for="lock-pin">{t('lock.pin')}</label>
@@ -56,7 +56,7 @@
 			class="w-full rounded-xl border border-[#fff]/25 bg-[#000]/25 px-4 py-3 text-center text-2xl tracking-[0.6em] text-[#fff] outline-none placeholder:text-xs placeholder:tracking-normal placeholder:text-[#fff]/50 focus:border-[#fff]/60" />
 		<div class="flex gap-2" aria-hidden="true">{#each Array(6) as _, i}<span class="h-2.5 w-2.5 rounded-full transition {i < pin.length ? 'bg-[#fff]' : 'bg-[#fff]/25'}"></span>{/each}</div>
 		{#if error}<p class="text-center text-sm text-[#fecaca]" role="alert">{te(error)}</p>{/if}
-		<button disabled={busy || pin.length !== 6} class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#fff] py-2.5 text-sm font-semibold text-[#1b3e5e] hover:opacity-90 disabled:opacity-50">
+		<button disabled={busy || pin.length !== 6} class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#fff] py-2.5 text-sm font-semibold text-primary-950 hover:opacity-90 disabled:opacity-50">
 			<i class={busy ? 'icon-loader-circle animate-spin' : 'icon-lock-open'}></i>{t('lock.unlock')}
 		</button>
 		<button type="button" class="text-xs text-[#fff]/70 hover:text-[#fff] hover:underline" onclick={onlogout}><i class="icon-log-out mr-1"></i>{t('nav.logout')}</button>
@@ -65,6 +65,6 @@
 </div>
 
 <style>
-	/* Selalu gelap di kedua tema, jadi warnanya tetap. */
-	.lock { background: radial-gradient(70% 60% at 20% 10%, rgb(59 124 180 / 0.55), transparent 70%), radial-gradient(60% 60% at 90% 100%, rgb(111 165 220 / 0.35), transparent 70%), rgb(10 20 36 / 0.82); backdrop-filter: blur(18px); }
+	/* Selalu gelap di kedua tema: primary-400/500 tidak dibalik mode gelap (app.css). */
+	.lock { background: radial-gradient(70% 60% at 20% 10%, color-mix(in srgb, var(--color-primary-500) 55%, transparent), transparent 70%), radial-gradient(60% 60% at 90% 100%, color-mix(in srgb, var(--color-primary-400) 35%, transparent), transparent 70%), rgb(10 20 36 / 0.82); backdrop-filter: blur(18px); }
 </style>

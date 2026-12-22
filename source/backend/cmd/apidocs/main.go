@@ -247,7 +247,7 @@ func authOf(path string) string {
 		return "key"
 	case strings.HasPrefix(path, "/api/operator"):
 		return "operator"
-	case strings.HasPrefix(path, "/api/auth/"), !strings.HasPrefix(path, "/api/"):
+	case strings.HasPrefix(path, "/api/auth/"), strings.HasPrefix(path, "/api/brand"), !strings.HasPrefix(path, "/api/"):
 		return "public"
 	}
 	return "bearer"

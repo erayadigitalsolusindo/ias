@@ -8,6 +8,7 @@
 	import type { Key } from '#lib/i18n/index.svelte.ts';
 	import { auth, errKey, initAuth, loadMe, logout } from '#lib/auth.svelte.ts';
 	import { co, loadCompanies, resetCompanies, switchCompany } from '#lib/company.svelte.ts';
+	import { appName, applyCachedBrand, brand, loadBrand } from '#lib/brand.svelte.ts';
 	import { initTheme, theme, toggleTheme } from '#lib/theme.svelte.ts';
 	import { getToken, setToken } from '#lib/api.ts';
 	import { menu } from '#lib/menu.ts';
@@ -30,6 +31,7 @@
 
 	// ---- Jendela: tiap menu dibuka sebagai jendela (iframe halaman yang sama) + tab di bawah ----
 	const embedded = window.self !== window.top;
+	const branded = applyCachedBrand();
 	(window as any).__siakToken = getToken;
 	if (!embedded) (window as any).__siakMe = loadMe; // dipanggil jendela profil setelah nama/foto berubah
 	// Jendela tersemat diingat di peramban ini (hanya alamatnya) dan dibuka lagi saat halaman dimuat ulang.
@@ -204,6 +206,7 @@
 		// Jendela (iframe) dan induk satu origin: bahasa/tema disinkronkan lewat event storage.
 		const sync = (e: StorageEvent) => {
 			if (e.key === 'theme') initTheme();
+			if (e.key === 'brand') applyCachedBrand();
 			if (e.key === 'locked' && !embedded) locked = e.newValue ?? '';
 			if (e.key === 'loggedOut' && !embedded && auth.account) location.reload(); // keluar di tab lain
 			if (e.key === 'locale' && (locales as readonly string[]).includes(e.newValue ?? '')) { i18n.locale = e.newValue as typeof i18n.locale; document.documentElement.lang = i18n.locale; }
@@ -228,7 +231,8 @@
 	});
 	onMount(() => {
 		document.documentElement.lang = i18n.locale;
-		initAuth();
+		const fresh = embedded ? undefined : loadBrand();
+		(branded ? initAuth() : Promise.resolve(fresh).then(initAuth)); // kunjungan pertama: tunggu merek dulu supaya logo bawaan tidak sempat terlihat
 		return startEnhance();
 	});
 
@@ -237,7 +241,7 @@
 	const covered = $derived(!!locked && !!auth.account && !isPublic);
 	const title = $derived.by(() => {
 		const w = shell ? wins.find((x) => x.id === activeId && !x.min) : undefined;
-		return w ? `${t(w.label)} · ${t('app.name')}` : t('app.name');
+		return w ? `${t(w.label)} · ${appName()}` : appName();
 	});
 	// Masuk lewat SSO kembali tanpa aksi pengguna, jadi peramban menolak layar penuh otomatis: tawarkan sekali per sesi.
 	$effect(() => {
@@ -308,7 +312,7 @@
 
 <!-- Alamat tidak berubah saat pindah jendela, jadi judul tab mengikuti jendela aktif. Halaman login punya judul sendiri. -->
 <svelte:window onpagehide={saveWins} onblur={() => (away = true)} onfocus={() => (away = false)} />
-<svelte:head>{#if page.url.pathname !== '/login'}<title>{title}</title>{/if}</svelte:head>
+<svelte:head>{#if page.url.pathname !== '/login'}<title>{title}</title>{/if}{#if brand.favicon}<link rel="icon" href={brand.favicon} />{/if}</svelte:head>
 
 {#snippet langSwitch()}
 	<button class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 text-lg text-primary-900 hover:opacity-80" title={t('lang.title')} onclick={() => langEl?.showModal()}><i class="icon-languages"></i></button>
@@ -335,7 +339,7 @@
 		{:else if shell}
 			<div class="flex h-screen flex-col bg-primary-50" inert={covered}>
 				<header class="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-white px-4 py-1.5">
-					<a href="/" class="flex shrink-0 items-center gap-2"><img src="/logo.webp" alt="" class="logo h-10 w-auto" /><span class="inline-block leading-tight"><span class="sr-only">Intelligent</span><span class="flex justify-between text-[17px] font-bold leading-none text-primary-900" aria-hidden="true">{#each [...'INTELLIGENT'] as c}<span>{c}</span>{/each}</span><span class="mt-0.5 block whitespace-nowrap text-[10px] font-medium uppercase tracking-wider text-slate-500">Accounting System</span></span></a>
+					<a href="/" class="flex shrink-0 items-center gap-2"><img src={brand.logo || '/logo.webp'} alt="" class="logo h-10 w-auto max-w-40 object-contain" />{#if brand.name}<span class="max-w-60 truncate text-[17px] font-bold text-primary-900">{brand.name}</span>{:else}<span class="inline-block leading-tight"><span class="sr-only">Intelligent</span><span class="flex justify-between text-[17px] font-bold leading-none text-primary-900" aria-hidden="true">{#each [...'INTELLIGENT'] as c}<span>{c}</span>{/each}</span><span class="mt-0.5 block whitespace-nowrap text-[10px] font-medium uppercase tracking-wider text-slate-500">Accounting System</span></span>{/if}</a>
 					<div class="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1 pl-2 pr-1.5">
 						<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-800 text-base text-white"><i class="icon-building-2"></i></span>
 						<select class="h-8 w-48 max-w-full truncate border border-slate-200 pl-2 text-sm font-semibold text-slate-800" aria-label={t('win.company')} value={co.active} onchange={change}>
@@ -456,7 +460,7 @@
 		{:else}
 			{#if page.url.pathname === '/login'}<div class="fixed right-4 top-4 z-20 flex items-center gap-2">{@render themeBtn()}{@render langSwitch()}</div>{:else}
 			<header inert={covered} class="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
-				<a href="/"><img src="/logo.webp" alt={t('app.name')} class="logo h-9 w-auto" /></a>
+				<a href="/">{#if auth.ready}<img src={brand.logo || '/logo.webp'} alt={appName()} class="logo h-9 w-auto max-w-40 object-contain" />{/if}</a>
 				<div class="flex items-center gap-3 text-sm">
 					{#if auth.account}
 						<a href="/account/profile" class="hover:underline">{t('nav.profile')}</a>

@@ -613,3 +613,8 @@ P6 templat Coretax ────────────────────�
 - Akun kas/bank wajib punya pernyataan per akhir periode; selisih boleh bila dijelaskan di catatan.
 - Jurnal `kind = adjustment` tampil di kolom penyesuaian neraca lajur. Jurnal penutup tahun diposting sebelum bulan terakhir diajukan.
 - Rekening koran diunggah sebagai CSV memakai format per rekening; belum ada koneksi langsung ke bank.
+
+*Keputusan whitelabel (2026-12-22):*
+- Satu merek untuk seluruh instalasi (`app_brand`, tepat satu baris), bukan per organisasi: halaman login tampil sebelum pelanggan diketahui. Diatur operator platform di `/settings/whitelabel`; tercatat di audit operator.
+- Isinya nama aplikasi, logo, favicon, warna utama, dan teks login. Kosong = bawaan. Nama juga dipakai di email dan MFA (`brand.Name`); nama pengirim email tetap dari `MAIL_FROM`.
+- Gambar diubah menjadi PNG di peramban (SVG tidak pernah disimpan). Skala warna diturunkan dari satu warna di `app.css` (`:root[data-brand]`); warna grafik tidak ikut.

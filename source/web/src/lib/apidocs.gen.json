@@ -2090,6 +2090,83 @@
   },
   {
    "method": "GET",
+   "path": "/api/brand",
+   "auth": "public",
+   "responses": [
+    {
+     "status": 200,
+     "type": "{Brand}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "conflict"
+    },
+    {
+     "status": 500,
+     "code": "server_error"
+    }
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/brand/favicon",
+   "auth": "public",
+   "responses": [],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "conflict"
+    },
+    {
+     "status": 500,
+     "code": "server_error"
+    }
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/brand/logo",
+   "auth": "public",
+   "responses": [],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "conflict"
+    },
+    {
+     "status": 500,
+     "code": "server_error"
+    }
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/budgets",
    "auth": "bearer",
    "perms": [
@@ -6003,6 +6080,36 @@
     }
    ],
    "errors": [
+    {
+     "status": 500,
+     "code": "server_error"
+    }
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/operator/brand",
+   "auth": "operator",
+   "body": "{BrandInput}",
+   "responses": [
+    {
+     "status": 200,
+     "type": "{Brand}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "conflict"
+    },
     {
      "status": 500,
      "code": "server_error"
@@ -17661,6 +17768,65 @@
     "name": "beneficiary_id",
     "type": "uuid",
     "opt": true
+   }
+  ],
+  "Brand": [
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "color",
+    "type": "string",
+    "note": "#rrggbb"
+   },
+   {
+    "name": "headline",
+    "type": "string"
+   },
+   {
+    "name": "tagline",
+    "type": "string"
+   },
+   {
+    "name": "logo",
+    "type": "string",
+    "note": "alamat gambar"
+   },
+   {
+    "name": "favicon",
+    "type": "string",
+    "note": "alamat gambar"
+   }
+  ],
+  "BrandInput": [
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "color",
+    "type": "string"
+   },
+   {
+    "name": "headline",
+    "type": "string"
+   },
+   {
+    "name": "tagline",
+    "type": "string"
+   },
+   {
+    "name": "logo",
+    "type": "string",
+    "opt": true,
+    "note": "PNG base64; null = tidak diubah, \"\" = hapus"
+   },
+   {
+    "name": "favicon",
+    "type": "string",
+    "opt": true,
+    "note": "PNG base64; null = tidak diubah, \"\" = hapus"
    }
   ],
   "BudgetRow": [
