@@ -190,7 +190,7 @@ func TestClearModules(t *testing.T) {
 	wantBlock("items", "sales", "purchase", "inventory")
 	wantBlock("purchase", "stock") // barangnya sudah terjual
 	is(clear("purchase"), ErrClearBlocked, "pembelian sebelum penjualan")
-	must(svc.ClosePeriod(ctx, a, A.ps[0].ID))
+	must(closeFlow(ctx, svc, a, adm, A.ps[0].ID))
 	wantBlock("sales", "period")
 	is(clear("sales"), ErrClearBlocked, "periode tertutup")
 	must(svc.ReopenPeriod(ctx, a, A.ps[0].ID, "uji"))

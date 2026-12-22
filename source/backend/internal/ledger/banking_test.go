@@ -129,7 +129,7 @@ func TestBanking(t *testing.T) {
 	is(err, ErrInvalid, "tanggal kosong")
 
 	// Rekonsiliasi: saldo buku, pernyataan rekening koran, tanda baris, riwayat.
-	rec, err := svc.Reconciliation(ctx, a, kas.ID, day(jan, 31))
+	rec, err := svc.Reconciliation(ctx, a, kas.ID, "", day(jan, 31))
 	must(err)
 	if rec.BookBalance != 50_00 || rec.StatementBalance != nil || len(rec.Lines) != 3 {
 		t.Fatalf("rekonsiliasi awal: %+v", rec)
@@ -139,7 +139,7 @@ func TestBanking(t *testing.T) {
 	}
 	stmtID, err := svc.SaveReconciliation(ctx, a, ReconInput{AccountID: kas.ID, AsOf: day(jan, 31), StatementBalance: 55_00, Note: "koran Jan", Marked: []uuid.UUID{rec.Lines[0].JournalID}})
 	must(err)
-	rec2, err := svc.Reconciliation(ctx, a, kas.ID, day(jan, 31))
+	rec2, err := svc.Reconciliation(ctx, a, kas.ID, "", day(jan, 31))
 	must(err)
 	if rec2.StatementID == nil || *rec2.StatementID != stmtID || rec2.StatementBalance == nil || *rec2.StatementBalance != 55_00 || rec2.Difference == nil || *rec2.Difference != 5_00 || rec2.MarkedCount != 1 {
 		t.Fatalf("rekonsiliasi tersimpan: %+v", rec2)
@@ -155,7 +155,7 @@ func TestBanking(t *testing.T) {
 	is(err, ErrInvalid, "rekonsiliasi tanpa tanggal")
 	_, err = svc.SaveReconciliation(ctx, a, ReconInput{AccountID: kas.ID, AsOf: day(jan, 31), StatementBalance: 1_00, Marked: []uuid.UUID{uuid.New()}})
 	is(err, ErrInvalid, "tanda jurnal asing")
-	_, err = svc.Reconciliation(ctx, b, kas.ID, day(jan, 31))
+	_, err = svc.Reconciliation(ctx, b, kas.ID, "", day(jan, 31))
 	is(err, ErrAccountInvalid, "rekonsiliasi akun tenant lain")
 
 	// RLS: akun perusahaan A tidak bisa dipakai dari perusahaan B.
@@ -164,7 +164,7 @@ func TestBanking(t *testing.T) {
 	is(err, ErrAccountInvalid, "akun A dipakai tenant B")
 
 	// Periode tertutup menolak transaksi kas/bank baru.
-	must(svc.ClosePeriod(ctx, a, jan.ID))
+	must(closeFlow(ctx, svc, a, a, jan.ID))
 	_, err = svc.Receipt(ctx, a, BankEntryInput{Date: day(jan, 10), Amount: 5_00, CashAccountID: kas.ID, AccountID: pend.ID})
 	is(err, ErrPeriodClosed, "penerimaan di periode tertutup")
 

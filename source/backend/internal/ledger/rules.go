@@ -135,13 +135,13 @@ func balanceSheet(class string) bool {
 	return class == "asset" || class == "liability" || class == "equity"
 }
 
-// checkClose: a period closes only when it is open, the previous period (if any) is already closed
-// and no draft journal is dated inside it. prev = status of the immediately preceding period, nil if none.
-func checkClose(status string, prev *string, drafts int) error {
+// checkClose: a period is submitted (want = open) or approved (want = submitted) only from that status, with no draft journal
+// dated inside it. prev = status of the immediately preceding period, nil if none: it must already be submitted, respectively closed.
+func checkClose(status, want string, prev *string, drafts int) error {
 	switch {
-	case status != "open":
+	case status != want:
 		return ErrConflict
-	case prev != nil && *prev != "closed":
+	case prev != nil && *prev != "closed" && (want == "submitted" || *prev == "open"):
 		return ErrPeriodOrder
 	case drafts > 0:
 		return ErrPeriodDrafts
@@ -149,10 +149,10 @@ func checkClose(status string, prev *string, drafts int) error {
 	return nil
 }
 
-// checkReopen: only a closed period that is the latest closed one (no later period is closed) reopens.
+// checkReopen: only the latest submitted or closed period goes back to open.
 func checkReopen(status string, laterClosed bool) error {
 	switch {
-	case status != "closed":
+	case status == "open":
 		return ErrConflict
 	case laterClosed:
 		return ErrPeriodOrder
@@ -243,7 +243,7 @@ func parseDate(s string) (time.Time, error) { return time.Parse("2006-01-02", s)
 
 // domainErrs adalah galat aturan bisnis: dikirim sebagai HTTP 422 dengan kodenya (kunci i18n err.<KODE>).
 var domainErrs = []error{ErrUnbalanced, ErrMinLines, ErrPeriodClosed, ErrNoPeriod, ErrAccountInvalid, ErrJournalPosted, ErrAccountInUse, ErrAccountLocked,
-	ErrCOANotEmpty, ErrClearBlocked, ErrPeriodOrder, ErrPeriodDrafts, ErrAlreadyReversed, ErrNotPosted, ErrOpeningPeriod,
+	ErrCOANotEmpty, ErrClearBlocked, ErrPeriodOrder, ErrPeriodDrafts, ErrPeriodStep, ErrPeriodRecon, ErrPeriodSelfApprove, ErrPeriodAccounts, ErrAlreadyReversed, ErrNotPosted, ErrOpeningPeriod,
 	ErrClosingNothing, ErrClosingStale, ErrEquityAccount, ErrImportTooLarge, ErrImportTooManyRows, ErrImportEmpty, ErrImportHeader, ErrImportInvalidRows, ErrInUse, ErrTaxDisabled, ErrSalesSettings, ErrNoTaxCode, ErrOverAllocated, ErrQuoteLocked, ErrMailUnavailable, ErrPurchaseSettings, ErrOrderLocked,
 	ErrStockInsufficient, ErrWarehouseRequired, ErrStockReturn, ErrStockItem, ErrBOMEmpty, ErrBatchRequired, ErrBatchInsufficient, ErrInventorySettings,
 	ErrRateMissing, ErrFXCurrency, ErrFXCurrencyMismatch, ErrFXSettings, ErrNothingToRevalue,

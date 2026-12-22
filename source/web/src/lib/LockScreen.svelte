@@ -1,11 +1,13 @@
 <script lang="ts">
-	// Kunci layar (Ctrl+Alt+L): menutupi meja kerja sampai PIN benar. Sesi tetap hidup; ini penghalang di layar, bukan logout.
+	// Kunci layar (Ctrl+Alt+L atau sesi habis karena tidak ada aktivitas): menutupi meja kerja sampai PIN benar. Sesi tetap hidup; ini penghalang di layar, bukan logout.
 	import { api } from '#lib/api.ts';
 	import { auth, errKey } from '#lib/auth.svelte.ts';
 	import { i18n, t, te } from '#lib/i18n/index.svelte.ts';
 	import Avatar from '#lib/Avatar.svelte';
 
-	let { onunlock, onlogout }: { onunlock: () => void; onlogout: () => void } = $props();
+	let { idle, onunlock, onlogout }: { idle: boolean; onunlock: () => void; onlogout: () => void } = $props();
+	let resumed = $state(false); // sesi habis: pilih lanjut kerja dulu, baru PIN
+	const choosing = $derived(idle && !resumed);
 	let pin = $state(''), error = $state(''), busy = $state(false), now = $state(new Date());
 	let input = $state<HTMLInputElement>();
 
@@ -42,8 +44,12 @@
 		<Avatar class="h-20 w-20 border-4 border-[#fff]/30 text-2xl" />
 		<div class="text-center">
 			<h2 id="lock-title" class="text-lg font-semibold">{auth.account?.name}</h2>
-			<p class="flex items-center justify-center gap-1.5 text-xs text-[#fff]/70"><i class="icon-lock"></i>{t('lock.title')}</p>
+			<p class="flex items-center justify-center gap-1.5 text-xs text-[#fff]/70"><i class="icon-lock"></i>{t(idle ? 'idle.title' : 'lock.title')}</p>
 		</div>
+		{#if choosing}
+			<button type="button" class="flex w-full items-center justify-center gap-2 rounded-xl bg-[#fff] py-2.5 text-sm font-semibold text-[#1b3e5e] hover:opacity-90" onclick={() => (resumed = true)}><i class="icon-play"></i>{t('idle.continue')}</button>
+			<button type="button" class="flex w-full items-center justify-center gap-2 rounded-xl border border-[#fff]/30 py-2.5 text-sm font-semibold hover:bg-[#fff]/10" onclick={onlogout}><i class="icon-log-out"></i>{t('nav.logout')}</button>
+		{:else}
 		<label class="sr-only" for="lock-pin">{t('lock.pin')}</label>
 		<input id="lock-pin" bind:this={input} bind:value={pin} oninput={() => { pin = pin.replace(/\D/g, '').slice(0, 6); if (pin.length === 6) submit(); }}
 			type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder={t('lock.hint')} data-nofl
@@ -54,6 +60,7 @@
 			<i class={busy ? 'icon-loader-circle animate-spin' : 'icon-lock-open'}></i>{t('lock.unlock')}
 		</button>
 		<button type="button" class="text-xs text-[#fff]/70 hover:text-[#fff] hover:underline" onclick={onlogout}><i class="icon-log-out mr-1"></i>{t('nav.logout')}</button>
+		{/if}
 	</form>
 </div>
 

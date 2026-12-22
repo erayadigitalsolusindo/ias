@@ -177,7 +177,7 @@ func (m *clearModule) status(ctx context.Context, tx pgx.Tx) (st ClearStatus, er
 			return
 		}
 	}
-	if err = block("period", `SELECT EXISTS (SELECT 1 FROM journals j JOIN accounting_periods p ON p.id = j.period_id WHERE j.id = ANY($1) AND p.status = 'closed')`, st.journals); err != nil {
+	if err = block("period", `SELECT EXISTS (SELECT 1 FROM journals j JOIN accounting_periods p ON p.id = j.period_id WHERE j.id = ANY($1) AND p.status <> 'open')`, st.journals); err != nil {
 		return
 	}
 	if m.journals != otherJournals && len(st.journals) > 0 { // jurnal penutup memuat laba dari dokumen yang akan hilang

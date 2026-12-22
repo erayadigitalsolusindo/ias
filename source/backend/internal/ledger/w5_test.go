@@ -249,14 +249,14 @@ func TestW5Flow(t *testing.T) {
 	}
 
 	// ---- tutup buku / buka kembali ----
-	is(svc.ClosePeriod(ctx, a, feb.ID), ErrPeriodOrder, "close out of order")
+	is(closeFlow(ctx, svc, a, acc, feb.ID), ErrPeriodOrder, "close out of order")
 	d1 := draft(day(jan, 20), 1)
-	is(svc.ClosePeriod(ctx, a, jan.ID), ErrPeriodDrafts, "close with drafts")
+	is(closeFlow(ctx, svc, a, acc, jan.ID), ErrPeriodDrafts, "close with drafts")
 	must(svc.DeleteJournal(ctx, a, d1))
-	is(svc.ClosePeriod(ctx, staff, jan.ID), company.ErrForbidden, "staff closes")
-	is(svc.ClosePeriod(ctx, b, jan.ID), ErrNotFound, "cross-tenant close")
-	must(svc.ClosePeriod(ctx, a, jan.ID))
-	is(svc.ClosePeriod(ctx, a, jan.ID), ErrConflict, "close twice")
+	is(closeFlow(ctx, svc, staff, staff, jan.ID), company.ErrForbidden, "staff closes")
+	is(closeFlow(ctx, svc, b, b, jan.ID), ErrNotFound, "cross-tenant close")
+	must(closeFlow(ctx, svc, a, acc, jan.ID))
+	is(closeFlow(ctx, svc, a, acc, jan.ID), ErrConflict, "close twice")
 	// jalur yang tidak boleh menembus periode tertutup: buat draf, ubah tanggal, posting massal, jurnal balik
 	_, err = svc.PostJournal(ctx, a, draft(day(jan, 21), 1))
 	is(err, ErrPeriodClosed, "post into closed")
@@ -277,7 +277,7 @@ func TestW5Flow(t *testing.T) {
 	must(svc.DeleteJournal(ctx, a, rev2))
 	must(svc.DeleteJournal(ctx, a, moved))
 	// urutan: Feb baru bisa ditutup setelah Jan; Jan tak bisa dibuka selagi Feb tertutup
-	must(svc.ClosePeriod(ctx, a, feb.ID))
+	must(closeFlow(ctx, svc, a, acc, feb.ID))
 	is(svc.ReopenPeriod(ctx, a, jan.ID, "salah"), ErrPeriodOrder, "reopen non-latest")
 	is(svc.ReopenPeriod(ctx, a, feb.ID, "  "), ErrInvalid, "reopen without reason")
 	is(svc.ReopenPeriod(ctx, staff, feb.ID, "koreksi"), company.ErrForbidden, "staff reopens")

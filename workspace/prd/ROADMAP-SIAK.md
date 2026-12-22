@@ -600,3 +600,16 @@ P6 templat Coretax ────────────────────�
 - `company_members.platforms` (desktop, web, mobile; bawaan semua) diatur per anggota di halaman Anggota. Berlaku per perusahaan; login ditolak bila tidak satu pun perusahaan akun itu boleh dari perangkat tersebut. Pemilik tidak bisa dibatasi.
 - Perangkat dibaca dari User-Agent (`rbac.WithPlatform`): pembatas kebijakan, bukan pengaman terhadap pengguna yang memalsukan User-Agent. Kunci API tidak terpengaruh.
 - Pemeriksaan keanggotaan baru yang tidak lewat `company.Do` wajib ikut menyaring `platforms`.
+
+*Keputusan sesi habis karena tidak ada aktivitas (2026-12-22):*
+- Lamanya diatur tiap akun di Profil (`accounts.idle_minutes`, 5–480 menit, bawaan 15); satu hitungan untuk semua jendela dan tab; sisa waktu tampil di bilah bawah.
+- `accounts.idle_action`: `lock` (bawaan; lanjut dengan PIN atau keluar) atau `logout`, dipilih di Profil. `lock` tanpa PIN = keluar.
+- Ditegakkan di peramban, bukan di server: refresh token tetap 30 hari.
+
+*Keputusan alur tutup periode (2026-12-22):*
+- `accounting_periods`: `open` → `submitted` → `closed`, dengan `review_step` 0–3 (pendapatan, pengeluaran, kas/bank). Periode `submitted` sudah menolak jurnal. Semua pemeriksaan ada di `ledger/period_close.go`; wizard hanya tampilannya.
+- Pengaju tidak boleh menyetujui sendiri, kecuali tidak ada anggota lain yang punya izin `settings:approve`.
+- Persetujuan memposting jurnal penutup bulanan: Laba Tahun Berjalan (D) ke Laba Ditahan (K). Akun nominal tidak dinolkan, jadi laba yang belum ditutup = akun nominal + akun `current_earnings` (`earningsAccounts`); neraca, perubahan ekuitas, dan penutup tahun memakai rumus itu. Buka kembali membalik jurnalnya.
+- Akun kas/bank wajib punya pernyataan per akhir periode; selisih boleh bila dijelaskan di catatan.
+- Jurnal `kind = adjustment` tampil di kolom penyesuaian neraca lajur. Jurnal penutup tahun diposting sebelum bulan terakhir diajukan.
+- Rekening koran diunggah sebagai CSV memakai format per rekening; belum ada koneksi langsung ke bank.

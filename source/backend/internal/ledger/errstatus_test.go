@@ -12,7 +12,7 @@ func TestErrStatus(t *testing.T) {
 		msg  string
 	}{
 		{ErrConflict, 409, "conflict"},
-		{checkClose("closed", nil, 0), 409, "conflict"},
+		{checkClose("closed", "open", nil, 0), 409, "conflict"},
 		{ErrNothingToRevalue, 422, "FX_NOTHING_TO_REVALUE"},
 		{fmt.Errorf("bungkus: %w", ErrConflict), 409, "conflict"},
 		{fmt.Errorf("lain"), 500, "server_error"},

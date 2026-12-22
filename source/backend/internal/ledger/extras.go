@@ -16,71 +16,6 @@ import (
 	"siak/internal/company"
 )
 
-// ---- Tutup buku / buka kembali (FR-GL-02). Izin: settings.approve untuk keduanya. ----
-
-func (s *Service) ClosePeriod(ctx context.Context, cl auth.Claims, id uuid.UUID) error {
-	return s.co.Do(ctx, cl, "settings", "approve", func(tx pgx.Tx) error {
-		var status string
-		var start, end time.Time
-		// FOR UPDATE: posting memegang FOR SHARE pada baris ini, jadi tutup dan posting tidak saling menyalip.
-		err := tx.QueryRow(ctx, `SELECT status, start_date, end_date FROM accounting_periods WHERE id = $1 FOR UPDATE`, id).Scan(&status, &start, &end)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		var prev *string
-		var ps string
-		switch err = tx.QueryRow(ctx, `SELECT status FROM accounting_periods WHERE start_date < $1 ORDER BY start_date DESC LIMIT 1`, start).Scan(&ps); {
-		case err == nil:
-			prev = &ps
-		case !errors.Is(err, pgx.ErrNoRows):
-			return err
-		}
-		var drafts int
-		if err = tx.QueryRow(ctx, `SELECT count(*) FROM journals WHERE status = 'draft' AND journal_date BETWEEN $1 AND $2`, start, end).Scan(&drafts); err != nil {
-			return err
-		}
-		if err = checkClose(status, prev, drafts); err != nil {
-			return err
-		}
-		if _, err = tx.Exec(ctx, `UPDATE accounting_periods SET status = 'closed' WHERE id = $1`, id); err != nil {
-			return err
-		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "period.close", "period", start.Format("2006-01"), map[string]any{"id": id})
-	})
-}
-
-func (s *Service) ReopenPeriod(ctx context.Context, cl auth.Claims, id uuid.UUID, reason string) error {
-	reason = strings.TrimSpace(reason)
-	if reason == "" || len(reason) > 500 {
-		return ErrInvalid
-	}
-	return s.co.Do(ctx, cl, "settings", "approve", func(tx pgx.Tx) error {
-		var status string
-		var start time.Time
-		err := tx.QueryRow(ctx, `SELECT status, start_date FROM accounting_periods WHERE id = $1 FOR UPDATE`, id).Scan(&status, &start)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		var later bool
-		if err = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM accounting_periods WHERE status = 'closed' AND start_date > $1)`, start).Scan(&later); err != nil {
-			return err
-		}
-		if err = checkReopen(status, later); err != nil {
-			return err
-		}
-		if _, err = tx.Exec(ctx, `UPDATE accounting_periods SET status = 'open' WHERE id = $1`, id); err != nil {
-			return err
-		}
-		return activity.Log(ctx, tx, cl.Company, cl.Account, "period.reopen", "period", start.Format("2006-01"), map[string]any{"id": id, "reason": reason})
-	})
-}
-
 // ---- Jurnal balik ----
 
 func readLines(ctx context.Context, tx pgx.Tx, journal uuid.UUID) ([]Line, error) {
@@ -101,8 +36,27 @@ func (s *Service) ReverseJournal(ctx context.Context, cl auth.Claims, id uuid.UU
 	if err != nil || d.Year() < 2000 || d.Year() > 2100 {
 		return uuid.Nil, ErrInvalid
 	}
-	nid = uuid.New()
 	err = s.co.Do(ctx, cl, "journal", "create", func(tx pgx.Tx) error {
+		var auto bool // jurnal penutup bulanan hanya dibalik lewat buka kembali periode
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM accounting_periods WHERE closing_journal_id = $1)`, id).Scan(&auto); err != nil {
+			return err
+		}
+		if auto {
+			return ErrPeriodClosed
+		}
+		nid, err = reverseTx(ctx, tx, cl, id, d)
+		return err
+	})
+	if company.IsUniqueViolation(err) { // balapan dua permintaan: indeks unik reverses_id
+		err = ErrAlreadyReversed
+	}
+	return
+}
+
+// reverseTx membuat draf pembalik di dalam transaksi pemanggil.
+func reverseTx(ctx context.Context, tx pgx.Tx, cl auth.Claims, id uuid.UUID, d time.Time) (uuid.UUID, error) {
+	nid := uuid.New()
+	err := func() error {
 		var status string
 		var number *string
 		err := tx.QueryRow(ctx, `SELECT status, number FROM journals WHERE id = $1`, id).Scan(&status, &number)
@@ -137,11 +91,8 @@ func (s *Service) ReverseJournal(ctx context.Context, cl auth.Claims, id uuid.UU
 			return err
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "journal.reverse", "journal", *number, map[string]any{"id": id, "draft": nid})
-	})
-	if company.IsUniqueViolation(err) { // balapan dua permintaan: indeks unik reverses_id
-		err = ErrAlreadyReversed
-	}
-	return
+	}()
+	return nid, err
 }
 
 // ---- Posting massal ----

@@ -70,6 +70,7 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Post("/mfa/disable", h.mfaDisable)
 		r.Put("/pin", h.setPIN)
 		r.Post("/pin/verify", h.verifyPIN)
+		r.Put("/idle", h.setIdle)
 	})
 	if h.eraya != nil {
 		r.Get("/auth/eraya/start", func(w http.ResponseWriter, req *http.Request) { h.eraya.start(w, req, h) })
@@ -423,6 +424,21 @@ func (h *Handler) verifyPIN(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.VerifyPIN(r.Context(), AccountID(r.Context()), in.PIN); err != nil {
+		h.mapErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) setIdle(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Action  string `json:"action"`
+		Minutes int    `json:"minutes"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if err := h.svc.SetIdle(r.Context(), AccountID(r.Context()), in.Action, in.Minutes); err != nil {
 		h.mapErr(w, err)
 		return
 	}

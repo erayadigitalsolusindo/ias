@@ -91,22 +91,27 @@ func TestTemplatesWellFormed(t *testing.T) {
 }
 
 func TestCheckClose(t *testing.T) {
-	open, closed := "open", "closed"
+	open, submitted, closed := "open", "submitted", "closed"
 	cases := []struct {
 		name   string
 		status string
+		stage  string // status yang disyaratkan
 		prev   *string
 		drafts int
 		want   error
 	}{
-		{"first period, no previous", "open", nil, 0, nil},
-		{"previous closed", "open", &closed, 0, nil},
-		{"previous still open", "open", &open, 0, ErrPeriodOrder},
-		{"drafts block", "open", &closed, 2, ErrPeriodDrafts},
-		{"already closed", "closed", &closed, 0, ErrConflict},
+		{"first period, no previous", "open", "open", nil, 0, nil},
+		{"previous closed", "open", "open", &closed, 0, nil},
+		{"previous still open", "open", "open", &open, 0, ErrPeriodOrder},
+		{"drafts block", "open", "open", &closed, 2, ErrPeriodDrafts},
+		{"already closed", "closed", "open", &closed, 0, ErrConflict},
+		{"submit after submitted", "open", "open", &submitted, 0, nil},
+		{"approve", "submitted", "submitted", &closed, 0, nil},
+		{"approve before previous", "submitted", "submitted", &submitted, 0, ErrPeriodOrder},
+		{"approve without submission", "open", "submitted", &closed, 0, ErrConflict},
 	}
 	for _, c := range cases {
-		if got := checkClose(c.status, c.prev, c.drafts); !errors.Is(got, c.want) {
+		if got := checkClose(c.status, c.stage, c.prev, c.drafts); !errors.Is(got, c.want) {
 			t.Errorf("%s: got %v want %v", c.name, got, c.want)
 		}
 	}
@@ -117,7 +122,7 @@ func TestCheckReopen(t *testing.T) {
 		status string
 		later  bool
 		want   error
-	}{{"closed", false, nil}, {"closed", true, ErrPeriodOrder}, {"open", false, ErrConflict}} {
+	}{{"closed", false, nil}, {"closed", true, ErrPeriodOrder}, {"submitted", false, nil}, {"open", false, ErrConflict}} {
 		if got := checkReopen(c.status, c.later); !errors.Is(got, c.want) {
 			t.Errorf("%+v: got %v", c, got)
 		}

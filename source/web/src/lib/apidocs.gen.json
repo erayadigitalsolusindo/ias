@@ -1741,6 +1741,10 @@
      "type": "uuid"
     },
     {
+     "name": "from",
+     "type": "date"
+    },
+    {
      "name": "as_of",
      "type": "date"
     }
@@ -5498,6 +5502,10 @@
     {
      "status": 422,
      "code": "JOURNAL_NOT_POSTED"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_CLOSED"
     }
    ]
   },
@@ -5607,6 +5615,32 @@
     {
      "status": 404,
      "code": "not_found"
+    }
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/me/idle",
+   "auth": "bearer",
+   "fields": [
+    {
+     "name": "action",
+     "type": "string"
+    },
+    {
+     "name": "minutes",
+     "type": "integer"
+    }
+   ],
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
     }
    ]
   },
@@ -7566,12 +7600,54 @@
    ]
   },
   {
+   "method": "GET",
+   "path": "/api/periods/{id}/banks",
+   "auth": "bearer",
+   "perms": [
+    "journal.periods:view"
+   ],
+   "responses": [
+    {
+     "status": 200,
+     "fields": [
+      {
+       "name": "banks",
+       "type": "{PeriodBank}[]"
+      }
+     ]
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
    "method": "POST",
    "path": "/api/periods/{id}/close",
    "auth": "bearer",
    "perms": [
     "settings:approve"
    ],
+   "body": "{CloseInput}",
    "responses": [
     {
      "status": 204
@@ -7604,11 +7680,154 @@
     },
     {
      "status": 422,
+     "code": "ACCOUNT_INVALID"
+    },
+    {
+     "status": 422,
+     "code": "CLOSING_STALE"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_MIN_LINES"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_POSTED"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_UNBALANCED"
+    },
+    {
+     "status": 422,
+     "code": "OPENING_PERIOD_INVALID"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_CLOSED"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_CLOSE_ACCOUNT"
+    },
+    {
+     "status": 422,
      "code": "PERIOD_HAS_DRAFTS"
     },
     {
      "status": 422,
+     "code": "PERIOD_NOT_FOUND"
+    },
+    {
+     "status": 422,
      "code": "PERIOD_ORDER"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_SELF_APPROVE"
+    }
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/periods/{id}/docs",
+   "auth": "bearer",
+   "perms": [
+    "?:view"
+   ],
+   "query": [
+    {
+     "name": "cursor",
+     "type": "string"
+    },
+    {
+     "name": "limit",
+     "type": "integer"
+    },
+    {
+     "name": "q",
+     "type": "string"
+    },
+    {
+     "name": "draft",
+     "type": "string"
+    },
+    {
+     "name": "kind",
+     "type": "string"
+    }
+   ],
+   "responses": [
+    {
+     "status": 200,
+     "fields": [
+      {
+       "name": "docs",
+       "type": "{PeriodDoc}[]"
+      },
+      {
+       "name": "next_cursor",
+       "type": "string"
+      }
+     ]
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/periods/{id}/equity",
+   "auth": "bearer",
+   "perms": [
+    "journal.periods:view"
+   ],
+   "responses": [
+    {
+     "status": 200,
+     "type": "{PeriodEquity}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
     }
    ]
   },
@@ -7657,7 +7876,159 @@
     },
     {
      "status": 422,
+     "code": "ACCOUNT_INVALID"
+    },
+    {
+     "status": 422,
+     "code": "CLOSING_STALE"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_ALREADY_REVERSED"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_MIN_LINES"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_NOT_POSTED"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_POSTED"
+    },
+    {
+     "status": 422,
+     "code": "JOURNAL_UNBALANCED"
+    },
+    {
+     "status": 422,
+     "code": "OPENING_PERIOD_INVALID"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_CLOSED"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_NOT_FOUND"
+    },
+    {
+     "status": 422,
      "code": "PERIOD_ORDER"
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/periods/{id}/review",
+   "auth": "bearer",
+   "perms": [
+    "journal.periods:edit"
+   ],
+   "fields": [
+    {
+     "name": "step",
+     "type": "integer"
+    }
+   ],
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "conflict"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_HAS_DRAFTS"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_RECON"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_STEP"
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/periods/{id}/submit",
+   "auth": "bearer",
+   "perms": [
+    "journal.periods:create"
+   ],
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "conflict"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_HAS_DRAFTS"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_ORDER"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_RECON"
+    },
+    {
+     "status": 422,
+     "code": "PERIOD_STEP"
     }
    ]
   },
@@ -16452,6 +16823,15 @@
     "type": "boolean"
    },
    {
+    "name": "idle_action",
+    "type": "string",
+    "note": "lock atau logout"
+   },
+   {
+    "name": "idle_minutes",
+    "type": "integer"
+   },
+   {
     "name": "created_at",
     "type": "datetime"
    },
@@ -17640,6 +18020,18 @@
    {
     "name": "blocked_by",
     "type": "string[]"
+   }
+  ],
+  "CloseInput": [
+   {
+    "name": "retained_account_id",
+    "type": "uuid",
+    "opt": true
+   },
+   {
+    "name": "current_account_id",
+    "type": "uuid",
+    "opt": true
    }
   ],
   "Company": [
@@ -19701,6 +20093,12 @@
    {
     "name": "lines",
     "type": "{Line}[]"
+   },
+   {
+    "name": "kind",
+    "type": "string",
+    "opt": true,
+    "note": "hanya saat membuat: general (bawaan) atau adjustment"
    }
   ],
   "Key": [
@@ -20906,6 +21304,150 @@
    },
    {
     "name": "status",
+    "type": "string",
+    "note": "open | submitted | closed"
+   },
+   {
+    "name": "review_step",
+    "type": "integer",
+    "note": "langkah review yang sudah selesai, 0..3"
+   },
+   {
+    "name": "drafts",
+    "type": "integer"
+   },
+   {
+    "name": "posted",
+    "type": "integer"
+   },
+   {
+    "name": "submitted_by",
+    "type": "string",
+    "opt": true
+   },
+   {
+    "name": "submitted_at",
+    "type": "datetime",
+    "opt": true
+   },
+   {
+    "name": "closed_by",
+    "type": "string",
+    "opt": true
+   },
+   {
+    "name": "closed_at",
+    "type": "datetime",
+    "opt": true
+   },
+   {
+    "name": "closing_journal_id",
+    "type": "uuid",
+    "opt": true
+   }
+  ],
+  "PeriodBank": [
+   {
+    "name": "account_id",
+    "type": "uuid"
+   },
+   {
+    "name": "code",
+    "type": "string"
+   },
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "book",
+    "type": "money"
+   },
+   {
+    "name": "statement",
+    "type": "money",
+    "opt": true,
+    "note": "nil = belum direkonsiliasi per akhir periode"
+   },
+   {
+    "name": "note",
+    "type": "string"
+   },
+   {
+    "name": "ok",
+    "type": "boolean",
+    "note": "sudah direkonsiliasi; selisih harus dijelaskan di catatan"
+   }
+  ],
+  "PeriodDoc": [
+   {
+    "name": "id",
+    "type": "uuid"
+   },
+   {
+    "name": "date",
+    "type": "date"
+   },
+   {
+    "name": "number",
+    "type": "string"
+   },
+   {
+    "name": "partner",
+    "type": "string"
+   },
+   {
+    "name": "memo",
+    "type": "string"
+   },
+   {
+    "name": "amount",
+    "type": "money"
+   },
+   {
+    "name": "journal_id",
+    "type": "uuid"
+   },
+   {
+    "name": "journal_number",
+    "type": "string",
+    "note": "kosong = masih draf"
+   }
+  ],
+  "PeriodEquity": [
+   {
+    "name": "retained",
+    "type": "{PeriodEquityAccount}",
+    "opt": true,
+    "note": "nil = belum ditentukan di COA"
+   },
+   {
+    "name": "current",
+    "type": "{PeriodEquityAccount}",
+    "opt": true
+   },
+   {
+    "name": "before",
+    "type": "money",
+    "note": "saldo laba ditahan sebelum jurnal penutup periode ini"
+   },
+   {
+    "name": "profit",
+    "type": "money",
+    "note": "laba yang (akan) dipindah ke laba ditahan"
+   }
+  ],
+  "PeriodEquityAccount": [
+   {
+    "name": "id",
+    "type": "uuid"
+   },
+   {
+    "name": "code",
+    "type": "string"
+   },
+   {
+    "name": "name",
     "type": "string"
    }
   ],
@@ -23741,6 +24283,15 @@
    },
    {
     "name": "closing",
+    "type": "money"
+   },
+   {
+    "name": "adj_debit",
+    "type": "money",
+    "note": "bagian debit/kredit yang berasal dari jurnal penyesuaian dan pembaliknya"
+   },
+   {
+    "name": "adj_credit",
     "type": "money"
    }
   ],

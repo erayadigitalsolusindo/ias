@@ -25,12 +25,13 @@ var (
 const nominalClasses = `('revenue','cogs','expense','other_revenue','other_expense')`
 
 // nominalBalances = Σ(kredit - debit) sen per akun nominal non-grup, jurnal posted dalam rentang,
-// tidak termasuk jurnal penutup itu sendiri maupun pembaliknya.
+// tidak termasuk jurnal penutup itu sendiri maupun pembaliknya. Akun laba tahun berjalan ikut, supaya laba yang sudah dipindah
+// jurnal penutup bulanan tidak masuk laba ditahan dua kali.
 func nominalBalances(ctx context.Context, tx pgx.Tx, from, to time.Time) (map[uuid.UUID]int64, error) {
 	rows, err := tx.Query(ctx, `SELECT l.account_id, SUM(((l.credit - l.debit)*100)::bigint)::bigint
 		FROM journal_lines l JOIN journals j ON j.id = l.journal_id
 		JOIN gl_accounts a ON a.id = l.account_id
-		WHERE j.status = 'posted' AND j.journal_date BETWEEN $1 AND $2 AND NOT a.is_group AND a.class IN `+nominalClasses+`
+		WHERE j.status = 'posted' AND j.journal_date BETWEEN $1 AND $2 AND NOT a.is_group AND `+earningsAccounts+`
 		AND j.kind <> 'closing' AND NOT EXISTS (SELECT 1 FROM journals c WHERE c.id = j.reverses_id AND c.kind = 'closing')
 		GROUP BY l.account_id`, from, to)
 	if err != nil {
@@ -178,7 +179,7 @@ func checkClosingDraft(ctx context.Context, tx pgx.Tx, id uuid.UUID, lines []Lin
 	if err != nil {
 		return err
 	}
-	rows, err := tx.Query(ctx, `SELECT id FROM gl_accounts WHERE class IN `+nominalClasses)
+	rows, err := tx.Query(ctx, `SELECT a.id FROM gl_accounts a WHERE `+earningsAccounts)
 	if err != nil {
 		return err
 	}

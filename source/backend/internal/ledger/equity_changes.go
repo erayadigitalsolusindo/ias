@@ -52,7 +52,7 @@ func (s *Service) EquityChanges(ctx context.Context, cl auth.Claims, from, to st
 		rows, err := tx.Query(ctx, `SELECT a.code, a.name, `+sums+`
 			FROM gl_accounts a JOIN journal_lines l ON l.account_id = a.id
 			JOIN journals j ON j.id = l.journal_id AND j.status = 'posted' AND j.journal_date <= $2
-			WHERE NOT a.is_group AND a.class = 'equity' GROUP BY a.id ORDER BY a.code`, f, t)
+			WHERE NOT a.is_group AND a.class = 'equity' AND a.sys_key IS DISTINCT FROM 'current_earnings' GROUP BY a.id ORDER BY a.code`, f, t)
 		if err != nil {
 			return err
 		}
@@ -66,7 +66,7 @@ func (s *Service) EquityChanges(ctx context.Context, cl auth.Claims, from, to st
 		pl := EquityChangeRow{}
 		if err := tx.QueryRow(ctx, `SELECT `+sums+` FROM journal_lines l JOIN gl_accounts a ON a.id = l.account_id
 			JOIN journals j ON j.id = l.journal_id AND j.status = 'posted' AND j.journal_date <= $2
-			WHERE a.class IN `+pnlClasses, f, t).Scan(&pl.Opening, &pl.Movement); err != nil {
+			WHERE `+earningsAccounts, f, t).Scan(&pl.Opening, &pl.Movement); err != nil {
 			return err
 		}
 		out.Accounts = append(out.Accounts, pl)

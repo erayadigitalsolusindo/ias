@@ -370,7 +370,12 @@ async function main() {
 		await post('/api/banking/reconcile', { account_id: bca, as_of: asOf, statement_balance: r.book_balance, note: `Rekening koran ${pad(m)}/${Y}`, marked: rows.filter((x) => !x.matched).map((x) => x.journal_id) });
 	}
 	if (target) return finishTarget(target);
-	for (const p of (await get('/api/periods')).periods.filter((p) => (p.start_date ?? p.starts_on ?? p.start) < `${Y}-07-01`)) await post(`/api/periods/${p.id}/close`);
+	for (const p of (await get('/api/periods')).periods.filter((p) => (p.start_date ?? p.starts_on ?? p.start) < `${Y}-07-01`)) {
+		for (const b of (await get(`/api/periods/${p.id}/banks`)).banks) if (!b.ok) await post('/api/banking/reconcile', { account_id: b.account_id, as_of: p.end_date, statement_balance: b.book.replace('-', ''), note: 'Data contoh', marked: [] });
+		for (const step of [1, 2, 3]) await post(`/api/periods/${p.id}/review`, { step });
+		await post(`/api/periods/${p.id}/submit`);
+		await post(`/api/periods/${p.id}/close`, {});
+	}
 	const role = (await get('/api/company/roles')).roles?.find((r) => r.key === 'accountant' || r.key === 'staff' || r.key !== 'owner');
 	if (role) for (const e of ['akuntan@example.test', 'kasir@example.test']) await post('/api/company/invitations', { email: e, role_id: role.id });
 	const mainId = (await get('/api/companies')).active;

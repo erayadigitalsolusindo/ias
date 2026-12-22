@@ -65,11 +65,20 @@ func (in *ReconInput) normalize() (time.Time, error) {
 	return d, nil
 }
 
-// Reconciliation reads the book balance up to as_of, the last 200 lines, and the saved statement.
-func (s *Service) Reconciliation(ctx context.Context, cl auth.Claims, accountID uuid.UUID, asOf string) (out Reconciliation, err error) {
+// Reconciliation reads the book balance up to as_of, the saved statement, and the lines from `from` (empty = the last 200 lines).
+func (s *Service) Reconciliation(ctx context.Context, cl auth.Claims, accountID uuid.UUID, from, asOf string) (out Reconciliation, err error) {
 	d, err := parseDate(asOf)
 	if err != nil || d.Year() < 2000 || d.Year() > 2100 || accountID == uuid.Nil {
 		return out, ErrInvalid
+	}
+	limit := 200
+	var start *time.Time
+	if from != "" {
+		f, _, err := dateRange(from, asOf)
+		if err != nil {
+			return out, err
+		}
+		start, limit = &f, 20000 // sebulan penuh; tanda cocok yang tidak dikirim ulang akan hilang saat disimpan
 	}
 	out.AccountID, out.AsOf = accountID, asOf
 	out.Lines = []ReconLine{}
@@ -88,7 +97,7 @@ func (s *Service) Reconciliation(ctx context.Context, cl auth.Claims, accountID 
 				FROM journal_lines l JOIN journals j ON j.id = l.journal_id
 				WHERE l.account_id = $1 AND j.status = 'posted' AND j.journal_date <= $2)
 			SELECT id, to_char(journal_date,'YYYY-MM-DD'), number, memo, (debit*100)::bigint, (credit*100)::bigint, bal
-			FROM up ORDER BY journal_date DESC, id DESC LIMIT 200`, accountID, d)
+			FROM up WHERE $3::date IS NULL OR journal_date >= $3 ORDER BY journal_date DESC, id DESC LIMIT $4`, accountID, d, start, limit)
 		if err != nil {
 			return err
 		}

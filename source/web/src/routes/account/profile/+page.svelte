@@ -44,6 +44,11 @@
 		}
 	}
 
+	async function saveIdle(action: 'lock' | 'logout', minutes: number) {
+		if (await run(() => api('/api/me/idle', { action, minutes }, 'PUT'))) notify('success', t('common.saved'));
+		else notify('danger', te(error));
+	}
+
 	async function saveName(e: Event) {
 		e.preventDefault();
 		if (await run(() => api('/api/me/', { name }, 'PATCH'))) { editing = false; notify('success', t('common.saved')); }
@@ -185,6 +190,25 @@
 							<button class={btn} onclick={() => (pinOpen = true)}><i class="icon-lock-keyhole mr-1.5"></i>{t(a.has_pin ? 'prof.pinChange' : 'prof.pinCreate')}</button>
 						{/if}
 					</div>
+				</section>
+				<section class="rounded border bg-white p-4">
+					<h2>{t('prof.idle')}</h2>
+					<p class="mb-3 text-xs text-slate-500">{t('prof.idleHint')}</p>
+					<label class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"><span class="text-slate-500">{t('prof.idleAfter')}</span>
+						<select class="h-9 w-40 rounded border px-3" disabled={busy} value={a.idle_minutes} onchange={(e) => saveIdle(a.idle_action, Number(e.currentTarget.value))}>
+							{#each [...new Set([5, 10, 15, 30, 60, 120, 240, 480, a.idle_minutes])].sort((x, y) => x - y) as m}<option value={m}>{m} {t('prof.minutes')}</option>{/each}
+						</select>
+					</label>
+					<div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t('prof.idle')}>
+						{#each [{ v: 'lock', title: t('prof.idleLock'), hint: t('prof.idleLockHint') }, { v: 'logout', title: t('prof.idleLogout'), hint: t('prof.idleLogoutHint') }] as const as o}
+							{@const on = a.idle_action === o.v}
+							<button type="button" role="radio" aria-checked={on} disabled={busy} class="flex items-start gap-3 rounded-lg border p-3 text-left {on ? 'border-primary-400 bg-primary-100' : 'border-slate-200 hover:bg-primary-50'}" onclick={() => { if (!on) saveIdle(o.v, a.idle_minutes); }}>
+								<i class="{on ? 'icon-circle-check text-primary-900' : 'icon-circle text-slate-400'} mt-0.5 text-base" aria-hidden="true"></i>
+								<span><span class="block text-sm font-semibold">{o.title}</span><span class="block text-xs text-slate-500">{o.hint}</span></span>
+							</button>
+						{/each}
+					</div>
+					{#if a.idle_action === 'lock' && !a.has_pin}<p class="mt-3 text-xs font-medium text-amber-600"><i class="icon-triangle-alert mr-1" aria-hidden="true"></i>{t('prof.idleNoPin')}</p>{/if}
 				</section>
 			</div>
 

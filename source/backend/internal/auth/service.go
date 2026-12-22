@@ -57,6 +57,8 @@ type Account struct {
 	ErayaLinked bool      `json:"eraya_linked"`
 	MFAEnabled  bool      `json:"mfa_enabled"`
 	HasPIN      bool      `json:"has_pin"`
+	IdleAction  string    `json:"idle_action"` // lock atau logout
+	IdleMinutes int       `json:"idle_minutes"`
 	CreatedAt   time.Time `json:"created_at"`
 	Avatar      []byte    `json:"avatar"` // JPEG base64; null = belum ada foto
 }
@@ -368,8 +370,8 @@ func (s *Service) Logout(ctx context.Context, rt string) (method string) {
 func (s *Service) Me(ctx context.Context, id uuid.UUID) (Account, error) {
 	var a Account
 	err := s.pool.QueryRow(ctx, `SELECT id, email, name, password_hash IS NOT NULL,
-		EXISTS (SELECT 1 FROM account_identities WHERE account_id = accounts.id), totp_enabled_at IS NOT NULL, pin_hash IS NOT NULL, created_at, avatar
-		FROM accounts WHERE id = $1 AND status = 'active'`, id).Scan(&a.ID, &a.Email, &a.Name, &a.HasPassword, &a.ErayaLinked, &a.MFAEnabled, &a.HasPIN, &a.CreatedAt, &a.Avatar)
+		EXISTS (SELECT 1 FROM account_identities WHERE account_id = accounts.id), totp_enabled_at IS NOT NULL, pin_hash IS NOT NULL, idle_action, idle_minutes, created_at, avatar
+		FROM accounts WHERE id = $1 AND status = 'active'`, id).Scan(&a.ID, &a.Email, &a.Name, &a.HasPassword, &a.ErayaLinked, &a.MFAEnabled, &a.HasPIN, &a.IdleAction, &a.IdleMinutes, &a.CreatedAt, &a.Avatar)
 	return a, err
 }
 

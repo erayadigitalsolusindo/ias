@@ -145,6 +145,25 @@ func TestAccountFlows(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Sesi habis: bawaan kunci layar setelah 15 menit
+	if a, _ := s.Me(ctx, id); a.IdleAction != "lock" || a.IdleMinutes != 15 {
+		t.Fatalf("idle default: %q %d", a.IdleAction, a.IdleMinutes)
+	}
+	for _, bad := range []struct {
+		action  string
+		minutes int
+	}{{"never", 15}, {"lock", 0}, {"lock", 4}, {"lock", 481}} {
+		if err := s.SetIdle(ctx, id, bad.action, bad.minutes); err != ErrInvalidInput {
+			t.Fatalf("idle %v: %v", bad, err)
+		}
+	}
+	if err := s.SetIdle(ctx, id, "logout", 60); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := s.Me(ctx, id); a.IdleAction != "logout" || a.IdleMinutes != 60 {
+		t.Fatalf("idle: %q %d", a.IdleAction, a.IdleMinutes)
+	}
+
 	// MFA: setup -> enable -> login needs code -> recovery code is single-use
 	secret, _, err := s.MFASetup(ctx, id)
 	if err != nil {

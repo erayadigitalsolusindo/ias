@@ -19,6 +19,7 @@
 	import Avatar from '#lib/Avatar.svelte';
 	import LockScreen from '#lib/LockScreen.svelte';
 	import { ask, notify } from '#lib/alerts.svelte.ts';
+	import { idleLeft, mmss, resetIdle, touchIdle } from '#lib/idle.ts';
 	import { enterFull } from '#lib/fullscreen.ts';
 	import { restoreWins, type Mode, type Win } from '#lib/wins.ts';
 	import { can, loadPerms, perms, resetPerms } from '#lib/permissions.svelte.ts';
@@ -161,16 +162,34 @@
 	}
 	if (!embedded) (window as any).__siakEsc = () => document.fullscreenElement && exitFull();
 	// Kunci layar Ctrl+Alt+L. Disimpan di localStorage supaya muat ulang atau tab lain tetap terkunci; jendela (iframe) meneruskan ke induk.
-	let locked = $state(!embedded && localStorage.getItem('locked') === '1');
+	// Isinya alasan terkunci: '1' = dikunci sendiri, 'idle' = sesi habis karena tidak ada aktivitas.
+	let locked = $state(embedded ? '' : (localStorage.getItem('locked') ?? ''));
 	// Fokus pindah ke jendela (iframe) atau aplikasi lain: latar 3D berhenti. Iframe satu origin berbagi thread dengan induk, jadi animasi latar membuat ketikan tersendat.
 	let away = $state(false);
 	function lockScreen() {
 		if (!shell) return;
 		if (!auth.account?.has_pin) return notify('warning', t('lock.noPin'), { label: t('lock.setPin'), run: () => openWin('/account/profile', 'nav.profile', 'circle-user') }, 8000);
-		menuOpen = layoutOpen = false; tabMenu = null;
-		locked = true; localStorage.setItem('locked', '1');
+		lock('1');
 	}
-	const unlock = () => { locked = false; localStorage.removeItem('locked'); };
+	function lock(why: '1' | 'idle') {
+		menuOpen = layoutOpen = false; tabMenu = null;
+		document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close()); // dialog modal akan menutupi dan mematikan isian PIN
+		locked = why; localStorage.setItem('locked', why);
+	}
+	const unlock = () => { resetIdle(); locked = ''; localStorage.removeItem('locked'); };
+	// Sesi habis karena tidak ada aktivitas. Tanpa PIN layar tidak bisa dibuka lagi, jadi pilihan kunci layar pun berakhir keluar.
+	let left = $state(idleLeft());
+	let ending = false;
+	async function idleTick() {
+		if (!auth.account || isPublic || ending) return;
+		left = idleLeft();
+		if (left) return;
+		if (auth.account.idle_action !== 'logout' && auth.account.has_pin) { if (!locked) lock('idle'); return; }
+		ending = true;
+		await out();
+		ending = false;
+		notify('warning', t('idle.ended'), undefined, 60000);
+	}
 	function onLockKey(e: KeyboardEvent) {
 		if (!e.ctrlKey || !e.altKey || e.code !== 'KeyL') return;
 		e.preventDefault();
@@ -185,11 +204,16 @@
 		// Jendela (iframe) dan induk satu origin: bahasa/tema disinkronkan lewat event storage.
 		const sync = (e: StorageEvent) => {
 			if (e.key === 'theme') initTheme();
-			if (e.key === 'locked' && !embedded) locked = e.newValue === '1';
+			if (e.key === 'locked' && !embedded) locked = e.newValue ?? '';
+			if (e.key === 'loggedOut' && !embedded && auth.account) location.reload(); // keluar di tab lain
 			if (e.key === 'locale' && (locales as readonly string[]).includes(e.newValue ?? '')) { i18n.locale = e.newValue as typeof i18n.locale; document.documentElement.lang = i18n.locale; }
 		};
 		window.addEventListener('storage', sync);
 		const clock = setInterval(() => (now = new Date()), 15000);
+		const idle = embedded ? 0 : setInterval(idleTick, 1000);
+		const acts = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const;
+		const act = () => { if (auth.account) touchIdle(); };
+		for (const a of acts) window.addEventListener(a, act, { capture: true, passive: true });
 		const fs = () => {
 			full = !!document.fullscreenElement;
 			if (!full && !leaving && auth.account) offerFull();
@@ -200,7 +224,7 @@
 		document.addEventListener('keydown', onLockKey);
 		if (!embedded) { window.addEventListener('offline', off); window.addEventListener('online', on); }
 		document.addEventListener('fullscreenchange', fs);
-		return () => { window.removeEventListener('storage', sync); clearInterval(clock); document.removeEventListener('fullscreenchange', fs); document.removeEventListener('keydown', onEsc); document.removeEventListener('keydown', onLockKey); window.removeEventListener('offline', off); window.removeEventListener('online', on); };
+		return () => { window.removeEventListener('storage', sync); clearInterval(clock); clearInterval(idle); for (const a of acts) window.removeEventListener(a, act, { capture: true }); document.removeEventListener('fullscreenchange', fs); document.removeEventListener('keydown', onEsc); document.removeEventListener('keydown', onLockKey); window.removeEventListener('offline', off); window.removeEventListener('online', on); };
 	});
 	onMount(() => {
 		document.documentElement.lang = i18n.locale;
@@ -210,6 +234,7 @@
 
 	const isPublic = $derived(publicPaths.includes(page.url.pathname));
 	const shell = $derived(!!auth.account && co.ready && co.list.length > 0 && !isPublic && page.url.pathname !== '/accept-invite');
+	const covered = $derived(!!locked && !!auth.account && !isPublic);
 	const title = $derived.by(() => {
 		const w = shell ? wins.find((x) => x.id === activeId && !x.min) : undefined;
 		return w ? `${t(w.label)} · ${t('app.name')}` : t('app.name');
@@ -308,7 +333,7 @@
 		{#if embedded}
 			<main>{#if auth.ready && (isPublic || (auth.account && co.ready)) && perms.ready}{@render children()}{:else}<p class="p-8">{t('common.loading')}</p>{/if}</main>
 		{:else if shell}
-			<div class="flex h-screen flex-col bg-primary-50" inert={locked}>
+			<div class="flex h-screen flex-col bg-primary-50" inert={covered}>
 				<header class="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-white px-4 py-1.5">
 					<a href="/" class="flex shrink-0 items-center gap-2"><img src="/logo.webp" alt="" class="logo h-10 w-auto" /><span class="inline-block leading-tight"><span class="sr-only">Intelligent</span><span class="flex justify-between text-[17px] font-bold leading-none text-primary-900" aria-hidden="true">{#each [...'INTELLIGENT'] as c}<span>{c}</span>{/each}</span><span class="mt-0.5 block whitespace-nowrap text-[10px] font-medium uppercase tracking-wider text-slate-500">Accounting System</span></span></a>
 					<div class="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1 pl-2 pr-1.5">
@@ -343,7 +368,7 @@
 				</header>
 
 				<div class="relative min-h-0 flex-1 overflow-hidden">
-					<EmptyBg paused={away || locked || menuOpen || mode !== 'free' || wins.some((w) => w.id === activeId && w.max && !w.min)} />
+					<EmptyBg paused={away || covered || menuOpen || mode !== 'free' || wins.some((w) => w.id === activeId && w.max && !w.min)} />
 					{#if !perms.ready}<p class="p-8">{t('common.loading')}</p>{:else}
 						<div class="absolute inset-0 isolate [container-type:size]">
 						{#each wins as w (w.id)}
@@ -424,12 +449,13 @@
 							</ul>
 						{/if}
 					</div>
+					<div role="timer" class="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-semibold tabular-nums {left <= 60 ? 'border-red-200 bg-red-100 text-red-700' : 'border-slate-200 bg-white text-slate-600'}" title={t('idle.left')} aria-label="{t('idle.left')}: {mmss(left)}"><i class="icon-timer" aria-hidden="true"></i>{mmss(left)}</div>
 					<div class="px-2 text-right text-xs leading-tight text-slate-600"><div class="text-sm font-semibold text-slate-800">{hhmm}</div><div>{tgl}</div></div>
 				</footer>
 			</div>
 		{:else}
 			{#if page.url.pathname === '/login'}<div class="fixed right-4 top-4 z-20 flex items-center gap-2">{@render themeBtn()}{@render langSwitch()}</div>{:else}
-			<header class="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
+			<header inert={covered} class="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-3">
 				<a href="/"><img src="/logo.webp" alt={t('app.name')} class="logo h-9 w-auto" /></a>
 				<div class="flex items-center gap-3 text-sm">
 					{#if auth.account}
@@ -440,11 +466,11 @@
 				</div>
 			</header>
 			{/if}
-			<main>
+			<main inert={covered}>
 				{#if auth.ready && (isPublic || (auth.account && co.ready))}{@render children()}{:else}<p class="p-8">{t('common.loading')}</p>{/if}
 			</main>
 		{/if}
-		{#if shell && locked}<LockScreen onunlock={unlock} onlogout={out} />{/if}
+		{#if covered}<LockScreen idle={locked === 'idle'} onunlock={unlock} onlogout={out} />{/if}
 		{#if tabMenu}
 			{@const w = wins.find((x) => x.id === tabMenu!.id)}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->

@@ -104,8 +104,7 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/api/tax/reference", h.taxRef)
 		r.Get("/api/settings/numbering", h.numbering)
 		r.Put("/api/settings/numbering", h.setNumbering)
-		r.Post("/api/periods/{id}/close", h.closePeriod)
-		r.Post("/api/periods/{id}/reopen", h.reopenPeriod)
+		h.periodRoutes(r)
 		r.Get("/api/settings/journal-prefix", h.getPrefix)
 		r.Put("/api/settings/journal-prefix", h.setPrefix)
 		r.Get("/api/banking/accounts", h.cashAccounts)
@@ -577,22 +576,6 @@ func (h *Handler) saveOpening(w http.ResponseWriter, r *http.Request) {
 	write(w, 200, map[string]any{"id": id})
 }
 
-func (h *Handler) closePeriod(w http.ResponseWriter, r *http.Request) {
-	if id, ok := pathID(w, r); ok {
-		done(w, h.svc.ClosePeriod(r.Context(), claims(r), id))
-	}
-}
-
-func (h *Handler) reopenPeriod(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
-	var in struct {
-		Reason string `json:"reason"`
-	}
-	if ok && body(w, r, &in) {
-		done(w, h.svc.ReopenPeriod(r.Context(), claims(r), id, in.Reason))
-	}
-}
-
 func (h *Handler) getPrefix(w http.ResponseWriter, r *http.Request) {
 	p, err := h.svc.JournalPrefix(r.Context(), claims(r))
 	if err != nil {
@@ -629,7 +612,7 @@ func (h *Handler) reconcile(w http.ResponseWriter, r *http.Request) {
 		fail(w, ErrInvalid)
 		return
 	}
-	st, err := h.svc.Reconciliation(r.Context(), claims(r), account, q.Get("as_of"))
+	st, err := h.svc.Reconciliation(r.Context(), claims(r), account, q.Get("from"), q.Get("as_of"))
 	if err != nil {
 		fail(w, err)
 		return

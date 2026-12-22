@@ -47,3 +47,12 @@ func (s *Service) VerifyPIN(ctx context.Context, acct uuid.UUID, pin string) err
 	}
 	return nil
 }
+
+// SetIdle mengatur lama tanpa aktivitas (5-480 menit) sebelum sesi habis dan yang terjadi sesudahnya: "lock" atau "logout".
+func (s *Service) SetIdle(ctx context.Context, acct uuid.UUID, action string, minutes int) error {
+	if (action != "lock" && action != "logout") || minutes < 5 || minutes > 480 {
+		return ErrInvalidInput
+	}
+	_, err := s.pool.Exec(ctx, `UPDATE accounts SET idle_action = $2, idle_minutes = $3 WHERE id = $1`, acct, action, minutes)
+	return err
+}

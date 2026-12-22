@@ -38,6 +38,8 @@ type TrialRow struct {
 	Debit     Money     `json:"debit"`
 	Credit    Money     `json:"credit"`
 	Closing   Money     `json:"closing"`
+	AdjDebit  Money     `json:"adj_debit"` // bagian debit/kredit yang berasal dari jurnal penyesuaian dan pembaliknya
+	AdjCredit Money     `json:"adj_credit"`
 }
 
 type TrialBalance struct {
@@ -64,9 +66,12 @@ func (s *Service) TrialBalance(ctx context.Context, cl auth.Claims, from, to str
 		rows, err := tx.Query(ctx, `SELECT a.id, a.code, a.name, a.class,
 			COALESCE(SUM(CASE WHEN x.journal_date < $1 THEN ((x.debit - x.credit)*100)::bigint ELSE 0 END), 0)::bigint,
 			COALESCE(SUM(CASE WHEN x.journal_date >= $1 THEN (x.debit*100)::bigint ELSE 0 END), 0)::bigint,
-			COALESCE(SUM(CASE WHEN x.journal_date >= $1 THEN (x.credit*100)::bigint ELSE 0 END), 0)::bigint
+			COALESCE(SUM(CASE WHEN x.journal_date >= $1 THEN (x.credit*100)::bigint ELSE 0 END), 0)::bigint,
+			COALESCE(SUM(CASE WHEN x.journal_date >= $1 AND x.adj THEN (x.debit*100)::bigint ELSE 0 END), 0)::bigint,
+			COALESCE(SUM(CASE WHEN x.journal_date >= $1 AND x.adj THEN (x.credit*100)::bigint ELSE 0 END), 0)::bigint
 			FROM gl_accounts a
-			LEFT JOIN (SELECT l.account_id, j.journal_date, l.debit, l.credit FROM journal_lines l
+			LEFT JOIN (SELECT l.account_id, j.journal_date, l.debit, l.credit,
+				j.kind = 'adjustment' OR j.kind = 'reversal' AND EXISTS (SELECT 1 FROM journals o WHERE o.id = j.reverses_id AND o.kind = 'adjustment') AS adj FROM journal_lines l
 				JOIN journals j ON j.id = l.journal_id AND j.status = 'posted' AND j.journal_date <= $2) x ON x.account_id = a.id
 			WHERE NOT a.is_group
 			GROUP BY a.id ORDER BY a.code`, f, t)
@@ -76,7 +81,7 @@ func (s *Service) TrialBalance(ctx context.Context, cl auth.Claims, from, to str
 		for rows.Next() {
 			var r TrialRow
 			var open, deb, cred int64
-			if err := rows.Scan(&r.AccountID, &r.Code, &r.Name, &r.Class, &open, &deb, &cred); err != nil {
+			if err := rows.Scan(&r.AccountID, &r.Code, &r.Name, &r.Class, &open, &deb, &cred, &r.AdjDebit, &r.AdjCredit); err != nil {
 				return err
 			}
 			r.Opening, r.Debit, r.Credit = Money(open), Money(deb), Money(cred)
@@ -512,7 +517,7 @@ type BalanceSection struct {
 }
 
 // BalanceSheet = neraca per satu tanggal. Laba berjalan (akun nominal yang belum ditutup)
-// masuk ke ekuitas supaya aset = kewajiban + ekuitas.
+// ditambah saldo akun laba tahun berjalan masuk ke ekuitas supaya aset = kewajiban + ekuitas.
 type BalanceSheet struct {
 	AsOf                   string         `json:"as_of"`
 	Assets                 BalanceSection `json:"assets"`
@@ -545,7 +550,7 @@ func (s *Service) BalanceSheet(ctx context.Context, cl auth.Claims, asOf string)
 			FROM gl_accounts a
 			JOIN journal_lines l ON l.account_id = a.id
 			JOIN journals j ON j.id = l.journal_id AND j.status = 'posted' AND j.journal_date <= $1
-			WHERE NOT a.is_group AND a.class IN ('asset','liability','equity')
+			WHERE NOT a.is_group AND a.class IN ('asset','liability','equity') AND a.sys_key IS DISTINCT FROM 'current_earnings' -- masuk laba berjalan di bawah
 			GROUP BY a.id ORDER BY a.code`, d)
 		if err != nil {
 			return err
@@ -583,7 +588,7 @@ func (s *Service) BalanceSheet(ctx context.Context, cl auth.Claims, asOf string)
 			FROM journal_lines l JOIN journals j ON j.id = l.journal_id
 			JOIN gl_accounts a ON a.id = l.account_id
 			WHERE j.status = 'posted' AND j.journal_date <= $1
-			AND a.class IN ('revenue','cogs','expense','other_revenue','other_expense')`, d).Scan(&earnings); err != nil {
+			AND `+earningsAccounts, d).Scan(&earnings); err != nil {
 			return err
 		}
 		out.CurrentEarnings = Money(earnings)

@@ -20,6 +20,7 @@ type JournalInput struct {
 	Date  string `json:"date"`
 	Memo  string `json:"memo"`
 	Lines []Line `json:"lines"`
+	Kind  string `json:"kind,omitempty"` // hanya saat membuat: general (bawaan) atau adjustment
 }
 
 type Journal struct {
@@ -103,9 +104,15 @@ func (s *Service) CreateJournal(ctx context.Context, cl auth.Claims, in JournalI
 	if err != nil {
 		return uuid.Nil, err
 	}
+	if in.Kind == "" {
+		in.Kind = "general"
+	}
+	if in.Kind != "general" && in.Kind != "adjustment" {
+		return uuid.Nil, ErrInvalid
+	}
 	id = uuid.New()
 	err = s.co.Do(ctx, cl, "journal", "create", func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `INSERT INTO journals (id, company_id, journal_date, memo, created_by) VALUES ($1,$2,$3,$4,$5)`, id, cl.Company, d, in.Memo, cl.Account); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO journals (id, company_id, journal_date, memo, created_by, kind) VALUES ($1,$2,$3,$4,$5,$6)`, id, cl.Company, d, in.Memo, cl.Account, in.Kind); err != nil {
 			return err
 		}
 		if err := saveLines(ctx, tx, cl.Company, id, in.Lines); err != nil {

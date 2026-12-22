@@ -18,13 +18,25 @@ type Period struct {
 	MonthNo    int       `json:"month_no"`
 	Start      string    `json:"start_date"`
 	End        string    `json:"end_date"`
-	Status     string    `json:"status"`
+	Status     string    `json:"status"`      // open | submitted | closed
+	ReviewStep int       `json:"review_step"` // langkah review yang sudah selesai, 0..3
+	Drafts     int       `json:"drafts"`
+	Posted     int       `json:"posted"`
+	// Jejak: kosong bila belum terjadi (atau ditutup sebelum alur persetujuan ada).
+	SubmittedBy      *string    `json:"submitted_by"`
+	SubmittedAt      *time.Time `json:"submitted_at"`
+	ClosedBy         *string    `json:"closed_by"`
+	ClosedAt         *time.Time `json:"closed_at"`
+	ClosingJournalID *uuid.UUID `json:"closing_journal_id"`
 }
 
 func (s *Service) Periods(ctx context.Context, cl auth.Claims) (out []Period, err error) {
 	err = s.co.Do(ctx, cl, "journal", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, fiscal_year, month_no, to_char(start_date,'YYYY-MM-DD'), to_char(end_date,'YYYY-MM-DD'), status
-			FROM accounting_periods ORDER BY start_date`)
+		rows, err := tx.Query(ctx, `SELECT id, fiscal_year, month_no, to_char(start_date,'YYYY-MM-DD'), to_char(end_date,'YYYY-MM-DD'), status, review_step,
+			(SELECT count(*) FROM journals WHERE status = 'draft' AND journal_date BETWEEN p.start_date AND p.end_date),
+			(SELECT count(*) FROM journals WHERE status = 'posted' AND journal_date BETWEEN p.start_date AND p.end_date),
+			(SELECT name FROM accounts WHERE id = p.submitted_by), submitted_at, (SELECT name FROM accounts WHERE id = p.closed_by), closed_at, closing_journal_id
+			FROM accounting_periods p ORDER BY start_date`)
 		if err != nil {
 			return err
 		}
