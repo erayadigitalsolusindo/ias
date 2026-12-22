@@ -7,6 +7,7 @@
 	import { fmtMoney } from '#lib/money.ts';
 	import { todayISO } from '#lib/dates.ts';
 	import { downloadCsv, printPage } from '#lib/export.ts';
+	import Letterhead from '#lib/Letterhead.svelte';
 
 	type Row = { currency: string; count: number; receivable: string; payable: string; receivable_idr: string; payable_idr: string; overdue_idr: string };
 	type Cash = { account_id: string; code: string; name: string; currency: string; foreign: string; idr: string };
@@ -21,6 +22,7 @@
 </script>
 
 <div class="mx-auto max-w-4xl p-8">
+	<Letterhead class="mb-3 hidden border-b pb-3 print:flex" />
 	<h1 class="text-2xl font-semibold">{t('fx.balancesTitle')}</h1>
 	<p class="mt-1 text-sm text-slate-500">{t('fx.balanceHint')}</p>
 	<div class="mt-4 flex flex-wrap items-end gap-3 print:hidden">

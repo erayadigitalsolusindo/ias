@@ -1,8 +1,11 @@
 package company
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image"
+	"image/png"
 	"os"
 	"regexp"
 	"strings"
@@ -118,6 +121,29 @@ func TestCompanyIsolationAndAccess(t *testing.T) {
 	forged := auth.Claims{Account: b.Account, Session: b.Session, Company: a1.Company} // B memalsukan company A
 	_, _, err = e.svc.Get(ctx, forged)
 	is(t, err, ErrForbidden, "non-member reads other company")
+	// kop dokumen: gambar yang tidak dikirim tetap, "" menghapus, perusahaan lain tidak bisa membaca atau mengubah
+	var pic bytes.Buffer
+	if err := png.Encode(&pic, image.NewNRGBA(image.Rect(0, 0, 4, 2))); err != nil {
+		t.Fatal(err)
+	}
+	logo, svg := pic.Bytes(), []byte("<svg/>")
+	is(t, e.svc.SaveLetterhead(ctx, a1, LetterheadInput{Logo: &svg}), ErrInvalid, "svg letterhead")
+	is(t, e.svc.SaveLetterhead(ctx, a1, LetterheadInput{Contact: "a\nb"}), ErrInvalid, "multi-line contact")
+	is(t, e.svc.SaveLetterhead(ctx, a1, LetterheadInput{Address: "Jl. A\nSemarang", Logo: &logo}), nil, "save letterhead")
+	is(t, e.svc.SaveLetterhead(ctx, a1, LetterheadInput{Address: "Jl. B", SignerName: "Budi"}), nil, "update letterhead")
+	if l, err := e.svc.Letterhead(ctx, a1); err != nil || l.Address != "Jl. B" || l.SignerName != "Budi" || !bytes.Equal(l.Logo, logo) || l.Signature != nil {
+		t.Fatalf("letterhead %+v (%v)", l, err)
+	}
+	is(t, e.svc.SaveLetterhead(ctx, a1, LetterheadInput{Logo: &[]byte{}}), nil, "remove letterhead logo")
+	if l, _ := e.svc.Letterhead(ctx, a1); l.Logo != nil {
+		t.Fatal("letterhead logo not removed")
+	}
+	if l, err := e.svc.Letterhead(ctx, b2); err != nil || l.Address != "" {
+		t.Fatalf("empty letterhead %+v (%v)", l, err)
+	}
+	_, err = e.svc.Letterhead(ctx, forged)
+	is(t, err, ErrForbidden, "non-member reads letterhead")
+	is(t, e.svc.SaveLetterhead(ctx, forged, LetterheadInput{}), ErrForbidden, "non-member edits letterhead")
 	_, err = e.auth.SwitchCompany(ctx, a1, b2.Company)
 	is(t, err, auth.ErrForbidden, "switch to foreign company")
 	if l, _ := e.svc.List(ctx, a.Account); len(l) != 1 || l[0].ID != a1.Company || l[0].Role != "owner" {

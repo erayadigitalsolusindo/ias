@@ -618,3 +618,9 @@ P6 templat Coretax ────────────────────�
 - Satu merek untuk seluruh instalasi (`app_brand`, tepat satu baris), bukan per organisasi: halaman login tampil sebelum pelanggan diketahui. Diatur operator platform di `/settings/whitelabel`; tercatat di audit operator.
 - Isinya nama aplikasi, logo, favicon, warna utama, dan teks login. Kosong = bawaan. Nama juga dipakai di email dan MFA (`brand.Name`); nama pengirim email tetap dari `MAIL_FROM`.
 - Gambar diubah menjadi PNG di peramban (SVG tidak pernah disimpan). Skala warna diturunkan dari satu warna di `app.css` (`:root[data-brand]`); warna grafik tidak ikut.
+
+*Keputusan whitelabel lanjutan (2026-12-22):*
+- Kop dokumen per perusahaan (`company_letterheads`, RLS): logo, alamat, kontak, penanda tangan. Diubah dengan izin `company.profile:edit`, dibaca semua anggota karena dipakai saat mencetak. Komponen `Letterhead.svelte` dipakai faktur, tagihan, dan semua halaman laporan yang punya tombol cetak.
+- Gambar tanda tangan hanya tercetak di faktur penjualan dan nota kredit. Laporan hanya memuat nama penanda tangan. Formulir 1721-A1 tidak memakai kop.
+- `app_brand` bertambah: sembunyikan tombol Eraya/Google (hanya tampilan; mematikannya lewat `SSO_ISSUER`), sembunyikan tautan Referensi API, kontak bantuan, dan latar login.
+- Domain dan alamat email klien diatur di server (`WEB_BASE_URL`, `MAIL_FROM`, `SMTP_*`). Pembagian paket dasar/premium belum ditegakkan di aplikasi.

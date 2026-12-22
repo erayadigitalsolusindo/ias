@@ -8,6 +8,7 @@
 	import { fmtMoney } from '#lib/money.ts';
 	import { fiscalStartISO, todayISO } from '#lib/dates.ts';
 	import { downloadCsv, printPage } from '#lib/export.ts';
+	import Letterhead from '#lib/Letterhead.svelte';
 
 	type Ag = { customer_id: string; customer_name: string; current: string; d1_30: string; d31_60: string; d61_90: string; over90: string; total: string };
 	type Card = { customer_name: string; opening: string; closing: string; entries: { date: string; ref: string; kind: string; debit: string; credit: string; balance: string }[] };
@@ -31,6 +32,7 @@
 </script>
 
 <div class="mx-auto max-w-5xl p-8">
+	<Letterhead class="mb-3 hidden border-b pb-3 print:flex" />
 	<h1 class="text-2xl font-semibold">{t('rpt.receivables')}</h1>
 	<div class="mt-4 flex flex-wrap items-end gap-3 print:hidden">
 		<select bind:value={view} class="rounded border px-2 py-1 text-sm"><option value="aging">{t('sl.aging')}</option><option value="card">{t('sl.card')}</option><option value="sales">{t('sl.salesReport')}</option></select>

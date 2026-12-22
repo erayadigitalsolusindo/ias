@@ -9,6 +9,7 @@
 	import { fmtMoney } from '#lib/money.ts';
 	import { todayISO } from '#lib/dates.ts';
 	import { printPage } from '#lib/export.ts';
+	import Letterhead from '#lib/Letterhead.svelte';
 	import WarehouseSelect from '#lib/WarehouseSelect.svelte';
 	import SalesLines, { blankLine, linesPayload, type Line } from '#lib/SalesLines.svelte';
 
@@ -55,8 +56,9 @@
 			<span><button class="rounded border px-3 py-1 text-sm" onclick={printPage}>{t('sl.print')}</button></span>
 		</div>
 		{#if error}<p class="mt-2 text-sm text-red-600 print:hidden">{te(error)}</p>{/if}
-		<h1 class="mt-2 text-2xl font-semibold">{inv.kind === 'debit_note' ? t('pu.debitNote') : t('pu.bill')} {inv.number}</h1>
-		<p class="text-sm text-slate-600">{co.list.find((c) => c.id === co.active)?.name} · {inv.supplier_name} · {inv.date}{#if inv.kind === 'bill'} · {t('sl.dueDate')} {inv.due_date}{/if}{#if inv.supplier_ref} · {t('pu.supplierRef')} {inv.supplier_ref}{/if}</p>
+		<Letterhead class="mt-3 border-b-2 border-slate-700 pb-3" />
+		<h1 class="mt-3 text-2xl font-semibold">{inv.kind === 'debit_note' ? t('pu.debitNote') : t('pu.bill')} {inv.number}</h1>
+		<p class="text-sm text-slate-600">{inv.supplier_name} · {inv.date}{#if inv.kind === 'bill'} · {t('sl.dueDate')} {inv.due_date}{/if}{#if inv.supplier_ref} · {t('pu.supplierRef')} {inv.supplier_ref}{/if}</p>
 		{#if inv.memo}<p class="text-sm">{inv.memo}</p>{/if}
 		{#if inv.tax_snapshot?.verification === 'needs_review'}
 			<p class="mt-3 rounded border border-amber-400 bg-amber-50 p-2 text-sm text-amber-800">{t('pu.taxNeedsReview')}</p>

@@ -24,6 +24,8 @@
 		[locales.length, 'login.promo.langs']
 	] as const;
 	const input = 'h-12 w-full rounded-lg bg-sunken-bordered ps-10 text-[13px] outline-none transition focus:ring-2 focus:ring-primary-400/40';
+	// Foto latar ditutup warna merek supaya tulisan putih tetap terbaca.
+	const photo = $derived(`linear-gradient(color-mix(in srgb, var(--color-primary-950) 60%, transparent), color-mix(in srgb, var(--color-primary-950) 85%, transparent)), url("${brand.login_bg}") center / cover`);
 	const trend = 'M0 58C40 54 60 60 95 46S150 50 185 36S240 44 275 26S335 30 400 8';
 
 	$effect(() => { if (auth.account) goto('/'); });
@@ -43,10 +45,10 @@
 
 <div class="grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
 	<!-- Kiri: panel merek -->
-	<section class="brand relative hidden flex-col justify-center gap-8 overflow-hidden px-12 py-10 text-[#fff]/80 lg:flex">
+	<section class="brand relative hidden flex-col justify-center gap-8 overflow-hidden px-12 py-10 text-[#fff]/80 lg:flex" style:background={brand.login_bg ? photo : undefined}>
 		<div class="dots absolute inset-0" aria-hidden="true"></div>
-		<div class="blob -left-24 -top-24 size-96 bg-primary-500/40" aria-hidden="true"></div>
-		<div class="blob -bottom-24 -right-24 size-96 bg-primary-400/25" style="animation-delay:-6s" aria-hidden="true"></div>
+		{#if !brand.login_bg}<div class="blob -left-24 -top-24 size-96 bg-primary-500/40" aria-hidden="true"></div>
+		<div class="blob -bottom-24 -right-24 size-96 bg-primary-400/25" style="animation-delay:-6s" aria-hidden="true"></div>{/if}
 		{#each floats as [n, l, tp, size, d, dur] (n)}<i class="icon-{n} float" style="left:{l}%;top:{tp}%;font-size:{size}px;animation-delay:{d}s;animation-duration:{dur}s" aria-hidden="true"></i>{/each}
 
 		<div class="rise relative" style="animation-delay:.2s">
@@ -76,7 +78,7 @@
 			<p class="text-center text-sm text-slate-500">{t('login.lead')}</p>
 
 			{#await eraya then on}
-				{#if on}
+				{#if on && !brand.hide_sso}
 					<div class="mt-6 grid gap-3 sm:grid-cols-2">
 						<a href="/auth/eraya/start" data-sveltekit-reload class="btn btn-outline h-10 w-full justify-center gap-2 !px-2 !text-[12.5px]">
 							<svg viewBox="0 0 440 510" class="h-4 w-auto" aria-hidden="true"><path fill="currentColor" d="M223 0 306 52 88 180v99l302-177 49 28v52L45 406 0 380V130Z" /><path fill="#FF6900" d="m132 456 307-177v101L217 508Z" /></svg>{t('login.eraya')}
@@ -129,7 +131,15 @@
 			</form>
 
 			<p class="text-center text-[12.5px] mt-6"><a href="/register" class="font-semibold text-primary-900">{t('login.register')}</a></p>
-			<p class="text-center text-[12px] mt-2"><a href="/docs" class="text-slate-500 hover:underline">{t('api.tabRef')}</a></p>
+			{#if !brand.hide_docs}<p class="text-center text-[12px] mt-2"><a href="/docs" class="text-slate-500 hover:underline">{t('api.tabRef')}</a></p>{/if}
+			{#if brand.whatsapp || brand.email || brand.terms_url || brand.privacy_url}
+				<div class="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[12px] text-slate-500">
+					{#if brand.whatsapp}<a href="https://wa.me/{brand.whatsapp}" target="_blank" rel="noopener" class="hover:underline"><i class="icon-message-circle mr-1"></i>{t('sup.whatsapp')}</a>{/if}
+					{#if brand.email}<a href="mailto:{brand.email}" class="hover:underline"><i class="icon-mail mr-1"></i>{brand.email}</a>{/if}
+					{#if brand.terms_url}<a href={brand.terms_url} target="_blank" rel="noopener" class="hover:underline">{t('sup.terms')}</a>{/if}
+					{#if brand.privacy_url}<a href={brand.privacy_url} target="_blank" rel="noopener" class="hover:underline">{t('sup.privacy')}</a>{/if}
+				</div>
+			{/if}
 		</div>
 	</div>
 </div>

@@ -34,6 +34,8 @@ func (h *Handler) Routes(r chi.Router) {
 		r.Get("/api/company", h.get)
 		r.Patch("/api/company", h.update)
 		r.Delete("/api/company", h.remove)
+		r.Get("/api/company/letterhead", h.letterhead)
+		r.Put("/api/company/letterhead", h.saveLetterhead)
 		r.Get("/api/company/members", h.members)
 		r.Post("/api/company/invitations", h.invite)
 		r.Delete("/api/company/invitations/{id}", h.revokeInvite)

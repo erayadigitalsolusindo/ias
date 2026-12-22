@@ -107,17 +107,17 @@ func TestOperatorFlow(t *testing.T) {
 		t.Fatalf("operator list %d %s", rec.Code, rec.Body)
 	}
 	// whitelabel: dibaca tanpa login, diubah hanya oleh operator; gambar yang tidak dikirim tetap, "" menghapus
-	defer owner.Exec(ctx, `UPDATE app_brand SET name='', color='', headline='', tagline='', logo=NULL, favicon=NULL`) //nolint:errcheck
+	defer owner.Exec(ctx, `UPDATE app_brand SET name='', color='', headline='', tagline='', logo=NULL, favicon=NULL, hide_sso=false, whatsapp=''`) //nolint:errcheck
 	var pic bytes.Buffer
 	must(png.Encode(&pic, image.NewNRGBA(image.Rect(0, 0, 4, 2))))
-	full := `{"name":"Buku Klien","color":"#c0392b","headline":"H","tagline":"T","logo":"` + base64.StdEncoding.EncodeToString(pic.Bytes()) + `"}`
+	full := `{"name":"Buku Klien","color":"#c0392b","headline":"H","tagline":"T","hide_sso":true,"whatsapp":"08123456789","logo":"` + base64.StdEncoding.EncodeToString(pic.Bytes()) + `"}`
 	if c := call(bTok, "PUT", "/api/operator/brand", full).Code; c != 403 {
 		t.Fatalf("non-operator brand got %d", c)
 	}
 	if rec := call(opTok, "PUT", "/api/operator/brand", full); rec.Code != 200 {
 		t.Fatalf("brand %d %s", rec.Code, rec.Body)
 	}
-	if rec := call("", "GET", "/api/brand", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Buku Klien") {
+	if rec := call("", "GET", "/api/brand", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Buku Klien") || !strings.Contains(rec.Body.String(), `"hide_sso":true`) {
 		t.Fatalf("public brand %d %s", rec.Code, rec.Body)
 	}
 	if n := brand.Name(ctx, pool); n != "Buku Klien" {
@@ -231,14 +231,15 @@ func TestBrandInput(t *testing.T) {
 	}
 	svg := []byte(`<svg onload="alert(1)"/>`)
 	for n, in := range map[string]BrandInput{
-		"name": {Name: strings.Repeat("a", 41)}, "nul": {Headline: "a\x00b"}, "css": {Color: "red;}"}, "svg": {Logo: &svg}, "big": {Logo: pic(601, 10)},
+		"name": {Name: strings.Repeat("a", 41)}, "nul": {Headline: "a\x00b"}, "css": {Color: "red;}"}, "svg": {Logo: &svg}, "big": {Logo: pic(601, 10)}, "bg png": {LoginBG: pic(4, 4)},
+		"js": {BrandExtra: BrandExtra{TermsURL: "javascript:alert(1)"}}, "mail": {BrandExtra: BrandExtra{Email: "x"}}, "wa": {BrandExtra: BrandExtra{WhatsApp: "12"}},
 	} {
 		if err := in.normalize(); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s accepted: %v", n, err)
 		}
 	}
-	ok := BrandInput{Name: " Buku\r\nKlien ", Color: "#C0392B", Logo: pic(600, 200), Favicon: &[]byte{}}
-	if err := ok.normalize(); err != nil || ok.Name != "Buku Klien" || ok.Color != "#c0392b" {
+	ok := BrandInput{Name: " Buku\r\nKlien ", Color: "#C0392B", Logo: pic(600, 200), Favicon: &[]byte{}, BrandExtra: BrandExtra{WhatsApp: "0812-3456-789", TermsURL: "https://x.id/s"}}
+	if err := ok.normalize(); err != nil || ok.Name != "Buku Klien" || ok.Color != "#c0392b" || ok.WhatsApp != "628123456789" {
 		t.Fatalf("%v %+v", err, ok)
 	}
 }

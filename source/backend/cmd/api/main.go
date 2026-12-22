@@ -16,6 +16,7 @@ import (
 
 	"siak/internal/auth"
 	"siak/internal/billing"
+	"siak/internal/brand"
 	"siak/internal/company"
 	"siak/internal/config"
 	"siak/internal/db"
@@ -63,9 +64,10 @@ func run() error {
 	}
 	rdb := redis.NewClient(ropt)
 	defer rdb.Close()
-	svc := auth.New(pool, siakmail.SMTP{Addr: cfg.SMTPAddr, From: cfg.MailFrom}, cfg)
+	mailer := siakmail.SMTP{Addr: cfg.SMTPAddr, From: cfg.MailFrom, User: cfg.SMTPUser, Password: cfg.SMTPPassword,
+		Name: func(ctx context.Context) string { return brand.Custom(ctx, pool) }}
+	svc := auth.New(pool, mailer, cfg)
 	ah := auth.NewHandler(svc, rdb, auth.NewEraya(cfg))
-	mailer := siakmail.SMTP{Addr: cfg.SMTPAddr, From: cfg.MailFrom}
 	cs := company.New(pool, svc, mailer, cfg)
 	ch := company.NewHandler(cs, ah)
 	led := ledger.New(cs).WithMail(mailer)

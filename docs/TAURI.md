@@ -17,6 +17,13 @@ bunx tauri build     # installer NSIS di src-tauri/target/release/bundle/nsis
 ```
 Instalasi benar-benar tanpa klik (GPO/skrip IT): `IAS_x.y.z_x64-setup.exe /S`.
 
+## Versi bermerek klien (whitelabel)
+```powershell
+cd source/web
+node scripts/build-desktop-brand.mjs --name "Klien Finance" --url https://keuangan.klien.co.id --icon logo-persegi.png --id id.co.klien.finance
+```
+Menghasilkan installer dengan nama, ikon, penerbit, dan alamat klien; berkas di repo tidak berubah. `--id` harus unik per klien dan tidak boleh diganti setelah dirilis. `--icon` PNG persegi, sebaiknya 1024×1024. Pembaruan otomatis mati kecuali diberi `--update-url` (lalu setel `TAURI_SIGNING_PRIVATE_KEY` seperti di bawah), supaya aplikasi klien tidak terganti menjadi IAS. Installer belum ditandatangani sertifikat kode, jadi Windows SmartScreen bisa memberi peringatan.
+
 ## Pembaruan otomatis diam-diam
 `src-tauri/src/lib.rs` mengecek pembaruan tiap start lewat `tauri-plugin-updater`, unduh + pasang tanpa dialog (`installMode: "quiet"` di `tauri.conf.json`), lalu restart sendiri. Gagal cek (offline) dibiarkan, dicoba lagi start berikutnya.
 

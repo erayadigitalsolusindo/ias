@@ -25,6 +25,9 @@
 	body.a1-printing .a1-root > :not(.a1-sheet) {
 		display: none !important;
 	}
+	html .logo {
+		filter: none !important; /* garis tepi putih hanya untuk layar gelap */
+	}
 	aside,
 	.tf {
 		display: none !important;

@@ -6,6 +6,7 @@
 	import { auth, errKey, loadMe } from '#lib/auth.svelte.ts';
 	import { ask, notify } from '#lib/alerts.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
+	import { brand } from '#lib/brand.svelte.ts';
 	import Avatar from '#lib/Avatar.svelte';
 	import AvatarCrop from '#lib/AvatarCrop.svelte';
 
@@ -16,7 +17,7 @@
 		const q = page.url.searchParams;
 		if (q.get('linked')) info = 'prof.linkedOk';
 		if (q.get('error')) error = `err.${q.get('error')}`;
-		eraya = (await api<{ eraya: boolean }>('/api/auth/config')).eraya;
+		eraya = !brand.hide_sso && (await api<{ eraya: boolean }>('/api/auth/config')).eraya;
 		await loadMe();
 	});
 	async function run(fn: () => Promise<void>) {
@@ -143,7 +144,7 @@
 				<section class="rounded border bg-white p-4">
 					<h2>{t('prof.methods')}</h2>
 					<div class="divide-y divide-slate-100">
-						<div class="space-y-3 py-3">
+						{#if eraya || a.eraya_linked}<div class="space-y-3 py-3">
 							{@render method('log-in', t('prof.eraya'), t('prof.erayaHint'), a.eraya_linked, t(a.eraya_linked ? 'prof.linked' : 'prof.notlinked'))}
 							{#if a.eraya_linked}
 								<button class={btn} disabled={busy || !a.has_password} onclick={unlink}><i class="icon-unlink mr-1.5"></i>{t('prof.unlink')}</button>
@@ -151,7 +152,7 @@
 							{:else if eraya}
 								<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700" onclick={link}><i class="icon-link mr-1.5"></i>{t('prof.link')}</button>
 							{/if}
-						</div>
+						</div>{/if}
 						<div class="space-y-3 py-3">
 							{@render method('key-round', t('prof.password'), t('prof.passwordHint'), a.has_password, t(a.has_password ? 'prof.linked' : 'prof.notlinked'))}
 							{#if a.has_password}

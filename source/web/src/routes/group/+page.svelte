@@ -8,6 +8,7 @@
 	import { fmtMoney } from '#lib/money.ts';
 	import { fiscalStartISO, todayISO } from '#lib/dates.ts';
 	import { downloadCsv, printPage } from '#lib/export.ts';
+	import Letterhead from '#lib/Letterhead.svelte';
 
 	type G = { id: string; code: string; name: string; class: string };
 	type CA = { company_id: string; company_name: string; id: string; code: string; name: string; class: string; group_account_id: string | null };
@@ -84,6 +85,7 @@
 </script>
 
 <div class="mx-auto max-w-5xl p-8">
+	<Letterhead class="mb-3 hidden border-b pb-3 print:flex" />
 	<h1 class="text-2xl font-semibold">{t('grp.title')}</h1>
 	<p class="mt-1 text-sm text-slate-500">{t('grp.hint')}</p>
 	{#if error}<p class="mt-3 text-sm text-red-600">{te(error)}</p>{/if}

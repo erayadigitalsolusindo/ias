@@ -9,6 +9,8 @@
 	import { fmtMoney } from '#lib/money.ts';
 	import { todayISO } from '#lib/dates.ts';
 	import { printPage } from '#lib/export.ts';
+	import Letterhead from '#lib/Letterhead.svelte';
+	import { letterheadQuery, png } from '#lib/letterhead.ts';
 	import WarehouseSelect from '#lib/WarehouseSelect.svelte';
 	import SalesLines, { blankLine, linesPayload, type Line } from '#lib/SalesLines.svelte';
 
@@ -19,6 +21,8 @@
 	const id = $derived(page.params.id);
 	const q = createQuery(() => ({ queryKey: ['invoice', co.active, id], queryFn: () => api<I>(`/api/sales/invoices/${id}`) }));
 	const inv = $derived(q.data);
+	const lh = letterheadQuery();
+	const company = $derived(co.list.find((c) => c.id === co.active)?.name);
 
 	let error = $state(''), cnLines = $state<Line[]>([blankLine()]), cnDate = $state(todayISO()), cnMemo = $state(''), wh = $state('');
 	let sent = $state('');
@@ -49,11 +53,12 @@
 		</div>
 		{#if error}<p class="mt-2 text-sm text-red-600 print:hidden">{te(error)}</p>{/if}
 		{#if sent}<p class="mt-2 text-sm text-green-700 print:hidden">{sent}</p>{/if}
-		<h1 class="mt-2 text-2xl font-semibold">{inv.kind === 'credit_note' ? t('sl.creditNote') : t('sl.invoice')} {inv.number}</h1>
-		<p class="text-sm text-slate-600">{co.list.find((c) => c.id === co.active)?.name} · {inv.customer_name} · {inv.date}{#if inv.kind === 'invoice'} · {t('sl.dueDate')} {inv.due_date}{/if}</p>
+		<Letterhead class="mt-3 border-b-2 border-slate-700 pb-3" />
+		<h1 class="mt-3 text-2xl font-semibold">{inv.kind === 'credit_note' ? t('sl.creditNote') : t('sl.invoice')} {inv.number}</h1>
+		<p class="text-sm text-slate-600">{inv.customer_name} · {inv.date}{#if inv.kind === 'invoice'} · {t('sl.dueDate')} {inv.due_date}{/if}</p>
 		{#if inv.memo}<p class="text-sm">{inv.memo}</p>{/if}
 		{#if inv.tax_snapshot?.verification === 'needs_review'}
-			<p class="mt-3 rounded border border-amber-400 bg-amber-50 p-2 text-sm text-amber-800">{t('sl.taxNeedsReview')}</p>
+			<p class="mt-3 rounded border border-amber-400 bg-amber-50 p-2 text-sm text-amber-800 print:hidden">{t('sl.taxNeedsReview')}</p>
 		{/if}
 		<table class="mt-4 w-full text-sm">
 			<thead><tr class="text-left text-slate-500"><th>{t('sl.desc')}</th><th class="text-right">{t('sl.qty')}</th><th class="text-right">{t('sl.price')}</th><th class="text-right">{t('sl.disc')}</th><th class="text-right">{t('sl.net')}</th></tr></thead>
@@ -69,6 +74,14 @@
 				{#if inv.kind === 'invoice'}<tr><td colspan="4" class="text-right">{t('sl.outstanding')}</td><td class="text-right">{fmtMoney(inv.outstanding)}</td></tr>{/if}
 			</tfoot>
 		</table>
+		{#if lh.data?.signer_name || lh.data?.signature}
+			<div class="ml-auto mt-8 w-56 break-inside-avoid text-center text-sm">
+				<p>{company}</p>
+				<div class="flex h-20 items-center justify-center">{#if lh.data.signature}<img src={png(lh.data.signature)} alt={t('lh.signature')} class="logo max-h-full max-w-full" />{/if}</div>
+				<p class="border-t border-slate-500 pt-1 font-semibold">{lh.data.signer_name}</p>
+				<p class="text-xs text-slate-600">{lh.data.signer_title}</p>
+			</div>
+		{/if}
 		{#if inv.kind === 'invoice' && can('sales.invoices', 'create') && inv.outstanding !== '0.00'}
 			<form class="mt-6 space-y-3 rounded border bg-white p-4 print:hidden" onsubmit={creditNote}>
 				<h2 class="font-medium">{t('sl.newCreditNote')}</h2>

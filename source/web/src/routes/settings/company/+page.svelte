@@ -5,6 +5,7 @@
 	import { api, setToken } from '#lib/api.ts';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { co, loadCompanies } from '#lib/company.svelte.ts';
+	import LetterheadForm from '#lib/LetterheadForm.svelte';
 	import { can } from '#lib/permissions.svelte.ts';
 
 	const me = $derived(co.list.find((c) => c.id === co.active));
@@ -92,6 +93,7 @@
 		</dl>
 	</section>
 	</div>
+	<LetterheadForm />
 	{#if can('coa.accounts') || can('journal.opening')}
 		<section class="rounded border bg-white p-4">
 			<h2 class="font-semibold">{t('company.books')}</h2>

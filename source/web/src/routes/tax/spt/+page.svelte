@@ -7,6 +7,7 @@
 	import { fmtMoney } from '#lib/money.ts';
 	import { todayISO } from '#lib/dates.ts';
 	import { downloadCsv, excelText, printPage } from '#lib/export.ts';
+	import Letterhead from '#lib/Letterhead.svelte';
 
 	type Line = { date: string; number: string; partner: string; npwp: string; kind: string; dpp: string; ppn: string };
 	type Section = { lines: Line[]; count: number; dpp: string; ppn: string };
@@ -60,6 +61,7 @@
 </script>
 
 <div class="mx-auto max-w-5xl p-8">
+	<Letterhead class="mb-3 hidden border-b pb-3 print:flex" />
 	<h1 class="text-2xl font-semibold">{t('spt.title')}</h1>
 	<p class="mt-1 text-sm text-slate-500">{t('spt.hint')}</p>
 	<div class="mt-4 flex flex-wrap items-end gap-3">

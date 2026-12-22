@@ -2143,6 +2143,30 @@
   },
   {
    "method": "GET",
+   "path": "/api/brand/login-bg",
+   "auth": "public",
+   "responses": [],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "conflict"
+    },
+    {
+     "status": 500,
+     "code": "server_error"
+    }
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/brand/logo",
    "auth": "public",
    "responses": [],
@@ -2739,6 +2763,63 @@
     {
      "status": 404,
      "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/company/letterhead",
+   "auth": "bearer",
+   "responses": [
+    {
+     "status": 200,
+     "type": "{Letterhead}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
+    },
+    {
+     "status": 409,
+     "code": "no_company"
+    }
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/company/letterhead",
+   "auth": "bearer",
+   "perms": [
+    "company.profile:edit"
+   ],
+   "body": "{LetterheadInput}",
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "forbidden"
     },
     {
      "status": 409,
@@ -17797,6 +17878,36 @@
     "name": "favicon",
     "type": "string",
     "note": "alamat gambar"
+   },
+   {
+    "name": "login_bg",
+    "type": "string",
+    "note": "alamat gambar"
+   },
+   {
+    "name": "hide_sso",
+    "type": "boolean"
+   },
+   {
+    "name": "hide_docs",
+    "type": "boolean"
+   },
+   {
+    "name": "whatsapp",
+    "type": "string",
+    "note": "angka saja, diawali kode negara"
+   },
+   {
+    "name": "email",
+    "type": "string"
+   },
+   {
+    "name": "terms_url",
+    "type": "string"
+   },
+   {
+    "name": "privacy_url",
+    "type": "string"
    }
   ],
   "BrandInput": [
@@ -17827,6 +17938,37 @@
     "type": "string",
     "opt": true,
     "note": "PNG base64; null = tidak diubah, \"\" = hapus"
+   },
+   {
+    "name": "login_bg",
+    "type": "string",
+    "opt": true,
+    "note": "JPEG base64; null = tidak diubah, \"\" = hapus"
+   },
+   {
+    "name": "hide_sso",
+    "type": "boolean"
+   },
+   {
+    "name": "hide_docs",
+    "type": "boolean"
+   },
+   {
+    "name": "whatsapp",
+    "type": "string",
+    "note": "angka saja, diawali kode negara"
+   },
+   {
+    "name": "email",
+    "type": "string"
+   },
+   {
+    "name": "terms_url",
+    "type": "string"
+   },
+   {
+    "name": "privacy_url",
+    "type": "string"
    }
   ],
   "BudgetRow": [
@@ -20417,6 +20559,64 @@
     "name": "balance",
     "type": "money",
     "note": "saldo berjalan (debit positif)"
+   }
+  ],
+  "Letterhead": [
+   {
+    "name": "address",
+    "type": "string"
+   },
+   {
+    "name": "contact",
+    "type": "string"
+   },
+   {
+    "name": "signer_name",
+    "type": "string"
+   },
+   {
+    "name": "signer_title",
+    "type": "string"
+   },
+   {
+    "name": "logo",
+    "type": "string",
+    "note": "PNG base64; null = tidak ada"
+   },
+   {
+    "name": "signature",
+    "type": "string",
+    "note": "PNG base64; null = tidak ada"
+   }
+  ],
+  "LetterheadInput": [
+   {
+    "name": "address",
+    "type": "string"
+   },
+   {
+    "name": "contact",
+    "type": "string"
+   },
+   {
+    "name": "signer_name",
+    "type": "string"
+   },
+   {
+    "name": "signer_title",
+    "type": "string"
+   },
+   {
+    "name": "logo",
+    "type": "string",
+    "opt": true,
+    "note": "PNG base64; null = tidak diubah, \"\" = hapus"
+   },
+   {
+    "name": "signature",
+    "type": "string",
+    "opt": true,
+    "note": "PNG base64; null = tidak diubah, \"\" = hapus"
    }
   ],
   "Line": [

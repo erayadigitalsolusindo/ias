@@ -365,6 +365,8 @@
 								<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => openWin('/account/profile', 'nav.profile', 'circle-user')}><i class="icon-circle-user text-base text-primary-900"></i>{t('nav.profile')}</button>
 								<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => openWin('/account/security', 'nav.security', 'shield-check')}><i class="icon-shield-check text-base text-primary-900"></i>{t('nav.security')}</button>
 								<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={(e) => { e.currentTarget.closest('details')?.removeAttribute('open'); lockScreen(); }}><i class="icon-lock text-base text-primary-900"></i><span class="flex-1">{t('lock.now')}</span><kbd class="text-[10px] text-slate-400">{t('lock.shortcut')}</kbd></button>
+								{#if brand.whatsapp}<a href="https://wa.me/{brand.whatsapp}" target="_blank" rel="noopener" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-primary-50"><i class="icon-message-circle text-base text-primary-900"></i>{t('sup.whatsapp')}</a>{/if}
+								{#if brand.email}<a href="mailto:{brand.email}" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-primary-50"><i class="icon-mail text-base text-primary-900"></i>{t('sup.email')}</a>{/if}
 								<button class="mt-1 flex w-full items-center gap-2.5 border-t border-slate-200 px-3 pb-1.5 pt-2.5 text-left text-red-600 hover:opacity-80" onclick={out}><i class="icon-log-out text-base"></i>{t('nav.logout')}</button>
 							</div>
 						</details>

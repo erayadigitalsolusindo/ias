@@ -21,6 +21,7 @@ type Config struct {
 	WebBaseURL                                              string
 	SMTPAddr                                                string
 	MailFrom                                                string
+	SMTPUser, SMTPPassword                                  string // kosong = tanpa login
 	AlertWebhookURL                                         string // opsional: POST JSON {"text":...} saat startup gagal
 	PaymentProvider                                         string // "sandbox" (belum ada kredensial penyedia nyata, P7)
 	SSOIssuer, SSOClientID, SSOClientSecret, SSORedirectURI string // empty issuer = Eraya login disabled
@@ -43,6 +44,7 @@ func Load() (Config, error) {
 	}
 	c.WebBaseURL = get("WEB_BASE_URL", "http://localhost:5203")
 	c.SMTPAddr = get("SMTP_ADDR", "localhost:1027")
+	c.SMTPUser, c.SMTPPassword = os.Getenv("SMTP_USER"), os.Getenv("SMTP_PASSWORD")
 	c.MailFrom = get("MAIL_FROM", "Intelligent Accounting System <noreply@localhost>")
 	c.AlertWebhookURL = os.Getenv("ALERT_WEBHOOK_URL")
 	c.PaymentProvider = get("PAYMENT_PROVIDER", "sandbox")

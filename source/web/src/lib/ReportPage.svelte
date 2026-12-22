@@ -1,10 +1,10 @@
 <script lang="ts">
 	// sheet: isi halaman sudah punya kop sendiri (ReportSheet/StatementSheet), dicetak tanpa kartu ringkasan; tegak, kecuali wide.
 	// before: dijalankan sebelum CSV/cetak, mis. memuat semua halaman data; hasil false membatalkan.
-	// Kerangka halaman laporan: judul, filter, CSV/cetak, kartu ringkasan, dan kepala cetak berisi nama perusahaan.
+	// Kerangka halaman laporan: judul, filter, CSV/cetak, kartu ringkasan, dan kepala cetak berisi kop perusahaan.
 	import { tick, type Snippet } from 'svelte';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
-	import { co } from '#lib/company.svelte.ts';
+	import Letterhead from '#lib/Letterhead.svelte';
 	import { errKey } from '#lib/auth.svelte.ts';
 	import { todayISO } from '#lib/dates.ts';
 	import { printPage } from '#lib/export.ts';
@@ -13,7 +13,6 @@
 	let { title, hint, period, error = null, loading = false, stats = [], sheet = false, wide = !sheet, csv, before, filters, children }: {
 		title: string; hint: string; period: string; error?: unknown; loading?: boolean; stats?: Stat[]; sheet?: boolean; wide?: boolean; csv?: () => void; before?: () => Promise<boolean>; filters: Snippet; children: Snippet;
 	} = $props();
-	const company = $derived(co.list.find((c) => c.id === co.active)?.name ?? '');
 	let busy = $state(false);
 	async function run(go: () => void) {
 		busy = true;
@@ -29,8 +28,8 @@
 
 <div class="rp mx-auto max-w-6xl p-8">
 	{#if !sheet}<header class="mb-4 hidden border-b pb-3 print:block">
-		<p class="text-lg font-semibold">{company}</p>
-		<p class="text-base font-medium">{title}</p>
+		<Letterhead />
+		<p class="mt-2 text-base font-medium">{title}</p>
 		<p class="text-xs text-slate-500">{period} · {t('ro.printed')} {todayISO()}</p>
 	</header>{/if}
 	<div class="print:hidden">

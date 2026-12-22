@@ -311,8 +311,9 @@ func NewHandler(svc *Service, a *auth.Handler) *Handler { return &Handler{svc: s
 
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/api/brand", h.brand)
-	r.Get("/api/brand/logo", func(w http.ResponseWriter, r *http.Request) { h.brandImage(w, r, false) })
-	r.Get("/api/brand/favicon", func(w http.ResponseWriter, r *http.Request) { h.brandImage(w, r, true) })
+	r.Get("/api/brand/logo", func(w http.ResponseWriter, r *http.Request) { h.brandImage(w, r, "logo") })
+	r.Get("/api/brand/favicon", func(w http.ResponseWriter, r *http.Request) { h.brandImage(w, r, "favicon") })
+	r.Get("/api/brand/login-bg", func(w http.ResponseWriter, r *http.Request) { h.brandImage(w, r, "login_bg") })
 	r.Route("/api/operator", func(r chi.Router) {
 		r.Use(h.auth.RequireAuth, h.RequireOperator)
 		r.Get("/me", func(w http.ResponseWriter, _ *http.Request) { write(w, 200, map[string]bool{"operator": true}) })

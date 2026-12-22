@@ -3,11 +3,12 @@
 	// Tabel di dalamnya memakai kelas `rt`; baris: sec (judul bagian), sub (jumlah bagian), tot (jumlah akhir).
 	import type { Snippet } from 'svelte';
 	import { t } from '#lib/i18n/index.svelte.ts';
-	import { co } from '#lib/company.svelte.ts';
+	import Letterhead from '#lib/Letterhead.svelte';
+	import { letterheadQuery } from '#lib/letterhead.ts';
 	import { longDate, todayISO } from '#lib/dates.ts';
 
 	let { title, period, sub = '', sign = false, children }: { title: string; period: string; sub?: string; sign?: boolean; children: Snippet } = $props();
-	const company = $derived(co.list.find((c) => c.id === co.active)?.name ?? '');
+	const lh = letterheadQuery();
 	const printed = $derived(`${t('ro.printed')} ${longDate(todayISO())}`.replace(/^./, (c) => c.toUpperCase()));
 </script>
 
@@ -15,7 +16,7 @@
 
 <section class="sheet mx-auto mt-6 rounded-xl border border-slate-200 bg-white px-4 py-8 sm:px-10 print:m-0 print:border-0 print:p-0">
 	<header class="border-b-2 border-slate-700 pb-4 text-center">
-		<p class="text-lg font-bold uppercase tracking-wide">{company}</p>
+		<Letterhead class="mb-2 justify-center" />
 		{#if sub}<p class="text-xs text-slate-500">{sub}</p>{/if}
 		<h2 class="mt-0.5 text-xl font-semibold">{title}</h2>
 		<p class="mt-1 text-sm text-slate-600">{period}</p>
@@ -25,7 +26,7 @@
 	{#if sign}
 		<footer class="mt-6 hidden break-before-avoid break-inside-avoid text-xs print:block">
 			<div class="grid grid-cols-3 gap-12 text-center">
-				{#each [t('lr.prepared'), t('lr.reviewed'), t('lr.approved')] as who (who)}<div><p>{who}</p><div class="mt-12 border-t border-slate-500"></div></div>{/each}
+				{#each [t('lr.prepared'), t('lr.reviewed'), t('lr.approved')] as who, i (who)}<div><p>{who}</p><div class="mt-12 border-t border-slate-500"></div>{#if i === 2}<p class="mt-1 font-semibold">{lh.data?.signer_name}</p><p>{lh.data?.signer_title}</p>{/if}</div>{/each}
 			</div>
 		</footer>
 	{/if}

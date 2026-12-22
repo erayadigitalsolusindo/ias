@@ -11,6 +11,7 @@
 	import { fmtMoney } from '#lib/money.ts';
 	import { fiscalStartISO, todayISO } from '#lib/dates.ts';
 	import { downloadCsv, printPage } from '#lib/export.ts';
+	import Letterhead from '#lib/Letterhead.svelte';
 
 	type Row = { seq: number; date: string; kind: string; ref: string; warehouse: string; qty: number; value: string; bal_qty: number; bal_value: string; legal_owner: string | null; financial_party: string | null; beneficiary: string | null; memo: string };
 	type Card = { code: string; name: string; open_qty: number; open_value: string; rows: Row[]; close_qty: number; close_value: string; next_cursor: string };
@@ -38,6 +39,7 @@
 </script>
 
 <div class="mx-auto max-w-6xl p-8">
+	<Letterhead class="mb-3 hidden border-b pb-3 print:flex" />
 	<h1 class="text-2xl font-semibold">{t('inv.stockCard')}</h1>
 	<div class="mt-4 flex flex-wrap items-end gap-3 print:hidden">
 		<MasterSelect bind:value={item} src="item" filter={{ track: 'true' }} blank="{t('sl.item')}…" class="rounded border px-2 py-1 text-sm" />

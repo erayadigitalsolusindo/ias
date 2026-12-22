@@ -135,6 +135,15 @@ sudo docker exec -i siak_postgres psql -U siak -d siak -c "INSERT INTO platform_
 ```
 Cabut: `DELETE FROM platform_operators WHERE …`.
 
+### Domain dan email klien (whitelabel)
+Satu instalasi = satu merek, jadi tiap klien whitelabel memakai server (atau folder, port, dan database) sendiri.
+1. DNS klien: `A keuangan.klien.co.id → IP server`. Buat situsnya seperti langkah 7 dengan domain itu.
+2. `api/.env`: `WEB_BASE_URL=https://keuangan.klien.co.id` (dipakai tautan di email), `MAIL_FROM="Klien Finance <noreply@klien.co.id>"`, `SMTP_ADDR` (port 587), `SMTP_USER`, `SMTP_PASSWORD`. Lalu `sudo systemctl restart siak-api`.
+3. Minta klien memasang catatan SPF dan DKIM dari penyedia emailnya; tanpa itu email mudah masuk spam.
+4. Login Eraya dimatikan dengan mengosongkan `SSO_ISSUER`. Bila tetap dipakai, `SSO_REDIRECT_URI` harus memakai domain baru dan didaftarkan di SSO. Menu Whitelabel hanya menyembunyikan tombolnya.
+5. Masuk sebagai operator → Pengaturan → Whitelabel: isi merek. Uji dengan Lupa Kata Sandi: periksa nama pengirim dan tautannya.
+6. Aplikasi desktop bermerek klien: lihat `docs/TAURI.md`.
+
 ## 9. Backup terjadwal
 aaPanel → **Cron** → Shell Script, harian 02:30:
 ```bash

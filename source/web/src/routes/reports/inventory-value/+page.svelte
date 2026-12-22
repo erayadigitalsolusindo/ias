@@ -7,6 +7,7 @@
 	import { fmtMoney } from '#lib/money.ts';
 	import { todayISO } from '#lib/dates.ts';
 	import { downloadCsv, printPage } from '#lib/export.ts';
+	import Letterhead from '#lib/Letterhead.svelte';
 
 	type Row = { item_id: string; code: string; name: string; warehouse_code: string; qty: number; value: string; avg_cost: string; min_stock: number; low: boolean };
 	type V = { rows: Row[]; total: string; groups: { key: string; label: string; value: string }[]; recon: { account_id: string; code: string; name: string; gl: string; sub: string; diff: string }[] };
@@ -21,6 +22,7 @@
 </script>
 
 <div class="mx-auto max-w-5xl p-8">
+	<Letterhead class="mb-3 hidden border-b pb-3 print:flex" />
 	<h1 class="text-2xl font-semibold">{t('inv.valueReport')}</h1>
 	<div class="mt-4 flex flex-wrap items-end gap-3 print:hidden">
 		<label class="text-sm">{t('sl.asOf')}<input type="date" bind:value={asOf} class="ml-1 rounded border px-2 py-1" /></label>
