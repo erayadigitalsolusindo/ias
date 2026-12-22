@@ -131,6 +131,13 @@ func TestW9Imports(t *testing.T) {
 	before, err := svc.Accounts(ctx, a)
 	must(err)
 
+	// Templat COA apa adanya harus bisa langsung diimpor ke perusahaan baru.
+	tpl, err := svc.ImportTemplate("coa")
+	must(err)
+	if n, issues, err := svc.CommitImport(ctx, mk("c"), ImportInput{Type: "coa", Content: string(tpl)}); err != nil || n != 9 {
+		t.Fatalf("impor templat COA: %d %+v %v", n, issues, err)
+	}
+
 	// --- COA: pratinjau valid, lalu konfirmasi menulis semuanya ---
 	coaCSV := "code;name;class;parent_code;is_group;is_cash_bank\r\n" +
 		"9100;Aset Lancar Uji;asset;;1;0\r\n" +

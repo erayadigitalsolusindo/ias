@@ -703,7 +703,7 @@ func commitPartners(ctx context.Context, tx pgx.Tx, cl auth.Claims, rows []partn
 // ---- Templat ----
 
 var importTemplates = map[string]string{
-	"coa":       "code;name;class;parent_code;is_group;is_cash_bank;noncurrent\r\n1100;Kas & Bank;asset;;1;0;0\r\n1101;Kas Kecil;asset;1100;0;1;0\r\n1601;Investasi Jangka Panjang;asset;;0;0;1\r\n5201;Beban Gaji;expense;5200;0;0;0",
+	"coa":       "code;name;class;parent_code;is_group;is_cash_bank;noncurrent;pl_section\r\n1100;Kas & Bank;asset;;1;0;0;\r\n1101;Kas Kecil;asset;1100;0;1;0;\r\n1601;Investasi Jangka Panjang;asset;;0;0;1;\r\n2101;Utang Usaha;liability;;0;0;0;\r\n3101;Modal Pemilik;equity;;0;0;0;\r\n4101;Penjualan;revenue;;0;0;0;revenue\r\n5101;Harga Pokok Penjualan;expense;;0;0;0;cogs\r\n5200;Beban Operasional;expense;;1;0;0;opex\r\n5201;Beban Gaji;expense;5200;0;0;0;opex",
 	"opening":   "account_code;debit;credit\r\n1101;15000000;0\r\n3101;0;15000000",
 	"customers": "code;name;npwp;email;phone;address\r\nC-001;Toko Sinar Jaya;123456789012345;sinar@example.com;0215550100;Jl. Merdeka 1, Jakarta",
 	"suppliers": "code;name;npwp;email;phone;address\r\nS-001;CV Sumber Bahan;987654321012345;sumber@example.com;0215550200;Jl. Industri 8, Bekasi",
