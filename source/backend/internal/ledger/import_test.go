@@ -138,6 +138,12 @@ func TestW9Imports(t *testing.T) {
 		t.Fatalf("impor templat COA: %d %+v %v", n, issues, err)
 	}
 
+	// Kode bebas (tanda hubung, titik, huruf); besar-kecil huruf dibedakan, seperti tertulis di panduan impor.
+	codeCSV := "code;name;class;parent_code;is_group;is_cash_bank\r\n1000-0000;Grup;asset;;1;0\r\n1000-0001;A;asset;1000-0000;0;0\r\nKAS-001;B;asset;;0;0\r\nkas-001;C;asset;;0;0\r\n10.01;D;asset;;0;0"
+	if n, issues, err := svc.CommitImport(ctx, mk("d"), ImportInput{Type: "coa", Content: codeCSV}); err != nil || n != 5 {
+		t.Fatalf("kode akun bebas: %d %+v %v", n, issues, err)
+	}
+
 	// --- COA: pratinjau valid, lalu konfirmasi menulis semuanya ---
 	coaCSV := "code;name;class;parent_code;is_group;is_cash_bank\r\n" +
 		"9100;Aset Lancar Uji;asset;;1;0\r\n" +
