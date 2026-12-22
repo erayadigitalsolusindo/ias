@@ -23,7 +23,7 @@ type Config struct {
 	MailFrom                                                string
 	SMTPUser, SMTPPassword                                  string // kosong = tanpa login
 	AlertWebhookURL                                         string // opsional: POST JSON {"text":...} saat startup gagal
-	PaymentProvider                                         string // "sandbox" (belum ada kredensial penyedia nyata, P7)
+	PaymentProvider                                         string // "sandbox" (belum ada kredensial penyedia nyata, P7) | "off" (on-premise: tanpa langganan)
 	SSOIssuer, SSOClientID, SSOClientSecret, SSORedirectURI string // empty issuer = Eraya login disabled
 	FXProvider                                              string // freecurrencyapi (dev/uji) | currencyapi (produksi) | off
 	FXAPIKey                                                string
@@ -61,6 +61,9 @@ func Load() (Config, error) {
 	}
 	return c, nil
 }
+
+// BillingOff: instalasi on-premise. Batas paket tidak berlaku, API dan menu langganan tidak ada.
+func (c Config) BillingOff() bool { return c.PaymentProvider == "off" }
 
 func get(k, def string) string {
 	if v := os.Getenv(k); v != "" {

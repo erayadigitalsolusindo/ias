@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/redis/go-redis/v9"
 
 	"siak/internal/auth"
@@ -82,13 +83,17 @@ func run() error {
 	fh := fx.NewHandler(fxsvc, ah, osvc)
 	fxsvc.StartScheduler(ctx)
 	bh := billing.NewHandler(billing.New(pool, billing.NewProvider(cfg.PaymentProvider)), ah)
+	billingRoutes := bh.Routes
+	if cfg.BillingOff() {
+		billingRoutes = func(chi.Router) {}
+	}
 	ready := httpx.Ready(map[string]func(context.Context) error{
 		"db":         pool.Ping,
 		"redis":      func(ctx context.Context) error { return rdb.Ping(ctx).Err() },
 		"migrations": func(ctx context.Context) error { return db.MigrationsCurrent(ctx, pool) },
 	})
 
-	srv := &http.Server{Addr: cfg.HTTPAddr, Handler: httpx.NewRouter(pool, ah.Routes, ch.Routes, lh.Routes, gh.Routes, oh.Routes, bh.Routes, fh.Routes, ih.Routes, ready), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: cfg.HTTPAddr, Handler: httpx.NewRouter(pool, ah.Routes, ch.Routes, lh.Routes, gh.Routes, oh.Routes, billingRoutes, fh.Routes, ih.Routes, ready), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sctx, c := context.WithTimeout(context.Background(), 10*time.Second)

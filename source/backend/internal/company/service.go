@@ -162,7 +162,7 @@ func (s *Service) Create(ctx context.Context, cl auth.Claims, in CompanyInput) (
 		if err != nil {
 			return err
 		}
-		if err = checkPlanLimit(ctx, tx, orgID, "companies"); err != nil {
+		if err = s.checkPlanLimit(ctx, tx, orgID, "companies"); err != nil {
 			return err
 		}
 		if _, err = tx.Exec(ctx, `INSERT INTO companies (id, organization_id, name, npwp, is_pkp, fiscal_year_start_month, company_type, group_company_name, code)
@@ -428,7 +428,7 @@ func (s *Service) Invite(ctx context.Context, cl auth.Claims, email string, role
 		if err = tx.QueryRow(ctx, `SELECT organization_id FROM companies WHERE id = $1`, cl.Company).Scan(&org); err != nil {
 			return err
 		}
-		if err = checkPlanLimit(ctx, tx, org, "users"); err != nil {
+		if err = s.checkPlanLimit(ctx, tx, org, "users"); err != nil {
 			return err
 		}
 		if _, err = tx.Exec(ctx, `INSERT INTO invitations (company_id, email, role_id, token_hash, invited_by, expires_at) VALUES ($1,$2,$3,$4,$5,$6)`,
@@ -740,7 +740,10 @@ func (s *Service) ActivityFacets(ctx context.Context, cl auth.Claims) (out Activ
 
 // checkPlanLimit enforces the subscription limits of the organization. Organizations without a
 // subscription (older data) stay unrestricted. max_* = 0 means unlimited.
-func checkPlanLimit(ctx context.Context, tx pgx.Tx, org uuid.UUID, kind string) error {
+func (s *Service) checkPlanLimit(ctx context.Context, tx pgx.Tx, org uuid.UUID, kind string) error {
+	if s.cfg.BillingOff() {
+		return nil
+	}
 	var maxCompanies, maxUsers int
 	var status string
 	var expired bool

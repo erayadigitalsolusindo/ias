@@ -624,3 +624,7 @@ P6 templat Coretax ────────────────────�
 - Gambar tanda tangan hanya tercetak di faktur penjualan dan nota kredit. Laporan hanya memuat nama penanda tangan. Formulir 1721-A1 tidak memakai kop.
 - `app_brand` bertambah: sembunyikan tombol Eraya/Google (hanya tampilan; mematikannya lewat `SSO_ISSUER`), sembunyikan tautan Referensi API, kontak bantuan, dan latar login.
 - Domain dan alamat email klien diatur di server (`WEB_BASE_URL`, `MAIL_FROM`, `SMTP_*`). Pembagian paket dasar/premium belum ditegakkan di aplikasi.
+
+*Keputusan mode on-premise (2026-12-22):*
+- `PAYMENT_PROVIDER=off` mematikan langganan untuk satu instalasi: `checkPlanLimit` tidak membatasi, rute `/api/billing` tidak didaftarkan, dan izin `settings.billing` dibuang dari `/api/me/permissions` sehingga menunya hilang. Bawaan tetap `sandbox`.
+- Diatur di `.env` server, bukan di panel. Ini bukan lisensi: klien yang memegang server bisa mengubahnya sendiri.

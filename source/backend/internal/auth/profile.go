@@ -48,6 +48,9 @@ func (s *Service) Permissions(ctx context.Context, c Claims) (role string, perms
 	}
 	perms = perms[:0]
 	for _, p := range rbac.Effective(raw) {
+		if p.Module == "settings.billing" && s.cfg.BillingOff() {
+			continue // menu langganan disembunyikan
+		}
 		perms = append(perms, map[string]string{"module": p.Module, "action": p.Action})
 	}
 	return role, perms, err

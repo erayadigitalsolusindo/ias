@@ -159,6 +159,40 @@ func TestW9Billing(t *testing.T) {
 		t.Fatalf("batas perusahaan: %v", err)
 	}
 
+	// --- on-premise (PAYMENT_PROVIDER=off): langganan habis pun tidak membatasi, menu langganan hilang ---
+	_, err = pool.Exec(ctx, `UPDATE subscriptions s SET status = 'canceled' FROM companies c WHERE c.organization_id = s.organization_id AND c.id = $1`, other.Company)
+	must(err)
+	if _, _, err = cs.Create(ctx, other, company.CompanyInput{Name: "PT Habis"}); !errors.Is(err, company.ErrPlanExpired) {
+		t.Fatalf("langganan habis: %v", err)
+	}
+	offCfg := cfg
+	offCfg.PaymentProvider = "off"
+	offAuth := auth.New(pool, nopMail{}, offCfg)
+	off := company.New(pool, offAuth, nopMail{}, offCfg)
+	_, _, err = off.Create(ctx, other, company.CompanyInput{Name: "PT Onprem"})
+	must(err)
+	var viewer uuid.UUID
+	must(db.WithCompany(ctx, pool, other.Company, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT id FROM roles WHERE company_id = $1 AND key = 'viewer'`, other.Company).Scan(&viewer)
+	}))
+	if err = cs.Invite(ctx, other, "onprem"+sfx+"@example.com", viewer); !errors.Is(err, company.ErrPlanExpired) {
+		t.Fatalf("undang saat langganan habis: %v", err)
+	}
+	must(off.Invite(ctx, other, "onprem"+sfx+"@example.com", viewer))
+	hasBilling := func(a *auth.Service) bool {
+		_, perms, err := a.Permissions(ctx, other)
+		must(err)
+		for _, p := range perms {
+			if p["module"] == "settings.billing" {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasBilling(as) || hasBilling(offAuth) {
+		t.Fatal("menu langganan harus tampil normal dan hilang di on-premise")
+	}
+
 	// --- izin: anggota perusahaan tanpa peran organisasi tidak boleh mengubah langganan ---
 	ak, err := as.LoginEraya(ctx, "http://test", "w9bacc"+sfx, "w9bacc"+sfx+"@example.com", "akuntan", true)
 	must(err)

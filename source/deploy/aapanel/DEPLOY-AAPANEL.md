@@ -144,6 +144,14 @@ Satu instalasi = satu merek, jadi tiap klien whitelabel memakai server (atau fol
 5. Masuk sebagai operator → Pengaturan → Whitelabel: isi merek. Uji dengan Lupa Kata Sandi: periksa nama pengirim dan tautannya.
 6. Aplikasi desktop bermerek klien: lihat `docs/TAURI.md`.
 
+### On-premise (server milik klien)
+Ikuti langkah 1–8 di server klien, lalu matikan langganan di `/www/wwwroot/ias/api/.env`:
+```bash
+PAYMENT_PROVIDER=off
+```
+Lalu `sudo systemctl restart siak-api`. Akibatnya jumlah perusahaan dan pengguna tidak dibatasi, masa coba tidak berlaku, dan menu Langganan serta API `/api/billing` tidak ada. Data pembukuan tidak berubah. Panel Operator tetap menampilkan paket dan status langganan; abaikan. Kembalikan ke `sandbox` dan restart untuk mengaktifkan lagi; masa coba lama dihitung dari tanggal organisasi dibuat.
+**Jangan dipasang di server SaaS bersama:** batas paket semua organisasi ikut hilang.
+
 ## 9. Backup terjadwal
 aaPanel → **Cron** → Shell Script, harian 02:30:
 ```bash
