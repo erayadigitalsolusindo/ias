@@ -2220,6 +2220,7 @@ export const ko: Record<keyof typeof id, string> = {
 	'api.scope.banking:read': '현금 및 은행 조회',
 	'api.scope.reports:read': '재무 보고서 조회',
 	'api.scope.members:write': '구성원 및 SSO 세션 관리',
+	'api.scope.roles:write': '역할 권한 관리',
 	'perm.company.profile': '회사 프로필',
 	'perm.company.items': '상품, 카테고리 및 단위',
 	'perm.company.warehouses': '창고',

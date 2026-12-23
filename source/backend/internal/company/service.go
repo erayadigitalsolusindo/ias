@@ -605,41 +605,46 @@ type Role struct {
 }
 
 func (s *Service) Roles(ctx context.Context, cl auth.Claims) (roles []Role, err error) {
-	err = s.Do(ctx, cl, "members", "view", func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT id, key, system FROM roles WHERE company_id = $1 ORDER BY array_position($2::text[], key)`, cl.Company, rbac.RoleKeys)
-		if err != nil {
-			return err
-		}
-		if roles, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (x Role, err error) {
-			err = r.Scan(&x.ID, &x.Key, &x.System)
-			x.Permissions = []rbac.Perm2{}
-			return
-		}); err != nil {
-			return err
-		}
-		prow, err := tx.Query(ctx, `SELECT role_id, module, action FROM role_permissions WHERE company_id = $1`, cl.Company)
-		if err != nil {
-			return err
-		}
-		defer prow.Close()
-		for prow.Next() {
-			var rid uuid.UUID
-			var p rbac.Perm2
-			if err := prow.Scan(&rid, &p.Module, &p.Action); err != nil {
-				return err
-			}
-			for i := range roles {
-				if roles[i].ID == rid {
-					roles[i].Permissions = append(roles[i].Permissions, p)
-				}
-			}
-		}
-		for i := range roles {
-			roles[i].Permissions = rbac.Effective(roles[i].Permissions)
-		}
-		return prow.Err()
+	err = s.Do(ctx, cl, "members", "view", func(tx pgx.Tx) (err error) {
+		roles, err = listRoles(ctx, tx, cl.Company)
+		return err
 	})
 	return
+}
+
+func listRoles(ctx context.Context, tx pgx.Tx, companyID uuid.UUID) (roles []Role, err error) {
+	rows, err := tx.Query(ctx, `SELECT id, key, system FROM roles WHERE company_id = $1 ORDER BY array_position($2::text[], key)`, companyID, rbac.RoleKeys)
+	if err != nil {
+		return nil, err
+	}
+	if roles, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (x Role, err error) {
+		err = r.Scan(&x.ID, &x.Key, &x.System)
+		x.Permissions = []rbac.Perm2{}
+		return
+	}); err != nil {
+		return nil, err
+	}
+	prow, err := tx.Query(ctx, `SELECT role_id, module, action FROM role_permissions WHERE company_id = $1`, companyID)
+	if err != nil {
+		return nil, err
+	}
+	defer prow.Close()
+	for prow.Next() {
+		var rid uuid.UUID
+		var p rbac.Perm2
+		if err := prow.Scan(&rid, &p.Module, &p.Action); err != nil {
+			return nil, err
+		}
+		for i := range roles {
+			if roles[i].ID == rid {
+				roles[i].Permissions = append(roles[i].Permissions, p)
+			}
+		}
+	}
+	for i := range roles {
+		roles[i].Permissions = rbac.Effective(roles[i].Permissions)
+	}
+	return roles, prow.Err()
 }
 
 // SetPermissions replaces a role's permission set. The owner role is immutable.
@@ -658,16 +663,23 @@ func (s *Service) SetPermissions(ctx context.Context, cl auth.Claims, roleID uui
 		if system {
 			return ErrForbidden
 		}
-		if _, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE role_id = $1`, roleID); err != nil {
+		if err := replacePerms(ctx, tx, cl.Company, roleID, perms); err != nil {
 			return err
-		}
-		for _, p := range perms {
-			if _, err := tx.Exec(ctx, `INSERT INTO role_permissions (role_id, company_id, module, action) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, roleID, cl.Company, p.Module, p.Action); err != nil {
-				return err
-			}
 		}
 		return activity.Log(ctx, tx, cl.Company, cl.Account, "role.permissions", "role", key, map[string]any{"count": len(perms)})
 	})
+}
+
+func replacePerms(ctx context.Context, tx pgx.Tx, companyID, roleID uuid.UUID, perms []rbac.Perm2) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM role_permissions WHERE role_id = $1`, roleID); err != nil {
+		return err
+	}
+	for _, p := range perms {
+		if _, err := tx.Exec(ctx, `INSERT INTO role_permissions (role_id, company_id, module, action) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`, roleID, companyID, p.Module, p.Action); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 type Activity struct {

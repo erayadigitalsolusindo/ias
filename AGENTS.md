@@ -18,7 +18,7 @@
 ## Keputusan terkunci
 - Stack: Go (chi, pgx/v5, goose, slog) · PostgreSQL 16 + **RLS per `company_id`** · Redis · SvelteKit SPA (adapter-static) + TanStack Query + Tailwind v4 + bits-ui + zod · UI acuan Dreams Core · i18n id (sumber)/en.
 - Model: Akun ─ Keanggotaan ─ Organisasi (langganan) ─ Perusahaan (satu set buku). NPWP opsional. Mata uang fungsional selalu IDR.
-- Login dua jalur: Eraya SSO (OIDC + PKCE S256; identitas `(issuer, sub)`) dan akun SIAK sendiri (email+password, MFA TOTP); ditautkan lewat email terverifikasi, satu `sub` per issuer per akun (`auth.ResolveSSO`). Server SSO mengatur anggota dan logout lewat scope kunci API `members:write` (`company/api_members.go`, lihat DEVELOPER §8 dan API publik). `SSO_PROVIDER=hr`: sandi akun tertaut dihapus dan diatur di Eraya HR, kecuali pemilik perusahaan dan pengelola platform; jalur baru yang mengisi sandi atau melepas tautan wajib memeriksa `hrManaged` (`auth/hr_password.go`).
+- Login dua jalur: Eraya SSO (OIDC + PKCE S256; identitas `(issuer, sub)`) dan akun SIAK sendiri (email+password, MFA TOTP); ditautkan lewat email terverifikasi, satu `sub` per issuer per akun (`auth.ResolveSSO`). Server SSO mengatur anggota dan logout lewat scope kunci API `members:write` (`company/api_members.go`, lihat DEVELOPER §8 dan API publik), dan izin tiap peran lewat `roles:write`. `SSO_PROVIDER=hr`: halaman login diteruskan ke HR (`hrLogin.ts`; sandi lokal di `/login?lokal=1`); sandi akun tertaut dihapus dan diatur di Eraya HR, kecuali pemilik perusahaan dan pengelola platform; jalur baru yang mengisi sandi atau melepas tautan wajib memeriksa `hrManaged` (`auth/hr_password.go`).
 
 ## Konvensi
 - `company_id` & user dari token di server, bukan body. Akses data tenant hanya lewat `db.WithCompany`.

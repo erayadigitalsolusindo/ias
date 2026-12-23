@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { LOCAL_LOGIN } from '#lib/hrLogin.ts';
 	import '../app.css';
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -210,7 +211,7 @@
 			if (e.key === 'brand') applyCachedBrand();
 			if (e.key === 'viewCurrency') applyViewCurrency(e.newValue);
 			if (e.key === 'locked' && !embedded) locked = e.newValue ?? '';
-			if (e.key === 'loggedOut' && !embedded && auth.account) location.reload(); // keluar di tab lain
+			if (e.key === 'loggedOut' && !embedded && auth.account) location.href = LOCAL_LOGIN; // keluar di tab lain; logout HR-nya mungkin belum selesai
 			if (e.key === 'locale' && (locales as readonly string[]).includes(e.newValue ?? '')) { i18n.locale = e.newValue as typeof i18n.locale; document.documentElement.lang = i18n.locale; }
 		};
 		window.addEventListener('storage', sync);

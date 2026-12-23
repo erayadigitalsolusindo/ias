@@ -2164,6 +2164,7 @@ export const en: Record<keyof typeof id, string> = {
 	'api.scope.banking:read': 'Read cash & bank',
 	'api.scope.reports:read': 'Read financial reports',
 	'api.scope.members:write': 'Manage members and SSO sessions',
+	'api.scope.roles:write': 'Manage role permissions',
 	'api.ips': 'Allowed IPs (one per line, IP or CIDR; empty = any)',
 	'api.rate': 'Limit per minute',
 	'api.create': 'Create key',

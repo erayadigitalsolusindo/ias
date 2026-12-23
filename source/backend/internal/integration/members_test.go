@@ -160,6 +160,56 @@ func TestAPIMembers(t *testing.T) {
 		want("members:write bukan izin baca", c, b, 403, "insufficient_scope")
 	})
 
+	t.Run("izin peran", func(t *testing.T) {
+		keyRole := newKey(ownA, "roles:write")
+		const uri = "/api/v1/role-permissions"
+		perms := func(k Key, key string) string {
+			t.Helper()
+			c, b := call(k, "GET", uri, nil)
+			want("baca izin", c, b, 200, `"tree":[{"module":"company"`)
+			var out company.APIPermissions
+			must(t, json.Unmarshal([]byte(b), &out))
+			for _, r := range out.Roles {
+				if r.Key == key {
+					s, _ := json.Marshal(r.Permissions)
+					return string(s)
+				}
+			}
+			return ""
+		}
+		one := map[string]any{"permissions": []map[string]string{{"module": "sales.invoices", "action": "view"}}}
+		for _, m := range []string{"GET", "PUT"} { // members:write tidak cukup untuk mengubah isi peran
+			u := uri
+			if m == "PUT" {
+				u += "/staff"
+			}
+			c, b := call(keyA, m, u, one)
+			want("tanpa scope", c, b, 403, "insufficient_scope")
+		}
+		if perms(keyRole, "owner") != "" {
+			t.Fatal("owner tidak boleh ditawarkan")
+		}
+		c, b := call(keyRole, "PUT", uri+"/staff", one)
+		want("ubah", c, b, 204, "")
+		if p := perms(keyRole, "staff"); !strings.Contains(p, `"sales.invoices"`) || strings.Contains(p, "banking") || logs(ownA, "role.permissions") != 1 {
+			t.Fatalf("izin staff: %s", p)
+		}
+		if p := perms(newKey(ownB, "roles:write"), "staff"); !strings.Contains(p, "banking") {
+			t.Fatalf("perusahaan lain ikut berubah: %s", p)
+		}
+		for _, x := range []struct {
+			key, body, err string
+			code           int
+		}{{"owner", `{"permissions":[]}`, "owner_protected", 403}, {"hantu", `{"permissions":[]}`, "role_not_found", 422},
+			{"staff", `{}`, "invalid_input", 400}, {"staff", `{"permissions":[{"module":"x","action":"view"}]}`, "invalid_input", 400}} {
+			c, b := call(keyRole, "PUT", uri+"/"+x.key, json.RawMessage(x.body))
+			want(x.key+x.body, c, b, x.code, x.err)
+		}
+		if p := perms(keyRole, "staff"); !strings.Contains(p, `"sales.invoices"`) {
+			t.Fatalf("permintaan yang ditolak mengubah izin: %s", p)
+		}
+	})
+
 	t.Run("beri, ubah, cabut", func(t *testing.T) {
 		c, b := put(keyA, "budi", mail("Budi"), "staff")
 		want("beri", c, b, 200, `"role":"staff"`)

@@ -17031,6 +17031,54 @@
   },
   {
    "method": "GET",
+   "path": "/api/v1/role-permissions",
+   "auth": "key",
+   "scope": "roles:write",
+   "responses": [
+    {
+     "status": 200,
+     "type": "{APIPermissions}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    }
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/role-permissions/{key}",
+   "auth": "key",
+   "scope": "roles:write",
+   "body": "{APIPermissionsInput}",
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "owner_protected"
+    },
+    {
+     "status": 422,
+     "code": "role_not_found"
+    }
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/v1/roles",
    "auth": "key",
    "scope": "members:write",
@@ -17495,10 +17543,36 @@
     "type": "string"
    }
   ],
+  "APIPermissions": [
+   {
+    "name": "roles",
+    "type": "{APIRolePermissions}[]"
+   },
+   {
+    "name": "tree",
+    "type": "{Group}[]"
+   }
+  ],
+  "APIPermissionsInput": [
+   {
+    "name": "permissions",
+    "type": "{Perm2}[]"
+   }
+  ],
   "APIRole": [
    {
     "name": "key",
     "type": "string"
+   }
+  ],
+  "APIRolePermissions": [
+   {
+    "name": "key",
+    "type": "string"
+   },
+   {
+    "name": "permissions",
+    "type": "{Perm2}[]"
    }
   ],
   "AccessInput": [

@@ -19,7 +19,7 @@ export const typeName = (t: string) => /\{([^}]+)\}/.exec(t)?.[1];
 
 // Isian badan yang wajib. Kunci = nama tipe, atau "METODE /path" untuk badan tanpa tipe bernama.
 export const REQUIRED: Record<string, string> = {
-	APIMemberInput: 'issuer email role', APILogoutInput: 'issuer',
+	APIMemberInput: 'issuer email role', APILogoutInput: 'issuer', APIPermissionsInput: 'permissions',
 	JournalInput: 'date lines', Line: 'account_id', ExtJournalInput: 'source ref date lines', ExtJournalUpdate: 'date lines', ExtLine: 'account_code', TemplateInput: 'name lines', TplLine: 'account_id side',
 	InvoiceInput: 'customer_id date lines', SalesLineIn: 'description qty price', ReceiptInput: 'kind date cash_account_id amount', AllocInput: 'invoice_id amount', QuoteInput: 'customer_id date lines',
 	OrderInput: 'supplier_id date lines', BillInput: 'supplier_id date lines', PaymentInput: 'kind date cash_account_id amount', ExpenseInput: 'date expense_account_id cash_account_id amount',

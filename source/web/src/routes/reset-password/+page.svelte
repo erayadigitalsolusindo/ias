@@ -16,7 +16,7 @@
 	<h1 class="text-xl font-semibold">{t('reset.title')}</h1>
 	{#if done}
 		<p class="mt-4">{t('reset.ok')}</p>
-		<a class="mt-4 inline-block text-sm underline" href="/login">{t('login.title')}</a>
+		<a class="mt-4 inline-block text-sm underline" href="/login?lokal=1">{t('login.title')}</a>
 	{:else}
 		<form class="mt-6 space-y-3" onsubmit={submit}>
 			<input bind:value={password} type="password" autocomplete="new-password" placeholder={t('reset.new')} class="w-full rounded border px-3 py-2" />

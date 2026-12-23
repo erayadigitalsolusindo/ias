@@ -6,7 +6,8 @@ Untuk instalasi yang username dan kata sandinya dikelola Eraya HR. Tanpa `SSO_PR
 
 ## Yang berubah
 
-- Halaman login menampilkan satu tombol "Masuk lewat Eraya HR"; tombol Google hilang. Form email dan kata sandi tetap ada. Opsi whitelabel "sembunyikan masuk dengan Eraya" tidak berlaku.
+- Membuka IAS tanpa sesi langsung diteruskan ke login Eraya HR. Form email dan kata sandi IAS ada di **`/login?lokal=1`**: beri tahu pemilik dan pengelola platform alamat ini untuk masuk saat HR mati. Halaman login IAS juga tetap tampil bila login gagal, setelah keluar dari sesi sandi lokal, dan untuk penerima undangan.
+- Di halaman login itu ada satu tombol "Masuk lewat Eraya HR"; tombol Google hilang. Opsi whitelabel "sembunyikan masuk dengan Eraya" tidak berlaku.
 - Saat anggota masuk lewat HR, sandi lokal, MFA lokal, kode pemulihan, dan sesi yang dibuka dengan sandi lokal dihapus.
 - Akun itu tidak bisa membuat sandi lagi (lupa, reset termasuk tautan yang sudah terkirim, atau ganti sandi) dan tidak bisa melepas tautan HR: `managed_by_hr`. Halaman lupa kata sandi tetap memberi jawaban yang sama untuk semua email.
 - Akun itu juga tidak bisa membuat perusahaan baru di IAS (`forbidden`), karena pembuatnya menjadi pemilik dan pemilik boleh punya sandi lokal. Perusahaan baru dibuat oleh pemilik yang sudah ada.
@@ -18,7 +19,7 @@ Mematikan akun di HR tidak mencabut pemilik atau pengelola platform: cabut peran
 
 ## Langkah
 
-1. Cadangkan database. Pasang versi baru (migrasi `00060`) tanpa `SSO_PROVIDER`. Pastikan setiap pemilik dan pengelola platform punya sandi lokal yang sudah dicoba. Beri scope `members:write` ke kunci API milik HR (Pengaturan → API).
+1. Cadangkan database. Pasang versi baru (migrasi `00060`) tanpa `SSO_PROVIDER`. Pastikan setiap pemilik dan pengelola platform punya sandi lokal yang sudah dicoba. Beri scope `members:write` dan `roles:write` ke kunci API milik HR (Pengaturan → API).
 2. Beri akses IAS di HR (`/members`), lalu cari akun yang belum siap. Kedua skrip hanya membaca:
 
    ```bash

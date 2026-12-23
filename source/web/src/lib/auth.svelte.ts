@@ -2,6 +2,7 @@ import { api, clearToken, getToken, refreshToken, setToken } from '#lib/api.ts';
 import { brand } from '#lib/brand.svelte.ts';
 import { te } from '#lib/i18n/index.svelte.ts';
 import { clearIdle, setIdleMinutes } from '#lib/idle.ts';
+import { autoHr } from '#lib/hrLogin.ts';
 
 export type Account = { id: string; email: string; name: string; has_password: boolean; eraya_linked: boolean; mfa_enabled: boolean; hr_managed?: boolean; has_pin: boolean; idle_action: 'lock' | 'logout'; idle_minutes: number; created_at: string; avatar: string | null };
 
@@ -28,7 +29,9 @@ export async function login(email: string, password: string, code = ''): Promise
 	return { mfa: false };
 }
 
+let loggedOut = false; // keluar di halaman ini: jangan mendahului logout HR, dan jangan langsung masuk lagi
 export async function logout() {
+	loggedOut = true;
 	const r = await api<{ redirect?: string }>('/api/auth/logout', {}).catch(() => ({}) as { redirect?: string });
 	clearToken();
 	clearIdle();
@@ -42,6 +45,12 @@ export async function logout() {
 const sso = $state({ on: false, hr: false });
 export const loadSso = () => api<{ eraya: boolean; provider?: string }>('/api/auth/config').then((c) => { sso.on = c.eraya; sso.hr = c.provider === 'hr'; }, () => {});
 export const isHr = () => sso.hr;
+/** Meneruskan halaman login ke Eraya HR; true = halaman sedang ditinggalkan. */
+export function goHr(q: Pick<URLSearchParams, 'has'>) {
+	if (!sso.on || !sso.hr || !autoHr(q, { loggedOut, framed: window.parent !== window, invited: !!sessionStorage.getItem('pendingInvite') })) return false;
+	location.replace('/auth/eraya/start');
+	return true;
+}
 /** Opsi whitelabel "sembunyikan SSO" tidak berlaku untuk Eraya HR: anggota tidak punya cara masuk lain. */
 export const ssoShown = () => sso.on && (sso.hr || !brand.hide_sso);
 /** Teks yang menyebut Eraya/Eraya SSO, disesuaikan dengan server SSO-nya. */

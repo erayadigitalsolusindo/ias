@@ -30,7 +30,7 @@ var (
 )
 
 var (
-	Scopes = []string{"journal:write", "journal:read", "master:read", "sales:read", "sales:write", "purchase:read", "banking:read", "reports:read", "members:write"}
+	Scopes = []string{"journal:write", "journal:read", "master:read", "sales:read", "sales:write", "purchase:read", "banking:read", "reports:read", "members:write", "roles:write"}
 	Events = append(activity.WebhookEvents(), "ping")
 )
 

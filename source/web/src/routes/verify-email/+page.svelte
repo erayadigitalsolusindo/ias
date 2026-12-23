@@ -11,5 +11,5 @@
 	{#await result}<p class="mt-4">{t('common.loading')}</p>{:then ok}
 		<p class="mt-4">{ok ? t('verify.ok') : t('verify.fail')}</p>
 	{/await}
-	<a class="mt-4 inline-block text-sm underline" href="/login">{t('login.title')}</a>
+	<a class="mt-4 inline-block text-sm underline" href="/login?lokal=1">{t('login.title')}</a>
 </div>

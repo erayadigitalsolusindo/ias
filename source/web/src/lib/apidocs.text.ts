@@ -167,6 +167,8 @@ export const DESC: Record<string, Text> = {
 	// ---- API publik ----
 	'GET /api/v1/company': ['Perusahaan pemilik kunci API ini. Satu kunci hanya berlaku untuk satu perusahaan; pakai untuk memastikan jurnal masuk ke buku yang benar.', 'The company this API key belongs to. One key works for one company only; use it to confirm journals go to the right books.'],
 	'GET /api/v1/roles': ['Peran yang bisa diberikan lewat API ini. Pemilik (owner) tidak tercantum.', 'Roles that can be granted through this API. Owner is not listed.'],
+	'GET /api/v1/role-permissions': ['Izin tiap peran (tanpa pemilik) dan pohon izin yang tersedia. acts = huruf aksi: v lihat, c buat, e ubah, d hapus, a setujui.', 'Permissions of each role (except owner) and the tree of available permissions. acts = action letters: v view, c create, e edit, d delete, a approve.'],
+	'PUT /api/v1/role-permissions/{key}': ['Mengganti seluruh izin satu peran di perusahaan pemilik kunci. Berlaku untuk semua anggota dengan peran itu. Peran pemilik tidak dapat diubah.', 'Replaces all permissions of one role in the key’s company. Applies to every member with that role. The owner role cannot be changed.'],
 	'PUT /api/v1/members/{sub}': ['Memberi akses ke perusahaan pemilik kunci atau mengubah peran, untuk server SSO instalasi ini. Akun dicari lewat sub, lalu email; bila belum ada, dibuat. Aman diulang. Pemanggil wajib memastikan email itu sudah terverifikasi di server SSO. Peran pemilik tidak bisa diberikan atau diubah, dan email yang akunnya sudah tertaut ke sub lain ditolak (identity_taken). Batas pengguna paket hanya berlaku untuk anggota baru.', 'Grants access to the key’s company or changes the role; meant for this installation’s SSO server. The account is found by sub, then by email, and created if missing. Safe to repeat. The caller must make sure the email is verified at the SSO server. The owner role cannot be granted or changed, and an email whose account is already linked to another sub is refused (identity_taken). The plan’s user limit applies to new members only.'],
 	'DELETE /api/v1/members/{sub}': ['Mencabut akses dari perusahaan pemilik kunci dan mengakhiri sesi SSO akun itu. Satu-satunya hapus lewat kunci API selain jurnal draf: akun, data, dan perusahaan lain tidak berubah. Bukan anggota = 204. Pemilik tidak bisa dicabut.', 'Removes access to the key’s company and ends the account’s SSO sessions. The only delete an API key can do besides draft journals: the account, its data and other companies are untouched. Not a member = 204. Owners cannot be removed.'],
 	'POST /api/v1/members/{sub}/logout': ['Mengakhiri sesi SSO akun: satu sesi bila sid diisi, semuanya bila kosong. Berlaku di permintaan berikutnya. Sesi sandi lokal tidak disentuh. Akun yang tidak terkait dengan perusahaan pemilik kunci tidak berubah (tetap 204).', 'Ends the account’s SSO sessions: one session when sid is set, all when empty. Takes effect on the next request. Local password sessions are untouched. Accounts unrelated to the key’s company are left alone (still 204).'],
@@ -612,6 +614,7 @@ export const AUTH_ERRORS: Record<string, { status: number; code: string; text: T
 // Arti parameter path.
 export const PATH_PARAMS: Record<string, Text> = {
 	sub: ['Id akun di server SSO (klaim sub id_token).', 'Account id at the SSO server (the id_token’s sub claim).'],
+	key: ['Kunci peran, mis. staff.', 'Role key, e.g. staff.'],
 	id: ['Id data (UUID) dari endpoint daftar.', 'Record id (UUID) from the list endpoint.'],
 	year: ['Tahun buku, mis. 2026.', 'Fiscal year, e.g. 2026.'],
 	period: ['Masa, mis. 2026-01.', 'Period, e.g. 2026-01.'],
@@ -836,7 +839,7 @@ export const FIELDS: Record<string, Text> = {
 	'ReportConfig.classes': ['Kelas akun yang disertakan; kosong = semua.', 'Account classes to include; empty = all.'],
 	'ReportConfig.columns': ['Kolom yang ditampilkan: debit, credit, net; kosong = semua.', 'Columns to show: debit, credit, net; empty = all.'],
 	'BudgetRowIn.months': ['Tepat 12 angka, Januari sampai Desember.', 'Exactly 12 figures, January to December.'],
-	'KeyInput.scopes': ['journal:write, journal:read, master:read, sales:read, sales:write, purchase:read, banking:read, reports:read, members:write.', 'journal:write, journal:read, master:read, sales:read, sales:write, purchase:read, banking:read, reports:read, members:write.'],
+	'KeyInput.scopes': ['journal:write, journal:read, master:read, sales:read, sales:write, purchase:read, banking:read, reports:read, members:write, roles:write.', 'journal:write, journal:read, master:read, sales:read, sales:write, purchase:read, banking:read, reports:read, members:write, roles:write.'],
 	'KeyInput.allowed_ips': ['IP atau CIDR yang diizinkan, maks 20; kosong = semua.', 'Allowed IPs or CIDRs, at most 20; empty = any.'],
 	'KeyInput.rate_per_min': ['Batas permintaan per menit, 1–6000; 0 = 120.', 'Requests per minute, 1–6000; 0 = 120.'],
 	'EndpointInput.events': [`Peristiwa yang dilanggani: ${EVENT_KEYS}.`, `Events to subscribe to: ${EVENT_KEYS}.`],

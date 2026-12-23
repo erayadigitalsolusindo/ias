@@ -6,12 +6,14 @@
 	import { menu } from '#lib/menu.ts';
 	import { notify } from '#lib/alerts.svelte.ts';
 	import { enterFull } from '#lib/fullscreen.ts';
-	import { auth, errKey, isHr, loadSso, login, ssoShown, ssoText } from '#lib/auth.svelte.ts';
+	import { auth, errKey, goHr, isHr, loadSso, login, ssoShown, ssoText } from '#lib/auth.svelte.ts';
 
 	let email = $state(''), password = $state(''), code = $state('');
 	let mfa = $state(false), error = $state(page.url.searchParams.get('error') ? `err.${page.url.searchParams.get('error')}` : ''), busy = $state(false);
 	let show = $state(false);
-	loadSso();
+	// Form disembunyikan sampai cara masuknya diketahui, supaya tidak berkedip sebelum pindah ke HR.
+	let wait = $state(!auth.account);
+	loadSso().then(() => { wait = !auth.account && goHr(page.url.searchParams); });
 	const points = ['login.promo.p1', 'login.promo.p2', 'login.promo.p3', 'login.promo.p4'] as const;
 	// [ikon, kiri%, atas%, ukuran px, jeda s, durasi s]
 	const floats = [['calculator', 8, 12, 42, 0, 9], ['receipt', 84, 9, 36, -2, 7], ['banknote', 88, 46, 40, -4, 10], ['landmark', 5, 52, 44, -1, 8], ['chart-column', 74, 88, 36, -3, 9], ['wallet', 16, 90, 34, -5, 7], ['scale', 91, 28, 34, -2.5, 11], ['percent', 42, 93, 34, -6, 8]] as const;
@@ -42,6 +44,7 @@
 
 <svelte:head><title>{brand.name || t('login.heading')}</title></svelte:head>
 
+{#if wait}<p class="p-8" role="status">{t('common.loading')}</p>{:else}
 <div class="grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
 	<!-- Kiri: panel merek -->
 	<section class="brand relative hidden flex-col justify-center gap-8 overflow-hidden px-12 py-10 text-[#fff]/80 lg:flex" style:background={brand.login_bg ? photo : undefined}>
@@ -140,6 +143,7 @@
 		</div>
 	</div>
 </div>
+{/if}
 
 <style>
 	/* Panel ini selalu gelap di kedua tema: primary-400/500/950 tidak dibalik mode gelap (app.css). */

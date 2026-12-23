@@ -56,14 +56,72 @@ func (s *Service) APIRoles(ctx context.Context, companyID uuid.UUID) (out []APIR
 	return
 }
 
+type APIRolePermissions struct {
+	Key         string       `json:"key"`
+	Permissions []rbac.Perm2 `json:"permissions"`
+}
+
+type APIPermissions struct {
+	Roles []APIRolePermissions `json:"roles"`
+	Tree  []rbac.Group         `json:"tree"`
+}
+
+type APIPermissionsInput struct {
+	Permissions []rbac.Perm2 `json:"permissions"`
+}
+
+// APIRolePerms: izin tiap peran (tanpa owner) dan pohon izin yang tersedia (scope roles:write).
+func (s *Service) APIRolePerms(ctx context.Context, companyID uuid.UUID) (APIPermissions, error) {
+	out := APIPermissions{Roles: []APIRolePermissions{}, Tree: rbac.Tree}
+	err := s.System(ctx, companyID, func(tx pgx.Tx) error {
+		roles, err := listRoles(ctx, tx, companyID)
+		for _, r := range roles {
+			if !r.System {
+				out.Roles = append(out.Roles, APIRolePermissions{Key: r.Key, Permissions: r.Permissions})
+			}
+		}
+		return err
+	})
+	return out, err
+}
+
+// SetAPIRolePerms mengganti seluruh izin satu peran. Peran owner tidak bisa diubah.
+func (s *Service) SetAPIRolePerms(ctx context.Context, companyID, keyID uuid.UUID, key string, perms []rbac.Perm2) error {
+	if perms == nil { // isian tidak dikirim, bukan "hapus semua izin"
+		return ErrInvalid
+	}
+	for _, p := range perms {
+		if !rbac.Valid(rbac.Perm(p)) {
+			return ErrInvalid
+		}
+	}
+	return s.System(ctx, companyID, func(tx pgx.Tx) error {
+		var id uuid.UUID
+		var system bool
+		err := tx.QueryRow(ctx, `SELECT id, system FROM roles WHERE company_id = $1 AND key = $2 FOR UPDATE`, companyID, key).Scan(&id, &system)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrRoleNotFound
+		} else if err != nil {
+			return err
+		}
+		if system {
+			return ErrOwnerProtected
+		}
+		if err := replacePerms(ctx, tx, companyID, id, perms); err != nil {
+			return err
+		}
+		return logAPI(ctx, tx, companyID, keyID, "role.permissions", "role", key, map[string]any{"count": len(perms)})
+	})
+}
+
 // logAPI mencatat log tanpa akun: pelakunya kunci API.
-func logAPI(ctx context.Context, tx pgx.Tx, companyID, keyID, account uuid.UUID, action string, detail map[string]any) error {
+func logAPI(ctx context.Context, tx pgx.Tx, companyID, keyID uuid.UUID, action, entity, entityID string, detail map[string]any) error {
 	var name string
 	if err := tx.QueryRow(ctx, `SELECT name FROM api_keys WHERE id = $1 AND company_id = $2`, keyID, companyID).Scan(&name); err != nil {
 		return err
 	}
 	detail["api_key"], detail["api_key_name"] = keyID, name
-	return activity.Log(ctx, tx, companyID, uuid.Nil, action, "member", account.String(), detail)
+	return activity.Log(ctx, tx, companyID, uuid.Nil, action, entity, entityID, detail)
 }
 
 func (s *Service) checkIssuer(issuer string) error {
@@ -122,7 +180,7 @@ func (s *Service) PutAPIMember(ctx context.Context, companyID, keyID uuid.UUID, 
 				ON CONFLICT (company_id, account_id) DO UPDATE SET role_id = EXCLUDED.role_id, support_until = NULL`, companyID, acct, role); err != nil {
 				return err
 			}
-			return logAPI(ctx, tx, companyID, keyID, acct, "member.join", map[string]any{"role": in.Role, "sub": sub})
+			return logAPI(ctx, tx, companyID, keyID, "member.join", "member", acct.String(), map[string]any{"role": in.Role, "sub": sub})
 		}
 		if old == "owner" {
 			return ErrOwnerProtected
@@ -133,7 +191,7 @@ func (s *Service) PutAPIMember(ctx context.Context, companyID, keyID uuid.UUID, 
 		if _, err = tx.Exec(ctx, `UPDATE company_members SET role_id = $3 WHERE company_id = $1 AND account_id = $2`, companyID, acct, role); err != nil {
 			return err
 		}
-		return logAPI(ctx, tx, companyID, keyID, acct, "member.role", map[string]any{"from": old, "to": in.Role, "sub": sub})
+		return logAPI(ctx, tx, companyID, keyID, "member.role", "member", acct.String(), map[string]any{"from": old, "to": in.Role, "sub": sub})
 	})
 	return APIMember{Sub: sub, Role: in.Role}, err
 }
@@ -179,7 +237,7 @@ func (s *Service) RemoveAPIMember(ctx context.Context, companyID, keyID uuid.UUI
 		if err != nil {
 			return err
 		}
-		return logAPI(ctx, tx, companyID, keyID, acct, "member.remove", map[string]any{"role": key, "sub": sub, "sessions": n})
+		return logAPI(ctx, tx, companyID, keyID, "member.remove", "member", acct.String(), map[string]any{"role": key, "sub": sub, "sessions": n})
 	})
 }
 
@@ -208,6 +266,6 @@ func (s *Service) LogoutAPIMember(ctx context.Context, companyID, keyID uuid.UUI
 		if err != nil || n == 0 {
 			return err
 		}
-		return logAPI(ctx, tx, companyID, keyID, acct, "member.sso_logout", map[string]any{"sub": sub, "sessions": n})
+		return logAPI(ctx, tx, companyID, keyID, "member.sso_logout", "member", acct.String(), map[string]any{"sub": sub, "sessions": n})
 	})
 }

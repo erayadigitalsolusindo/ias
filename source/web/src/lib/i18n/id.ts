@@ -2163,6 +2163,7 @@ export const id = {
 	'api.scope.banking:read': 'Baca kas & bank',
 	'api.scope.reports:read': 'Baca laporan keuangan',
 	'api.scope.members:write': 'Atur anggota dan sesi SSO',
+	'api.scope.roles:write': 'Atur izin tiap peran',
 	'api.ips': 'IP yang diizinkan (satu per baris, IP atau CIDR; kosong = semua)',
 	'api.rate': 'Batas per menit',
 	'api.create': 'Buat kunci',

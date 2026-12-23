@@ -192,6 +192,18 @@ func (h *Handler) public(r chi.Router) {
 		v, err := h.svc.co.APIRoles(r.Context(), fromCtx(r.Context()).Company)
 		reply(w, 200, v, err)
 	})
+	r.With(h.svc.RequireKey("roles:write")).Get("/api/v1/role-permissions", func(w http.ResponseWriter, r *http.Request) {
+		v, err := h.svc.co.APIRolePerms(r.Context(), fromCtx(r.Context()).Company)
+		reply(w, 200, v, err)
+	})
+	r.With(h.svc.RequireKey("roles:write")).Put("/api/v1/role-permissions/{key}", func(w http.ResponseWriter, r *http.Request) {
+		var in company.APIPermissionsInput
+		if !body(w, r, &in) {
+			return
+		}
+		k := fromCtx(r.Context())
+		done(w, h.svc.co.SetAPIRolePerms(r.Context(), k.Company, k.Key, pathParam(r, "key"), in.Permissions))
+	})
 	r.With(h.svc.RequireKey("members:write")).Put("/api/v1/members/{sub}", func(w http.ResponseWriter, r *http.Request) {
 		var in company.APIMemberInput
 		if !body(w, r, &in) {

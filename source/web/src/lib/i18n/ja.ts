@@ -2220,6 +2220,7 @@ export const ja: Record<keyof typeof id, string> = {
 	'api.scope.banking:read': '現金・銀行を参照',
 	'api.scope.reports:read': '財務レポートを参照',
 	'api.scope.members:write': 'メンバーとSSOセッションを管理',
+	'api.scope.roles:write': 'ロールの権限を管理',
 	'perm.company.profile': '会社プロフィール',
 	'perm.company.items': '商品・カテゴリ・単位',
 	'perm.company.warehouses': '倉庫',

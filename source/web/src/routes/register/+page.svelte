@@ -30,5 +30,5 @@
 			<button class="w-full rounded border px-3 py-2">{t('register.submit')}</button>
 		</form>
 	{/if}
-	<a class="mt-4 inline-block text-sm underline" href="/login">{t('common.back')}</a>
+	<a class="mt-4 inline-block text-sm underline" href="/login?lokal=1">{t('common.back')}</a>
 </div>

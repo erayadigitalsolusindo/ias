@@ -671,8 +671,9 @@ signature = hex( HMAC-SHA256( secret,
     timestamp + "\n" + METHOD + "\n" + path_dan_query + "\n" + hex(SHA256(body)) ) )
 ```
 
-- Scope: `journal:read`, `journal:write`, `master:read`, `sales:read`, `sales:write`, `purchase:read`, `banking:read`, `reports:read`, `members:write`.
+- Scope: `journal:read`, `journal:write`, `master:read`, `sales:read`, `sales:write`, `purchase:read`, `banking:read`, `reports:read`, `members:write`, `roles:write`.
 - **`members:write`** untuk server SSO instalasi ini (Eraya HR): `GET /api/v1/roles`, `PUT` dan `DELETE /api/v1/members/{sub}`, `POST /api/v1/members/{sub}/logout` ([api_members.go](../source/backend/internal/company/api_members.go)). `issuer` wajib sama dengan `SSO_ISSUER`. Hanya menyentuh perusahaan pemilik kunci; pemilik (owner) dan akses dukungan tidak bisa diubah. Mencabut anggota lewat kunci API adalah pengecualian sadar dari aturan "hapus tidak lewat API": akun dan data tetap ada. Lognya tanpa akun, dengan `api_key_name` di detail.
+- **`roles:write`** (Eraya HR, tab Peran IAS): `GET /api/v1/role-permissions` (izin tiap peran + pohon izin) dan `PUT /api/v1/role-permissions/{key}` (mengganti seluruh izin satu peran). Dipisah dari `members:write` karena mengubah hak semua anggota peran itu; owner ditolak.
 - Kunci bisa dibatasi per IP dan per menit (bawaan 120). Secret hanya tampil sekali saat dibuat.
 - Jurnal kiriman luar selalu masuk sebagai draf dan unik per `(source, ref)`. Kiriman ulang mengembalikan jurnal yang sudah ada.
 - Contoh kode berbagai bahasa: `source/web/src/lib/devdocs.ts`, tampil di halaman yang sama.

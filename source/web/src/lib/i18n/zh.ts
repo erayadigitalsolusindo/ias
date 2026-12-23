@@ -2220,6 +2220,7 @@ export const zh: Record<keyof typeof id, string> = {
 	'api.scope.banking:read': '读取现金与银行',
 	'api.scope.reports:read': '读取财务报表',
 	'api.scope.members:write': '管理成员和 SSO 会话',
+	'api.scope.roles:write': '管理角色权限',
 	'perm.company.profile': '公司资料',
 	'perm.company.items': '商品、类别与单位',
 	'perm.company.warehouses': '仓库',
