@@ -1,0 +1,53 @@
+# IAS production di belakang gateway bersama (eraya_hr/source/deploy/gateway). Lapisan di atas compose staging:
+# database, WAL/PITR, backup, dan monitor sama. Butuh Docker Compose >= 2.24. Panduan: README.md
+name: ias-prod
+x-log: &log { driver: json-file, options: { max-size: 20m, max-file: "5" } }
+services:
+  postgres:
+    # Untuk RAM server 32 GB yang dibagi dengan HR. PG_RANDOM_PAGE_COST: 4 = hard disk, 1.1 = SSD.
+    command: !override
+      - postgres
+      - -cwal_level=replica
+      - -carchive_mode=on
+      - -carchive_command=test ! -f /wal/%f && cp %p /wal/%f
+      - -cshared_buffers=${PG_SHARED_BUFFERS:-2GB}
+      - -ceffective_cache_size=${PG_CACHE:-6GB}
+      - -crandom_page_cost=${PG_RANDOM_PAGE_COST:-4}
+      - -cmaintenance_work_mem=256MB
+      - -cwork_mem=16MB
+      - -cmax_connections=200
+      - -cmax_wal_size=2GB
+      - -clog_min_duration_statement=1000
+    shm_size: 512mb
+    mem_limit: ${PG_MEM:-8g}
+    stop_grace_period: 1m
+    logging: *log
+  redis: { mem_limit: 512m, logging: *log }
+  api:
+    environment:
+      # pool_max_conns: bawaannya sebanyak inti CPU, terlalu banyak di server besar.
+      DATABASE_URL: postgres://siak_app:${SIAK_APP_PASSWORD}@postgres:5432/siak?sslmode=disable&pool_max_conns=${DB_POOL:-25}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-off}
+      FX_PROVIDER: ${FX_PROVIDER:-off}
+      FX_API_KEY: ${FX_API_KEY:-}
+    mem_limit: 1g
+    logging: *log
+    networks:
+      default:
+      proxy: { aliases: [ias-api] }
+  web:
+    ports: !reset []
+    environment: { SITE_ADDRESS: ":80" }
+    mem_limit: 256m
+    logging: *log
+    networks:
+      default:
+      proxy: { aliases: [ias-web] }
+  monitor: { mem_limit: 64m, logging: *log }
+  backup: { mem_limit: 512m, logging: *log }
+networks:
+  proxy:
+    name: eraya_proxy
+    external: true
