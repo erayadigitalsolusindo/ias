@@ -42,9 +42,11 @@ export async function logout() {
 }
 
 // Login SSO instalasi ini. hr = server SSO-nya Eraya HR (SSO_PROVIDER=hr).
-const sso = $state({ on: false, hr: false });
-export const loadSso = () => api<{ eraya: boolean; provider?: string }>('/api/auth/config').then((c) => { sso.on = c.eraya; sso.hr = c.provider === 'hr'; }, () => {});
+const sso = $state({ on: false, hr: false, portal: '' });
+export const loadSso = () => api<{ eraya: boolean; provider?: string; portal_url?: string }>('/api/auth/config').then((c) => { sso.on = c.eraya; sso.hr = c.provider === 'hr'; sso.portal = c.portal_url ?? ''; }, () => {});
 export const isHr = () => sso.hr;
+/** Halaman pilih aplikasi di Eraya HR; kosong = instalasi ini tidak memakai HR. */
+export const portalUrl = () => sso.portal;
 /** Meneruskan halaman login ke Eraya HR; true = halaman sedang ditinggalkan. */
 export function goHr(q: Pick<URLSearchParams, 'has'>) {
 	if (!sso.on || !sso.hr || !autoHr(q, { loggedOut, framed: window.parent !== window, invited: !!sessionStorage.getItem('pendingInvite') })) return false;

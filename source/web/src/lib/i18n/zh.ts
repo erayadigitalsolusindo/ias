@@ -156,6 +156,7 @@ export const zh: Record<keyof typeof id, string> = {
 	'reset.submit': '保存',
 	'reset.ok': '密码已更改。请登录。',
 	'home.welcome': '欢迎',
+	'nav.portal': '门户：切换应用',
 	'nav.logout': '退出',
 	'nav.security': '安全',
 	'sec.title': '账号安全',

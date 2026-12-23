@@ -44,12 +44,13 @@ func NewHandler(svc *Service, rdb *redis.Client, eraya *Eraya) *Handler {
 type ssoConfig struct {
 	Eraya    bool   `json:"eraya"`
 	Provider string `json:"provider,omitempty"` // "hr" = server SSO-nya Eraya HR
+	Portal   string `json:"portal_url,omitempty"` // pemilih aplikasi di Eraya HR
 }
 
 func (h *Handler) Routes(r chi.Router) {
 	r.Route("/api/auth", func(r chi.Router) {
 		r.Get("/config", func(w http.ResponseWriter, _ *http.Request) {
-			writeJSON(w, 200, ssoConfig{Eraya: h.eraya != nil, Provider: h.svc.cfg.SSOProvider})
+			writeJSON(w, 200, ssoConfig{Eraya: h.eraya != nil, Provider: h.svc.cfg.SSOProvider, Portal: h.svc.portalURL()})
 		})
 		r.Post("/register", h.register)
 		r.Post("/verify-email", h.verifyEmail)

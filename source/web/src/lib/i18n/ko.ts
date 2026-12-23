@@ -156,6 +156,7 @@ export const ko: Record<keyof typeof id, string> = {
 	'reset.submit': '저장',
 	'reset.ok': '비밀번호가 변경되었습니다. 로그인해 주세요.',
 	'home.welcome': '환영합니다',
+	'nav.portal': '포털: 앱 전환',
 	'nav.logout': '로그아웃',
 	'nav.security': '보안',
 	'sec.title': '계정 보안',

@@ -155,6 +155,7 @@ export const id = {
 	'reset.submit': 'Simpan',
 	'reset.ok': 'Kata sandi diganti. Silakan masuk.',
 	'home.welcome': 'Selamat datang',
+	'nav.portal': 'Portal: pindah aplikasi',
 	'nav.logout': 'Keluar',
 	'nav.security': 'Keamanan',
 	'sec.title': 'Keamanan akun',

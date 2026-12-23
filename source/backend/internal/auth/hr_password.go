@@ -3,6 +3,7 @@ package auth
 import (
 	"context"
 	"log/slog"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -15,6 +16,14 @@ import (
 func (s *Service) hrIssuer() string {
 	if s.cfg.SSOProvider == "hr" {
 		return s.cfg.SSOIssuer
+	}
+	return ""
+}
+
+// portalURL: halaman pilih aplikasi di Eraya HR, untuk berpindah dari IAS. Issuer HR selalu <alamat web HR>/api/oidc.
+func (s *Service) portalURL() string {
+	if base, ok := strings.CutSuffix(s.hrIssuer(), "/api/oidc"); ok {
+		return base + "/portal"
 	}
 	return ""
 }

@@ -156,6 +156,7 @@ export const ja: Record<keyof typeof id, string> = {
 	'reset.submit': '保存',
 	'reset.ok': 'パスワードを変更しました。ログインしてください。',
 	'home.welcome': 'ようこそ',
+	'nav.portal': 'ポータル：アプリを切り替え',
 	'nav.logout': 'ログアウト',
 	'nav.security': 'セキュリティ',
 	'sec.title': 'アカウントのセキュリティ',

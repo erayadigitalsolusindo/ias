@@ -7,7 +7,7 @@
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 	import { i18n, locales, localeNames, setLocale, t, te } from '#lib/i18n/index.svelte.ts';
 	import type { Key } from '#lib/i18n/index.svelte.ts';
-	import { auth, errKey, initAuth, loadMe, logout } from '#lib/auth.svelte.ts';
+	import { auth, errKey, initAuth, loadMe, loadSso, logout, portalUrl } from '#lib/auth.svelte.ts';
 	import { co, leaveSupport, loadCompanies, resetCompanies, switchCompany, type SupportNotice } from '#lib/company.svelte.ts';
 	import { appName, applyCachedBrand, brand, loadBrand } from '#lib/brand.svelte.ts';
 	import { applyViewCurrency, loadViewRate, view, viewActive, viewFailed, viewNote } from '#lib/viewCurrency.svelte.ts';
@@ -235,6 +235,7 @@
 	onMount(() => {
 		document.documentElement.lang = i18n.locale;
 		const fresh = embedded ? undefined : loadBrand();
+		if (!embedded) loadSso(); // alamat Portal di bilah atas
 		(branded ? initAuth() : Promise.resolve(fresh).then(initAuth)); // kunjungan pertama: tunggu merek dulu supaya logo bawaan tidak sempat terlihat
 		return startEnhance();
 	});
@@ -391,6 +392,7 @@
 						{@render themeBtn()}
 						<div class="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 p-1 shadow-sm">
 							<button class="flex h-10 w-10 items-center justify-center rounded-full text-lg {menuOpen ? 'bg-primary-800 text-white' : 'bg-primary-100 text-primary-900'} hover:opacity-80" title={t('win.menu')} onclick={() => (menuOpen = !menuOpen)}><i class="icon-{menuOpen ? 'x' : 'layout-grid'}"></i></button>
+							{#if portalUrl()}<a href={portalUrl()} class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 text-lg text-primary-900 hover:opacity-80" title={t('nav.portal')} aria-label={t('nav.portal')}><i class="icon-app-window"></i></a>{/if}
 							{@render langSwitch()}
 							<button class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-lg text-slate-600 hover:opacity-80" title={t('fs.enter')} onclick={toggleFull}><i class="{full ? 'icon-minimize' : 'icon-maximize'}"></i></button>
 						</div>

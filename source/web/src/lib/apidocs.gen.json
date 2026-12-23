@@ -25967,6 +25967,12 @@
     "type": "string",
     "opt": true,
     "note": "\"hr\" = server SSO-nya Eraya HR"
+   },
+   {
+    "name": "portal_url",
+    "type": "string",
+    "opt": true,
+    "note": "pemilih aplikasi di Eraya HR"
    }
   ]
  }

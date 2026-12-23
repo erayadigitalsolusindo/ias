@@ -156,6 +156,7 @@ export const en: Record<keyof typeof id, string> = {
 	'reset.submit': 'Save',
 	'reset.ok': 'Password changed. You can sign in now.',
 	'home.welcome': 'Welcome',
+	'nav.portal': 'Portal: switch application',
 	'nav.logout': 'Sign out',
 	'nav.security': 'Security',
 	'sec.title': 'Account security',
