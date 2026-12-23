@@ -147,6 +147,12 @@ func (s *Service) Create(ctx context.Context, cl auth.Claims, in CompanyInput) (
 	if err := in.normalize(); err != nil {
 		return Company{}, "", err
 	}
+	// Pembuat perusahaan menjadi pemilik, dan pemilik boleh punya sandi lokal: tanpa ini anggota bisa lepas dari kendali HR.
+	if managed, err := s.auth.HRManaged(ctx, cl.Account); err != nil {
+		return Company{}, "", err
+	} else if managed {
+		return Company{}, "", ErrForbidden
+	}
 	if in.Code == "" {
 		in.Code = initials(in.Name)
 	}
@@ -294,7 +300,7 @@ func (s *Service) Do(ctx context.Context, cl auth.Claims, module, action string,
 }
 
 // apiAllowed: scope kunci API → izin modul. "<modul>:read" = view, "<modul>:write" = create/edit, "master:read" = view COA/data perusahaan.
-// Hapus dan setujui tidak pernah boleh lewat kunci API.
+// Hapus dan setujui tidak pernah boleh lewat kunci API; satu-satunya pengecualian adalah mencabut anggota (api_members.go).
 func apiAllowed(scopes, module, action string) bool {
 	has := func(sc string) bool { return slices.Contains(strings.Fields(scopes), sc) }
 	switch action {

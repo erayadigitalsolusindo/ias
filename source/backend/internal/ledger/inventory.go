@@ -493,7 +493,7 @@ func (s *Service) SaveWarehouse(ctx context.Context, cl auth.Claims, id *uuid.UU
 }
 
 func (s *Service) DeleteWarehouse(ctx context.Context, cl auth.Claims, id uuid.UUID) error {
-	return s.remove(ctx, cl, id, "warehouse", `DELETE FROM warehouses WHERE id=$1`)
+	return s.remove(ctx, cl, id, "company", "warehouse", `DELETE FROM warehouses WHERE id=$1`)
 }
 
 // itemRevenue: akun pendapatan khusus barang (hanya barang yang mengaturnya).

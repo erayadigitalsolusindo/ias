@@ -1,18 +1,17 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { locales, t, te } from '#lib/i18n/index.svelte.ts';
+	import { locales, t } from '#lib/i18n/index.svelte.ts';
 	import { appName, brand } from '#lib/brand.svelte.ts';
 	import { menu } from '#lib/menu.ts';
 	import { notify } from '#lib/alerts.svelte.ts';
 	import { enterFull } from '#lib/fullscreen.ts';
-	import { auth, errKey, login } from '#lib/auth.svelte.ts';
-	import { api } from '#lib/api.ts';
+	import { auth, errKey, isHr, loadSso, login, ssoShown, ssoText } from '#lib/auth.svelte.ts';
 
 	let email = $state(''), password = $state(''), code = $state('');
 	let mfa = $state(false), error = $state(page.url.searchParams.get('error') ? `err.${page.url.searchParams.get('error')}` : ''), busy = $state(false);
 	let show = $state(false);
-	const eraya = api<{ eraya: boolean }>('/api/auth/config').then((c) => c.eraya, () => false);
+	loadSso();
 	const points = ['login.promo.p1', 'login.promo.p2', 'login.promo.p3', 'login.promo.p4'] as const;
 	// [ikon, kiri%, atas%, ukuran px, jeda s, durasi s]
 	const floats = [['calculator', 8, 12, 42, 0, 9], ['receipt', 84, 9, 36, -2, 7], ['banknote', 88, 46, 40, -4, 10], ['landmark', 5, 52, 44, -1, 8], ['chart-column', 74, 88, 36, -3, 9], ['wallet', 16, 90, 34, -5, 7], ['scale', 91, 28, 34, -2.5, 11], ['percent', 42, 93, 34, -6, 8]] as const;
@@ -77,26 +76,24 @@
 			<img src={brand.logo || '/logo.webp'} alt={appName()} class="logo mx-auto {brand.logo ? 'my-4 h-24 w-64 object-contain' : '-mb-1 w-44 lg:-mb-2 lg:-mt-1 lg:w-64'}" />
 			<p class="text-center text-sm text-slate-500">{t('login.lead')}</p>
 
-			{#await eraya then on}
-				{#if on && !brand.hide_sso}
-					<div class="mt-6 grid gap-3 sm:grid-cols-2">
-						<a href="/auth/eraya/start" data-sveltekit-reload class="btn btn-outline h-10 w-full justify-center gap-2 !px-2 !text-[12.5px]">
-							<svg viewBox="0 0 440 510" class="h-4 w-auto" aria-hidden="true"><path fill="currentColor" d="M223 0 306 52 88 180v99l302-177 49 28v52L45 406 0 380V130Z" /><path fill="#FF6900" d="m132 456 307-177v101L217 508Z" /></svg>{t('login.eraya')}
-						</a>
-						<a href="/auth/eraya/start?metode=google" data-sveltekit-reload class="btn btn-outline h-10 w-full justify-center gap-2 !px-2 !text-[12.5px]">
-							<svg viewBox="0 0 48 48" class="h-4 w-4" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.5 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.4 17.7 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-2.8-.4-4H24v9h12.7c-.3 2.4-1.7 4.4-3.7 5.8l7.6 5.9c4.4-4.1 5.9-9.7 5.9-16.7z" /><path fill="#FBBC05" d="M10.5 28.6A14.5 14.5 0 0 1 9.7 24c0-1.6.3-3.2.8-4.6l-7.9-6.2A24 24 0 0 0 0 24c0 3.9.9 7.6 2.6 11.2l7.9-6.6z" /><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-3.9-13.5-9.9l-7.9 6.6C6.5 42.6 14.6 48 24 48z" /></svg>{t('login.google')}
-						</a>
-					</div>
-					<div class="flex items-center gap-3 my-6">
-						<span class="flex-1 h-px bg-border-subtle"></span>
-						<span class="text-[11px] font-medium text-tertiary">{t('login.or')}</span>
-						<span class="flex-1 h-px bg-border-subtle"></span>
-					</div>
-				{/if}
-			{/await}
+			{#if ssoShown()}
+				<div class="mt-6 grid gap-3 {isHr() ? '' : 'sm:grid-cols-2'}">
+					<a href="/auth/eraya/start" data-sveltekit-reload class="btn btn-outline h-10 w-full justify-center gap-2 !px-2 !text-[12.5px]">
+						<svg viewBox="0 0 440 510" class="h-4 w-auto" aria-hidden="true"><path fill="currentColor" d="M223 0 306 52 88 180v99l302-177 49 28v52L45 406 0 380V130Z" /><path fill="#FF6900" d="m132 456 307-177v101L217 508Z" /></svg>{t(isHr() ? 'login.hr' : 'login.eraya')}
+					</a>
+					{#if !isHr()}<a href="/auth/eraya/start?metode=google" data-sveltekit-reload class="btn btn-outline h-10 w-full justify-center gap-2 !px-2 !text-[12.5px]">
+						<svg viewBox="0 0 48 48" class="h-4 w-4" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.5 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.4 17.7 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-2.8-.4-4H24v9h12.7c-.3 2.4-1.7 4.4-3.7 5.8l7.6 5.9c4.4-4.1 5.9-9.7 5.9-16.7z" /><path fill="#FBBC05" d="M10.5 28.6A14.5 14.5 0 0 1 9.7 24c0-1.6.3-3.2.8-4.6l-7.9-6.2A24 24 0 0 0 0 24c0 3.9.9 7.6 2.6 11.2l7.9-6.6z" /><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-3.9-13.5-9.9l-7.9 6.6C6.5 42.6 14.6 48 24 48z" /></svg>{t('login.google')}
+					</a>{/if}
+				</div>
+				<div class="flex items-center gap-3 my-6">
+					<span class="flex-1 h-px bg-border-subtle"></span>
+					<span class="text-[11px] font-medium text-tertiary">{t('login.or')}</span>
+					<span class="flex-1 h-px bg-border-subtle"></span>
+				</div>
+			{/if}
 
 			<form class="space-y-4 mt-6" onsubmit={submit} novalidate>
-				{#if error}<p class="text-[12.5px] rounded-lg px-3 py-2 text-[var(--color-danger-600)] bg-[color-mix(in_oklab,var(--color-danger-500)_10%,transparent)]">{te(error)}</p>{/if}
+				{#if error}<p class="text-[12.5px] rounded-lg px-3 py-2 text-[var(--color-danger-600)] bg-[color-mix(in_oklab,var(--color-danger-500)_10%,transparent)]">{ssoText(error)}</p>{/if}
 
 				<!-- Label mengambang memakai mekanisme global (enhance.ts floatPlaceholders): placeholder jadi label yang naik saat diisi. -->
 				<div class="relative">

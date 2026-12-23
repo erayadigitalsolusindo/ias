@@ -41,10 +41,15 @@ func NewHandler(svc *Service, rdb *redis.Client, eraya *Eraya) *Handler {
 	return &Handler{svc: svc, rdb: rdb, eraya: eraya}
 }
 
+type ssoConfig struct {
+	Eraya    bool   `json:"eraya"`
+	Provider string `json:"provider,omitempty"` // "hr" = server SSO-nya Eraya HR
+}
+
 func (h *Handler) Routes(r chi.Router) {
 	r.Route("/api/auth", func(r chi.Router) {
 		r.Get("/config", func(w http.ResponseWriter, _ *http.Request) {
-			writeJSON(w, 200, map[string]bool{"eraya": h.eraya != nil})
+			writeJSON(w, 200, ssoConfig{Eraya: h.eraya != nil, Provider: h.svc.cfg.SSOProvider})
 		})
 		r.Post("/register", h.register)
 		r.Post("/verify-email", h.verifyEmail)
@@ -83,6 +88,14 @@ func (h *Handler) RequireAuth(next http.Handler) http.Handler {
 		tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		cl, err := h.svc.ParseAccess(tok)
 		if !ok || err != nil {
+			fail(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
+		// Dicek di setiap permintaan agar logout dan pencabutan langsung berlaku, tidak menunggu token akses habis.
+		if live, err := h.svc.SessionLive(r.Context(), cl); err != nil {
+			h.mapErr(w, err) // bukan 401: gangguan database tidak boleh mengeluarkan pengguna
+			return
+		} else if !live {
 			fail(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
@@ -147,7 +160,7 @@ func (h *Handler) mapErr(w http.ResponseWriter, err error) {
 		fail(w, http.StatusUnauthorized, err.Error())
 	case errors.Is(err, ErrNotVerified):
 		fail(w, http.StatusForbidden, "email_not_verified")
-	case errors.Is(err, ErrPlatform):
+	case errors.Is(err, ErrPlatform), errors.Is(err, ErrHRManaged):
 		fail(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, ErrNeedSecondLogin), errors.Is(err, ErrIdentityTaken):
 		fail(w, http.StatusConflict, err.Error())

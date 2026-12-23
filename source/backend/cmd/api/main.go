@@ -94,7 +94,7 @@ func run() error {
 		"migrations": func(ctx context.Context) error { return db.MigrationsCurrent(ctx, pool) },
 	})
 
-	srv := &http.Server{Addr: cfg.HTTPAddr, Handler: httpx.NewRouter(pool, ah.Routes, ch.Routes, lh.Routes, gh.Routes, oh.Routes, billingRoutes, fh.Routes, ih.Routes, ready), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: cfg.HTTPAddr, Handler: httpx.NewRouter(pool, cfg.TrustedProxies, ah.Routes, ch.Routes, lh.Routes, gh.Routes, oh.Routes, billingRoutes, fh.Routes, ih.Routes, ready), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sctx, c := context.WithTimeout(context.Background(), 10*time.Second)

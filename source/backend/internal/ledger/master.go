@@ -14,7 +14,7 @@ import (
 )
 
 // Master barang/jasa (W11): satuan, kategori, barang/jasa. Bertenant (RLS).
-// Baca: semua anggota ("company"/view). Tulis: modul "settings".
+// Baca: semua anggota ("company"/view). Tulis: modul "company" (submenu company.items / company.warehouses).
 
 var ErrInUse = errors.New("IN_USE") // masih dipakai (FK)
 
@@ -65,7 +65,7 @@ func (s *Service) SaveUnit(ctx context.Context, cl auth.Claims, id *uuid.UUID, i
 }
 
 func (s *Service) DeleteUnit(ctx context.Context, cl auth.Claims, id uuid.UUID) error {
-	return s.remove(ctx, cl, id, "unit", `DELETE FROM units WHERE id=$1`)
+	return s.remove(ctx, cl, id, "company", "unit", `DELETE FROM units WHERE id=$1`)
 }
 
 // ---- Kategori ----
@@ -101,7 +101,7 @@ func (s *Service) SaveCategory(ctx context.Context, cl auth.Claims, id *uuid.UUI
 }
 
 func (s *Service) DeleteCategory(ctx context.Context, cl auth.Claims, id uuid.UUID) error {
-	return s.remove(ctx, cl, id, "item_category", `DELETE FROM item_categories WHERE id=$1`)
+	return s.remove(ctx, cl, id, "company", "item_category", `DELETE FROM item_categories WHERE id=$1`)
 }
 
 // ---- Barang/jasa ----
@@ -181,7 +181,7 @@ func (s *Service) SaveItem(ctx context.Context, cl auth.Claims, id *uuid.UUID, i
 	if id != nil {
 		nid = *id
 	}
-	err := s.co.Do(ctx, cl, "settings", action, func(tx pgx.Tx) error {
+	err := s.co.Do(ctx, cl, "company", action, func(tx pgx.Tx) error {
 		var err error
 		var tag pgconn.CommandTag
 		// FK tidak tunduk pada RLS: pastikan satuan/kategori milik perusahaan ini (SELECT di bawah RLS).
@@ -251,7 +251,7 @@ func (s *Service) SaveItem(ctx context.Context, cl auth.Claims, id *uuid.UUID, i
 }
 
 func (s *Service) DeleteItem(ctx context.Context, cl auth.Claims, id uuid.UUID) error {
-	return s.remove(ctx, cl, id, "item", `DELETE FROM items WHERE id=$1`)
+	return s.remove(ctx, cl, id, "company", "item", `DELETE FROM items WHERE id=$1`)
 }
 
 // ---- pembantu ----
@@ -262,7 +262,7 @@ func (s *Service) save(ctx context.Context, cl auth.Claims, id *uuid.UUID, obj, 
 	if id != nil {
 		nid, action = *id, "edit"
 	}
-	err := s.co.Do(ctx, cl, "settings", action, func(tx pgx.Tx) error {
+	err := s.co.Do(ctx, cl, "company", action, func(tx pgx.Tx) error {
 		q := ins
 		if id != nil {
 			q = upd
@@ -280,8 +280,8 @@ func (s *Service) save(ctx context.Context, cl auth.Claims, id *uuid.UUID, obj, 
 	return nid, err
 }
 
-func (s *Service) remove(ctx context.Context, cl auth.Claims, id uuid.UUID, obj, del string) error {
-	return s.co.Do(ctx, cl, "settings", "delete", func(tx pgx.Tx) error {
+func (s *Service) remove(ctx context.Context, cl auth.Claims, id uuid.UUID, module, obj, del string) error {
+	return s.co.Do(ctx, cl, module, "delete", func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, del, id)
 		if isFK(err) {
 			return ErrInUse

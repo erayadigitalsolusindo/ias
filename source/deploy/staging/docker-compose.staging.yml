@@ -47,8 +47,10 @@ services:
       REDIS_URL: redis://redis:6379/0
       SECRET_KEY: ${SECRET_KEY:?isi SECRET_KEY}
       WEB_BASE_URL: ${WEB_BASE_URL:?isi WEB_BASE_URL}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16}   # Caddy di jaringan compose; port API tidak dibuka ke luar
       SMTP_ADDR: ${SMTP_ADDR:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      SSO_PROVIDER: ${SSO_PROVIDER:-}
       SSO_ISSUER: ${SSO_ISSUER:-}
       SSO_CLIENT_ID: ${SSO_CLIENT_ID:-}
       SSO_CLIENT_SECRET: ${SSO_CLIENT_SECRET:-}

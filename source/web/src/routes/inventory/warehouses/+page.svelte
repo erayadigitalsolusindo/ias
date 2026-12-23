@@ -10,7 +10,7 @@
 	type W = { id: string; code: string; name: string; manager: string; active: boolean };
 	const qc = useQueryClient();
 	const q = createQuery(() => ({ queryKey: ['warehouses', co.active], queryFn: () => api<{ warehouses: W[] }>('/api/warehouses') }));
-	const w = $derived(can('settings', 'create'));
+	const w = $derived(can('company.warehouses', 'create')), ed = $derived(can('company.warehouses', 'edit'));
 	let error = $state(''), edit = $state<string | null>(null), code = $state(''), name = $state(''), manager = $state(''), active = $state(true);
 	const reset = () => ((edit = null), (code = name = manager = ''), (active = true));
 	async function run(fn: () => Promise<unknown>) {
@@ -42,8 +42,8 @@
 				<tr class="border-t {r.active ? '' : 'text-slate-400'}">
 					<td class="py-1 font-mono text-xs">{r.code}</td><td>{r.name}{#if !r.active} <span class="text-xs">({t('mst.inactive')})</span>{/if}</td><td>{r.manager}</td>
 					<td class="text-right whitespace-nowrap">
-						{#if w}<button class="text-orange-700 hover:underline" onclick={() => { edit = r.id; code = r.code; name = r.name; manager = r.manager; active = r.active; }}>{t('common.edit')}</button>{/if}
-						{#if can('settings', 'delete')}<button class="ml-2 text-red-600 hover:underline" onclick={() => del(r.id)}>{t('common.delete')}</button>{/if}
+						{#if ed}<button class="text-orange-700 hover:underline" onclick={() => { edit = r.id; code = r.code; name = r.name; manager = r.manager; active = r.active; }}>{t('common.edit')}</button>{/if}
+						{#if can('company.warehouses', 'delete')}<button class="ml-2 text-red-600 hover:underline" onclick={() => del(r.id)}>{t('common.delete')}</button>{/if}
 					</td>
 				</tr>
 			{:else}
@@ -51,7 +51,7 @@
 			{/each}
 		</tbody>
 	</table>
-	{#if w}
+	{#if w || edit}
 		<form class="mt-3 flex flex-wrap items-end gap-2 rounded border bg-white p-4" onsubmit={save}>
 			<label class="text-sm">{t('mst.code')}<input bind:value={code} maxlength="20" required class="mt-1 block w-24 rounded border px-2 py-1" /></label>
 			<label class="text-sm">{t('mst.name')}<input bind:value={name} maxlength="100" required class="mt-1 block w-56 rounded border px-2 py-1" /></label>

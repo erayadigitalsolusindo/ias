@@ -126,7 +126,8 @@ func (s *Service) parseLinkToken(tok string) (uuid.UUID, error) {
 
 // LinkEraya attaches an Eraya identity to the signed-in account. An identity belongs to one account only.
 func (s *Service) LinkEraya(ctx context.Context, acct uuid.UUID, issuer, sub string) error {
-	_, err := s.pool.Exec(ctx, `INSERT INTO account_identities (issuer, sub, account_id) VALUES ($1,$2,$3) ON CONFLICT (issuer, sub) DO NOTHING`, issuer, sub, acct)
+	_, err := s.pool.Exec(ctx, `INSERT INTO account_identities (issuer, sub, account_id) VALUES ($1,$2,$3) 
+		ON CONFLICT (issuer, sub) DO UPDATE SET account_id = EXCLUDED.account_id, pending = false WHERE account_identities.pending`, issuer, sub, acct)
 	if err != nil {
 		return err
 	}
@@ -143,6 +144,11 @@ func (s *Service) LinkEraya(ctx context.Context, acct uuid.UUID, issuer, sub str
 // UnlinkEraya removes the SSO login; refused when it is the account's only way in.
 func (s *Service) UnlinkEraya(ctx context.Context, acct uuid.UUID) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if managed, err := s.hrManaged(ctx, tx, acct, true); err != nil {
+			return err
+		} else if managed {
+			return ErrHRManaged // tanpa tautan, HR tidak bisa lagi mencabut aksesnya
+		}
 		var hasPW bool
 		if err := tx.QueryRow(ctx, `SELECT password_hash IS NOT NULL FROM accounts WHERE id = $1 FOR UPDATE`, acct).Scan(&hasPW); err != nil {
 			return err
@@ -160,7 +166,7 @@ func (s *Service) RemovePassword(ctx context.Context, acct uuid.UUID, pw string)
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var h *string
 		var linked bool
-		if err := tx.QueryRow(ctx, `SELECT password_hash, EXISTS (SELECT 1 FROM account_identities WHERE account_id = $1) FROM accounts WHERE id = $1 FOR UPDATE`, acct).Scan(&h, &linked); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT password_hash, EXISTS (SELECT 1 FROM account_identities WHERE account_id = $1 AND NOT pending AND ($2 = '' OR issuer = $2)) FROM accounts WHERE id = $1 FOR UPDATE`, acct, s.hrIssuer()).Scan(&h, &linked); err != nil {
 			return err
 		}
 		if h == nil || !checkPassword(pw, *h) {

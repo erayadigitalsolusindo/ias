@@ -32,7 +32,7 @@
 	const catName = (id: string | null) => catList.find((c) => c.id === id)?.name ?? '—';
 
 	let error = $state('');
-	const w = $derived(can('settings', 'create'));
+	const w = $derived(can('company.items', 'create')), ed = $derived(can('company.items', 'edit'));
 	async function run(fn: () => Promise<unknown>, keys: string[]) {
 		error = '';
 		try {
@@ -103,8 +103,8 @@
 						<td>{unitName(i.unit_id)}</td><td>{catName(i.category_id)}</td>
 						<td class="text-right">{fmtMoney(i.sale_price, loc)}</td><td class="text-right">{fmtMoney(i.buy_price, loc)}</td><td>{i.track_stock ? '✓' : ''}</td>
 						<td class="text-right whitespace-nowrap">
-							{#if w}<button class="text-orange-700 hover:underline" onclick={() => editItem(i)}>{t('common.edit')}</button>{/if}
-							{#if can('settings', 'delete')}<button class="ml-2 text-red-600 hover:underline" onclick={() => del(`/api/items/${i.id}`, 'items')}>{t('common.delete')}</button>{/if}
+							{#if ed}<button class="text-orange-700 hover:underline" onclick={() => editItem(i)}>{t('common.edit')}</button>{/if}
+							{#if can('company.items', 'delete')}<button class="ml-2 text-red-600 hover:underline" onclick={() => del(`/api/items/${i.id}`, 'items')}>{t('common.delete')}</button>{/if}
 						</td>
 					</tr>
 				{:else}
@@ -113,7 +113,7 @@
 			</tbody>
 		</table>
 		<More q={items} />
-		{#if w}
+		{#if w || iEdit}
 			<form class="mt-3 flex flex-wrap items-end gap-2 rounded border bg-white p-4" onsubmit={saveItem}>
 				<label class="text-sm">{t('mst.code')}<input bind:value={iCode} maxlength="30" required class="mt-1 block w-28 rounded border px-2 py-1" /></label>
 				<label class="text-sm">{t('mst.name')}<input bind:value={iName} maxlength="150" required class="mt-1 block w-56 rounded border px-2 py-1" /></label>
@@ -170,12 +170,12 @@
 				{#each unitList as u (u.id)}
 					<tr class="border-t"><td class="py-1 font-mono text-xs">{u.code}</td><td>{u.name}</td>
 						<td class="text-right whitespace-nowrap">
-							{#if w}<button class="text-orange-700 hover:underline" onclick={() => { uEdit = u.id; uCode = u.code; uName = u.name; }}>{t('common.edit')}</button>{/if}
-							{#if can('settings', 'delete')}<button class="ml-2 text-red-600 hover:underline" onclick={() => del(`/api/units/${u.id}`, 'units')}>{t('common.delete')}</button>{/if}
+							{#if ed}<button class="text-orange-700 hover:underline" onclick={() => { uEdit = u.id; uCode = u.code; uName = u.name; }}>{t('common.edit')}</button>{/if}
+							{#if can('company.items', 'delete')}<button class="ml-2 text-red-600 hover:underline" onclick={() => del(`/api/units/${u.id}`, 'units')}>{t('common.delete')}</button>{/if}
 						</td></tr>
 				{:else}<tr><td class="py-2 text-slate-500">{t('mst.none')}</td></tr>{/each}
 			</tbody></table>
-			{#if w}
+			{#if w || uEdit}
 				<form class="mt-2 flex flex-wrap items-end gap-2 rounded border bg-white p-3" onsubmit={saveUnit}>
 					<label class="text-sm">{t('mst.code')}<input bind:value={uCode} maxlength="10" required class="mt-1 block w-20 rounded border px-2 py-1" /></label>
 					<label class="text-sm">{t('mst.name')}<input bind:value={uName} maxlength="50" required class="mt-1 block w-36 rounded border px-2 py-1" /></label>
@@ -190,12 +190,12 @@
 				{#each catList as c (c.id)}
 					<tr class="border-t"><td class="py-1">{c.name}</td>
 						<td class="text-right whitespace-nowrap">
-							{#if w}<button class="text-orange-700 hover:underline" onclick={() => { cEdit = c.id; cName = c.name; }}>{t('common.edit')}</button>{/if}
-							{#if can('settings', 'delete')}<button class="ml-2 text-red-600 hover:underline" onclick={() => del(`/api/item-categories/${c.id}`, 'item-categories')}>{t('common.delete')}</button>{/if}
+							{#if ed}<button class="text-orange-700 hover:underline" onclick={() => { cEdit = c.id; cName = c.name; }}>{t('common.edit')}</button>{/if}
+							{#if can('company.items', 'delete')}<button class="ml-2 text-red-600 hover:underline" onclick={() => del(`/api/item-categories/${c.id}`, 'item-categories')}>{t('common.delete')}</button>{/if}
 						</td></tr>
 				{:else}<tr><td class="py-2 text-slate-500">{t('mst.none')}</td></tr>{/each}
 			</tbody></table>
-			{#if w}
+			{#if w || cEdit}
 				<form class="mt-2 flex flex-wrap items-end gap-2 rounded border bg-white p-3" onsubmit={saveCat}>
 					<label class="text-sm">{t('mst.name')}<input bind:value={cName} maxlength="100" required class="mt-1 block w-48 rounded border px-2 py-1" /></label>
 					<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{cEdit ? t('common.save') : t('common.add')}</button>

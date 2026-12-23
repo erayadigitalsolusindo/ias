@@ -31,6 +31,8 @@ var (
 	ErrInvalidToken    = errors.New("invalid_token")
 	ErrNeedSecondLogin = errors.New("last_login_method")
 	ErrForbidden       = errors.New("forbidden")
+	// ErrHRManaged: sandi dan tautan akun ini diatur di Eraya HR (lihat hr_password.go).
+	ErrHRManaged = errors.New("managed_by_hr")
 	// ErrPlatform: perangkat ini (desktop/web/mobile) tidak diizinkan untuk anggota tersebut.
 	ErrPlatform = errors.New("PLATFORM_NOT_ALLOWED")
 )
@@ -59,6 +61,7 @@ type Account struct {
 	HasPassword bool      `json:"has_password"`
 	ErayaLinked bool      `json:"eraya_linked"`
 	MFAEnabled  bool      `json:"mfa_enabled"`
+	HRManaged   bool      `json:"hr_managed,omitempty"` // sandi diatur di Eraya HR
 	HasPIN      bool      `json:"has_pin"`
 	IdleAction  string    `json:"idle_action"` // lock atau logout
 	IdleMinutes int       `json:"idle_minutes"`
@@ -150,6 +153,9 @@ func (s *Service) ForgotPassword(ctx context.Context, email string) error {
 	if err != nil {
 		return nil
 	}
+	if managed, err := s.hrManaged(ctx, s.pool, id, false); err != nil || managed {
+		return err // jawaban ke pemanggil tetap sama (http.go)
+	}
 	return s.sendToken(ctx, id, email, "reset", time.Hour)
 }
 
@@ -161,6 +167,11 @@ func (s *Service) ResetPassword(ctx context.Context, tok, pw string) error {
 		id, err := s.consumeToken(ctx, tx, tok, "reset")
 		if err != nil {
 			return err
+		}
+		if managed, err := s.hrManaged(ctx, tx, id, false); err != nil {
+			return err
+		} else if managed {
+			return ErrHRManaged
 		}
 		// A reset also proves email ownership, and signs out every session.
 		if _, err = tx.Exec(ctx, `UPDATE accounts SET password_hash = $2, email_verified_at = coalesce(email_verified_at, now()) WHERE id = $1`, id, hashPassword(pw)); err != nil {
@@ -174,6 +185,11 @@ func (s *Service) ResetPassword(ctx context.Context, tok, pw string) error {
 func (s *Service) ChangePassword(ctx context.Context, id uuid.UUID, oldPW, newPW string) error {
 	if checkPolicy(newPW) != nil {
 		return ErrInvalidInput
+	}
+	if managed, err := s.hrManaged(ctx, s.pool, id, false); err != nil {
+		return err
+	} else if managed {
+		return ErrHRManaged
 	}
 	var h *string
 	if err := s.pool.QueryRow(ctx, `SELECT password_hash FROM accounts WHERE id = $1`, id).Scan(&h); err != nil {
@@ -212,6 +228,11 @@ func (s *Service) Login(ctx context.Context, email, pw, code string) (Tokens, er
 	case !verified:
 		return Tokens{}, ErrNotVerified
 	}
+	if managed, err := s.hrManaged(ctx, s.pool, id, false); err != nil {
+		return Tokens{}, err
+	} else if managed {
+		return Tokens{}, ErrHRManaged // sandi benar tetapi tidak berlaku lagi, mis. bekas pemilik
+	}
 	if mfa {
 		if code == "" {
 			return Tokens{}, ErrMFARequired
@@ -220,7 +241,7 @@ func (s *Service) Login(ctx context.Context, email, pw, code string) (Tokens, er
 			return Tokens{}, ErrMFAInvalid
 		}
 	}
-	return s.openSession(ctx, id, "password")
+	return s.openSession(ctx, id, "password", "", "")
 }
 
 // checkSecondFactor accepts a TOTP code or a single-use recovery code.
@@ -254,21 +275,36 @@ func (s *Service) checkPlatform(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (s *Service) openSession(ctx context.Context, id uuid.UUID, method string) (Tokens, error) {
+// openSession: issuer dan sid hanya untuk sesi SSO.
+func (s *Service) openSession(ctx context.Context, id uuid.UUID, method, issuer, sid string) (Tokens, error) {
 	if err := s.checkPlatform(ctx, id); err != nil {
 		return Tokens{}, err
 	}
 	rt := randToken()
-	var sid uuid.UUID
+	var sess uuid.UUID
 	var cid *uuid.UUID // perusahaan aktif awal = keanggotaan tertua
-	err := s.pool.QueryRow(ctx, `INSERT INTO auth_sessions (account_id, refresh_hash, method, expires_at, company_id)
-		VALUES ($1,$2,$3,$4, (SELECT company_id FROM company_members WHERE account_id = $1
-			AND ($5::text = '' OR $5 = ANY(platforms)) ORDER BY created_at LIMIT 1)) RETURNING id, company_id`,
-		id, sha256Hex(rt), method, time.Now().Add(refreshTTL), rbac.PlatformCtx(ctx)).Scan(&sid, &cid)
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		if sid != "" {
+			if err := lockSID(ctx, tx, id, issuer, sid); err != nil {
+				return err
+			}
+			var ended bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM sso_ended_sessions WHERE account_id = $1 AND issuer = $2 AND sid = $3)`, id, issuer, sid).Scan(&ended); err != nil {
+				return err
+			}
+			if ended {
+				return ErrInvalidToken
+			}
+		}
+		return tx.QueryRow(ctx, `INSERT INTO auth_sessions (account_id, refresh_hash, method, expires_at, sso_issuer, sso_sid, company_id)
+			VALUES ($1,$2,$3,$4,NULLIF($6,''),NULLIF($7,''), (SELECT company_id FROM company_members WHERE account_id = $1
+				AND ($5::text = '' OR $5 = ANY(platforms)) ORDER BY created_at LIMIT 1)) RETURNING id, company_id`,
+			id, sha256Hex(rt), method, time.Now().Add(refreshTTL), rbac.PlatformCtx(ctx), issuer, sid).Scan(&sess, &cid)
+	})
 	if err != nil {
 		return Tokens{}, err
 	}
-	return Tokens{Access: s.signAccess(id, sid, cid), Refresh: rt, Method: method}, nil
+	return Tokens{Access: s.signAccess(id, sess, cid), Refresh: rt, Method: method}, nil
 }
 
 func (s *Service) accessKey() []byte { return []byte(sha256Hex("access:" + string(s.cfg.SecretKey))) }
@@ -298,9 +334,7 @@ func (s *Service) signAccess(acct, sid uuid.UUID, cid *uuid.UUID) string {
 	return out
 }
 
-// ParseAccess returns the identity from a valid access token.
-// shortcut: revoked sessions stay valid until the 15-min access token expires
-// (company membership itself is re-checked on every request by the company service).
+// ParseAccess returns the identity from a valid access token. It does not look at the session; RequireAuth does (SessionLive).
 func (s *Service) ParseAccess(tok string) (Claims, error) {
 	var c accessClaims
 	_, err := jwt.ParseWithClaims(tok, &c, func(*jwt.Token) (any, error) { return s.accessKey(), nil },
@@ -315,6 +349,12 @@ func (s *Service) ParseAccess(tok string) (Claims, error) {
 	}
 	cid, _ := uuid.Parse(c.Cid) // Nil bila kosong
 	return Claims{Account: acct, Session: sid, Company: cid}, nil
+}
+
+// SessionLive reports whether the session behind an access token has not been revoked.
+func (s *Service) SessionLive(ctx context.Context, c Claims) (ok bool, err error) {
+	err = s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM auth_sessions WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL)`, c.Session, c.Account).Scan(&ok)
+	return
 }
 
 // SwitchCompany sets the session's active company (membership required) and returns a new access token.
@@ -380,8 +420,11 @@ func (s *Service) Logout(ctx context.Context, rt string) (method string) {
 func (s *Service) Me(ctx context.Context, id uuid.UUID) (Account, error) {
 	var a Account
 	err := s.pool.QueryRow(ctx, `SELECT id, email, name, password_hash IS NOT NULL,
-		EXISTS (SELECT 1 FROM account_identities WHERE account_id = accounts.id), totp_enabled_at IS NOT NULL, pin_hash IS NOT NULL, idle_action, idle_minutes, created_at, avatar
-		FROM accounts WHERE id = $1 AND status = 'active'`, id).Scan(&a.ID, &a.Email, &a.Name, &a.HasPassword, &a.ErayaLinked, &a.MFAEnabled, &a.HasPIN, &a.IdleAction, &a.IdleMinutes, &a.CreatedAt, &a.Avatar)
+		EXISTS (SELECT 1 FROM account_identities WHERE account_id = accounts.id AND NOT pending AND ($2 = '' OR issuer = $2)), totp_enabled_at IS NOT NULL, pin_hash IS NOT NULL, idle_action, idle_minutes, created_at, avatar
+		FROM accounts WHERE id = $1 AND status = 'active'`, id, s.hrIssuer()).Scan(&a.ID, &a.Email, &a.Name, &a.HasPassword, &a.ErayaLinked, &a.MFAEnabled, &a.HasPIN, &a.IdleAction, &a.IdleMinutes, &a.CreatedAt, &a.Avatar)
+	if err == nil {
+		a.HRManaged, err = s.hrManaged(ctx, s.pool, id, false)
+	}
 	return a, err
 }
 
@@ -450,42 +493,29 @@ func (s *Service) MFADisable(ctx context.Context, id uuid.UUID, pw, code string)
 	return err
 }
 
-// LoginEraya resolves an SSO identity to an account, linking by verified email on first use.
+// LoginEraya: LoginSSO untuk id_token tanpa klaim sid.
 func (s *Service) LoginEraya(ctx context.Context, issuer, sub, email, name string, emailVerified bool) (Tokens, error) {
-	email, err := normEmail(email)
-	if err != nil || !emailVerified {
+	return s.LoginSSO(ctx, issuer, sub, "", email, name, emailVerified)
+}
+
+// LoginSSO resolves an SSO identity to an account, linking by verified email on first use. sid = the session at the SSO
+// server; ending it there ends this one too (EndSSO).
+func (s *Service) LoginSSO(ctx context.Context, issuer, sub, sid, email, name string, emailVerified bool) (Tokens, error) {
+	if !emailVerified {
 		return Tokens{}, ErrNotVerified
 	}
 	var id uuid.UUID
-	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `SELECT a.id FROM account_identities i JOIN accounts a ON a.id = i.account_id
-			WHERE i.issuer = $1 AND i.sub = $2 AND a.status = 'active'`, issuer, sub).Scan(&id)
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		var verified bool
-		err = tx.QueryRow(ctx, `SELECT id, email_verified_at IS NOT NULL FROM accounts WHERE lower(email) = $1 AND status = 'active'`, email).Scan(&id, &verified)
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			if name = strings.TrimSpace(name); name == "" {
-				name = email
-			}
-			err = tx.QueryRow(ctx, `INSERT INTO accounts (email, name, email_verified_at) VALUES ($1,$2,now()) RETURNING id`, email, name).Scan(&id)
-		case err == nil && !verified:
-			// SSO proved the mailbox; the unverified local password may belong to a squatter, so drop it.
-			_, err = tx.Exec(ctx, `UPDATE accounts SET email_verified_at = now(), password_hash = NULL WHERE id = $1`, id)
-		}
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) (err error) {
+		id, err = ResolveSSO(ctx, tx, issuer, sub, email, name, true)
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO account_identities (issuer, sub, account_id) VALUES ($1,$2,$3)`, issuer, sub, id)
-		return err
+		return s.dropLocalLogin(ctx, tx, id)
 	})
-	if err != nil {
+	if errors.Is(err, ErrInvalidInput) {
+		return Tokens{}, ErrNotVerified
+	} else if err != nil {
 		return Tokens{}, err
 	}
-	return s.openSession(ctx, id, "eraya")
+	return s.openSession(ctx, id, "eraya", issuer, sid)
 }

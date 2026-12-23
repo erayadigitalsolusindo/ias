@@ -138,6 +138,7 @@ func (e *Eraya) callback(w http.ResponseWriter, r *http.Request, h *Handler) {
 		Email         string `json:"email"`
 		EmailVerified bool   `json:"email_verified"`
 		Name          string `json:"name"`
+		SID           string `json:"sid"`
 	}
 	if err := idt.Claims(&cl); err != nil {
 		bad("sso_failed")
@@ -156,12 +157,14 @@ func (e *Eraya) callback(w http.ResponseWriter, r *http.Request, h *Handler) {
 		http.Redirect(w, r, e.cfg.WebBaseURL+to, http.StatusFound)
 		return
 	}
-	t, err := h.svc.LoginEraya(r.Context(), idt.Issuer, idt.Subject, cl.Email, cl.Name, cl.EmailVerified)
+	t, err := h.svc.LoginSSO(r.Context(), idt.Issuer, idt.Subject, cl.SID, cl.Email, cl.Name, cl.EmailVerified)
 	if err != nil {
 		if err == ErrNotVerified {
 			bad("sso_email_unverified")
 		} else if err == ErrPlatform {
 			bad(err.Error())
+		} else if err == ErrIdentityTaken {
+			bad("sso_email_linked")
 		} else {
 			slog.Error("sso login", "err", err)
 			bad("sso_failed")

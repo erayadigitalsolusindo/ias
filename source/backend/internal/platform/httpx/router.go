@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"net"
 	"net/http"
 	"time"
 
@@ -17,9 +18,24 @@ import (
 // Pinger is satisfied by *pgxpool.Pool.
 type Pinger interface{ Ping(context.Context) error }
 
-func NewRouter(db Pinger, mounts ...func(chi.Router)) http.Handler {
+// clientIP mengisi RemoteAddr dengan IP klien. X-Forwarded-For hanya dipercaya dari proxy di mesin yang sama atau di proxies
+// (CIDR), dibaca dari kanan, jadi alamat yang ditulis klien sendiri tidak dipakai.
+func clientIP(proxies []string) func(http.Handler) http.Handler {
+	resolve := middleware.ClientIPFromXFF(append([]string{"127.0.0.1/32", "::1/128"}, proxies...)...)
+	return func(next http.Handler) http.Handler {
+		return resolve(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if ip := middleware.GetClientIP(r.Context()); ip != "" {
+				r.RemoteAddr = net.JoinHostPort(ip, "0") // pembacanya memakai net.SplitHostPort
+			}
+			next.ServeHTTP(w, r)
+		}))
+	}
+}
+
+// NewRouter: proxies = CIDR proxy tepercaya selain mesin ini (config.TrustedProxies).
+func NewRouter(db Pinger, proxies []string, mounts ...func(chi.Router)) http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.RealIP, middleware.Recoverer)
+	r.Use(middleware.RequestID, clientIP(proxies), middleware.Recoverer)
 	// Jalur permintaan dibawa di konteks agar izin dicek per submenu (rbac.Candidates), begitu juga perangkatnya (company_members.platforms).
 	r.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {

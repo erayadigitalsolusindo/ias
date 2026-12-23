@@ -15,7 +15,7 @@
 	type ApiKey = { id: string; name: string; key_id: string; scopes: string[]; allowed_ips: string[]; rate_per_min: number; created_at: string; last_used_at: string | null; revoked_at: string | null; secret?: string };
 	type Hook = { id: string; url: string; events: string[]; active: boolean; created_at: string; secret?: string };
 	type Delivery = { id: string; endpoint_id: string; event: string; status: string; attempts: number; last_status: number | null; last_error: string | null; created_at: string };
-	const SCOPES = ['journal:write', 'journal:read', 'master:read', 'sales:read', 'sales:write', 'purchase:read', 'banking:read', 'reports:read'];
+	const SCOPES = ['journal:write', 'journal:read', 'master:read', 'sales:read', 'sales:write', 'purchase:read', 'banking:read', 'reports:read', 'members:write'];
 	const base = typeof location === 'undefined' ? '' : location.origin;
 
 	let tab = $state<'start' | 'keys' | 'hooks' | 'ref' | 'logs'>('start');

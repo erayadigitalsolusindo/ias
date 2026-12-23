@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"siak/internal/auth"
+	"siak/internal/company"
 	"siak/internal/ledger"
 )
 
@@ -45,6 +46,14 @@ func fail(w http.ResponseWriter, err error) {
 		code, msg = http.StatusNotFound, "not_found"
 	case errors.Is(err, ErrLimit):
 		code, msg = http.StatusConflict, "limit_reached"
+	case errors.Is(err, company.ErrInvalid):
+		code, msg = http.StatusBadRequest, "invalid_input"
+	case errors.Is(err, company.ErrOwnerProtected):
+		code, msg = http.StatusForbidden, err.Error()
+	case errors.Is(err, company.ErrIssuerMismatch), errors.Is(err, auth.ErrIdentityTaken), errors.Is(err, auth.ErrAccountDisabled):
+		code, msg = http.StatusConflict, err.Error()
+	case errors.Is(err, company.ErrRoleNotFound), errors.Is(err, company.ErrPlanLimit), errors.Is(err, company.ErrPlanExpired):
+		code, msg = http.StatusUnprocessableEntity, err.Error()
 	}
 	write(w, code, map[string]string{"error": msg})
 }
@@ -178,6 +187,31 @@ func (h *Handler) public(r chi.Router) {
 	r.With(h.svc.RequireKey("journal:write")).Delete("/api/v1/journals/{source}/{ref}", func(w http.ResponseWriter, r *http.Request) {
 		k := fromCtx(r.Context())
 		done(w, h.svc.led.DeleteExternalJournal(r.Context(), k.Company, k.Key, pathParam(r, "source"), pathParam(r, "ref")))
+	})
+	r.With(h.svc.RequireKey("members:write")).Get("/api/v1/roles", func(w http.ResponseWriter, r *http.Request) {
+		v, err := h.svc.co.APIRoles(r.Context(), fromCtx(r.Context()).Company)
+		reply(w, 200, v, err)
+	})
+	r.With(h.svc.RequireKey("members:write")).Put("/api/v1/members/{sub}", func(w http.ResponseWriter, r *http.Request) {
+		var in company.APIMemberInput
+		if !body(w, r, &in) {
+			return
+		}
+		k := fromCtx(r.Context())
+		v, err := h.svc.co.PutAPIMember(r.Context(), k.Company, k.Key, pathParam(r, "sub"), in)
+		reply(w, 200, v, err)
+	})
+	r.With(h.svc.RequireKey("members:write")).Delete("/api/v1/members/{sub}", func(w http.ResponseWriter, r *http.Request) {
+		k := fromCtx(r.Context())
+		done(w, h.svc.co.RemoveAPIMember(r.Context(), k.Company, k.Key, pathParam(r, "sub"), r.URL.Query().Get("issuer")))
+	})
+	r.With(h.svc.RequireKey("members:write")).Post("/api/v1/members/{sub}/logout", func(w http.ResponseWriter, r *http.Request) {
+		var in company.APILogoutInput
+		if !body(w, r, &in) {
+			return
+		}
+		k := fromCtx(r.Context())
+		done(w, h.svc.co.LogoutAPIMember(r.Context(), k.Company, k.Key, pathParam(r, "sub"), in))
 	})
 	r.With(h.svc.RequireKey("journal:read")).Get("/api/v1/journals/{source}/{ref}", func(w http.ResponseWriter, r *http.Request) {
 		j, err := h.svc.led.ExternalJournalStatus(r.Context(), fromCtx(r.Context()).Company, pathParam(r, "source"), pathParam(r, "ref"))

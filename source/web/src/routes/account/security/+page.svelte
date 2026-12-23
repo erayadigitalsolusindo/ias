@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
-	import { auth, errKey, loadMe } from '#lib/auth.svelte.ts';
+	import { auth, errKey, loadMe, loadSso, ssoText } from '#lib/auth.svelte.ts';
 	import { notify } from '#lib/alerts.svelte.ts';
 
 	let setup = $state<{ secret: string; otpauth_url: string; qr: string } | null>(null);
@@ -11,6 +11,7 @@
 	let error = $state<{ at: 'mfa' | 'pw'; key: string } | null>(null);
 
 	const a = $derived(auth.account);
+	loadSso();
 	const run = async (at: 'mfa' | 'pw', fn: () => Promise<void>) => {
 		error = null; busy = true;
 		try { await fn(); } catch (x) { error = { at, key: errKey(x) }; } finally { busy = false; }
@@ -58,7 +59,7 @@
 	<div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
 		<section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 			<div class="flex flex-wrap items-start gap-3 p-5">
-				{@render head('smartphone', t('sec.mfa'), a.has_password ? t(a.mfa_enabled ? 'sec.mfa.onHint' : 'sec.mfa.lead') : t('sec.mfa.sso'))}
+				{@render head('smartphone', t('sec.mfa'), a.has_password ? t(a.mfa_enabled ? 'sec.mfa.onHint' : 'sec.mfa.lead') : ssoText('sec.mfa.sso'))}
 				{#if a.has_password}<span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold {a.mfa_enabled ? 'bg-green-600/10 text-green-700' : 'bg-slate-100 text-slate-500'}">{t(a.mfa_enabled ? 'sec.mfa.on' : 'sec.mfa.off')}</span>{/if}
 			</div>
 
@@ -139,6 +140,9 @@
 		</section>
 
 		<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+			{#if a.hr_managed}
+			<div class="flex items-start gap-3">{@render head('key-round', t('sec.pw'), t('err.managed_by_hr'))}</div>
+			{:else}
 			<div class="flex items-start gap-3">{@render head('key-round', t(a.has_password ? 'sec.pw' : 'sec.pw.create'), t('sec.pw.hint'))}</div>
 			<form class="mt-5 space-y-4" onsubmit={changePw}>
 				<input type="text" autocomplete="username" value={a.email} class="hidden" readonly />
@@ -148,6 +152,7 @@
 				{@render fail('pw')}
 				<button disabled={busy} class="{main} w-full"><i class="icon-save mr-1.5"></i>{t('sec.pw.save')}</button>
 			</form>
+			{/if}
 		</section>
 	</div>
 	{/if}

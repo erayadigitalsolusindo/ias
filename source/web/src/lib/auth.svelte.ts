@@ -1,7 +1,9 @@
 import { api, clearToken, getToken, refreshToken, setToken } from '#lib/api.ts';
+import { brand } from '#lib/brand.svelte.ts';
+import { te } from '#lib/i18n/index.svelte.ts';
 import { clearIdle, setIdleMinutes } from '#lib/idle.ts';
 
-export type Account = { id: string; email: string; name: string; has_password: boolean; eraya_linked: boolean; mfa_enabled: boolean; has_pin: boolean; idle_action: 'lock' | 'logout'; idle_minutes: number; created_at: string; avatar: string | null };
+export type Account = { id: string; email: string; name: string; has_password: boolean; eraya_linked: boolean; mfa_enabled: boolean; hr_managed?: boolean; has_pin: boolean; idle_action: 'lock' | 'logout'; idle_minutes: number; created_at: string; avatar: string | null };
 
 export const auth = $state<{ account: Account | null; ready: boolean }>({ account: null, ready: false });
 
@@ -35,5 +37,14 @@ export async function logout() {
 	auth.account = null;
 	if (r.redirect) location.href = r.redirect; // akhiri sesi SSO juga
 }
+
+// Login SSO instalasi ini. hr = server SSO-nya Eraya HR (SSO_PROVIDER=hr).
+const sso = $state({ on: false, hr: false });
+export const loadSso = () => api<{ eraya: boolean; provider?: string }>('/api/auth/config').then((c) => { sso.on = c.eraya; sso.hr = c.provider === 'hr'; }, () => {});
+export const isHr = () => sso.hr;
+/** Opsi whitelabel "sembunyikan SSO" tidak berlaku untuk Eraya HR: anggota tidak punya cara masuk lain. */
+export const ssoShown = () => sso.on && (sso.hr || !brand.hide_sso);
+/** Teks yang menyebut Eraya/Eraya SSO, disesuaikan dengan server SSO-nya. */
+export const ssoText = (key: string) => (sso.hr ? te(key).replace(/Eraya(?: SSO)?/g, 'Eraya HR') : te(key));
 
 export const errKey = (e: unknown) => `err.${(e as { code?: string }).code ?? "server_error"}`;

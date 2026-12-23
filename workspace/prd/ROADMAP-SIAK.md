@@ -642,3 +642,8 @@ P6 templat Coretax ────────────────────�
 - Batas waktu ditegakkan RLS di `company_members`: baris yang lewat waktu, atau yang super user-nya dicabut, tidak terlihat oleh aplikasi. Penambahan anggota baru wajib memanggil `purge_support` lebih dulu agar tidak bentrok dengan baris tersembunyi.
 - `rbac.SupportDenied` melarang perubahan anggota, peran, kunci API, dan webhook supaya akses sementara tidak bisa dijadikan tetap.
 - Hanya masuk, keluar, dan perubahan data yang dicatat; membuka halaman tidak dicatat satu per satu.
+
+*Keputusan login lewat Eraya HR (2026-12-23):*
+- `SSO_PROVIDER=hr` menjadikan Eraya HR pengelola sandi. Sandi dan MFA lokal dihapus pada login SSO yang membuktikan tautan; pemilik perusahaan dan semua `platform_operators` tetap punya sandi lokal agar tidak terkunci bila HR mati.
+- Penghapusan dicatat di log server, bukan `activity_log`: log itu per perusahaan, sedangkan akun bisa ada di banyak perusahaan.
+- Tanpa env itu tidak ada perubahan perilaku. Langkah dan pembatalan: `docs/PERALIHAN-LOGIN-HR.md`.

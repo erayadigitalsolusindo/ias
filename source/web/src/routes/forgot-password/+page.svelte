@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
-	import { errKey } from '#lib/auth.svelte.ts';
+	import { errKey, isHr, loadSso } from '#lib/auth.svelte.ts';
 
 	let email = $state(''), error = $state(''), done = $state(false);
+	loadSso();
 	async function submit(e: Event) {
 		e.preventDefault();
 		error = '';
@@ -13,6 +14,7 @@
 
 <div class="mx-auto max-w-sm p-8">
 	<h1 class="text-xl font-semibold">{t('forgot.title')}</h1>
+	{#if isHr()}<p class="mt-2 text-sm text-slate-500">{t('forgot.hr')}</p>{/if}
 	{#if done}
 		<p class="mt-4">{t('forgot.done')}</p>
 	{:else}

@@ -369,12 +369,14 @@ func statusOf(code string) int {
 		return 400
 	case "invalid_credentials", "mfa_invalid":
 		return 401
-	case "forbidden", "email_not_verified", "COMPANY_SUSPENDED":
+	case "forbidden", "email_not_verified", "COMPANY_SUSPENDED", "owner_protected":
 		return 403
 	case "not_found":
 		return 404
-	case "conflict", "no_company", "limit_reached", "last_login_method", "identity_taken", "FX_PROVIDER_NOT_CONFIGURED":
+	case "conflict", "no_company", "limit_reached", "last_login_method", "identity_taken", "issuer_mismatch", "account_disabled", "FX_PROVIDER_NOT_CONFIGURED":
 		return 409
+	case "role_not_found":
+		return 422
 	}
 	if code == strings.ToUpper(code) {
 		return 422

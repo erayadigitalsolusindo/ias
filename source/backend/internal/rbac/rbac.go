@@ -42,7 +42,7 @@ var Tree = []Group{
 	{"banking", []Leaf{{"banking.transactions", "vced", []string{"/api/banking"}}, {"banking.accounts", "vced", []string{"/api/bank-accounts", "/api/banking/accounts"}}}},
 	{"sales", []Leaf{{"sales.customers", "vced", nil}, {"sales.quotes", "vced", []string{"/api/sales/quotes"}}, {"sales.invoices", "vced", []string{"/api/sales/invoices", "/api/sales/credit-notes"}}, {"sales.receipts", "vced", []string{"/api/sales/receipts"}}, {"sales.tax", "vced", []string{"/api/tax/out", "/api/tax/spt", "/api/tax/coretax", "/api/tax/calendar", "/api/tax/returns", "/api/tax/serials", "/api/tax/umkm", "/api/tax/profile", "/api/tax/compliance"}}, {"sales.settings", "ve", []string{"/api/sales/settings"}}}},
 	{"purchase", []Leaf{{"purchase.suppliers", "vced", nil}, {"purchase.orders", "vced", []string{"/api/purchase/orders"}}, {"purchase.bills", "vced", []string{"/api/purchase/bills", "/api/purchase/debit-notes"}}, {"purchase.payments", "vced", []string{"/api/purchase/payments"}}, {"purchase.expenses", "vced", []string{"/api/purchase/expenses"}}, {"purchase.tax", "vced", []string{"/api/tax/in", "/api/tax/withholding"}}, {"purchase.payroll", "vced", []string{"/api/payroll"}}, {"purchase.assets", "vced", []string{"/api/assets"}}, {"purchase.prepayments", "vced", []string{"/api/prepayments"}}, {"purchase.stock", "vced", []string{"/api/stock"}}, {"purchase.settings", "ve", []string{"/api/purchase/settings"}}}},
-	{"reports", []Leaf{{"reports.financial", "vcd", []string{"/api/reports/journal", "/api/reports/trial-balance", "/api/reports/income", "/api/reports/balance-sheet", "/api/reports/cash-flow", "/api/reports/ledger", "/api/reports/equity-changes", "/api/reports/budget", "/api/reports/expenses", "/api/reports/custom", "/api/reports/saved", "/api/budgets", "/api/fx/balances", "/api/fx/differences"}}, {"reports.subledger", "v", []string{"/api/reports/receivables", "/api/reports/payables", "/api/reports/sales", "/api/reports/item-sales", "/api/reports/purchases", "/api/reports/subledger-recon", "/api/reports/tax-recap"}}, {"reports.inventory", "v", []string{"/api/reports/stock-card", "/api/reports/inventory-value", "/api/reports/consignment"}}, {"reports.group", "v", []string{"/api/group"}}}},
+	{"reports", []Leaf{{"reports.financial", "vcd", []string{"/api/reports/journal", "/api/reports/trial-balance", "/api/reports/income", "/api/reports/balance-sheet", "/api/reports/cash-flow", "/api/reports/ledger", "/api/reports/equity-changes", "/api/reports/budget", "/api/reports/expenses", "/api/reports/custom", "/api/reports/saved", "/api/budgets", "/api/fx/balances", "/api/fx/differences"}}, {"reports.subledger", "v", []string{"/api/reports/receivables-aging", "/api/reports/receivables-card", "/api/reports/payables-aging", "/api/reports/payables-card", "/api/reports/sales", "/api/reports/item-sales", "/api/reports/purchases", "/api/reports/subledger-recon", "/api/reports/tax-recap"}}, {"reports.inventory", "v", []string{"/api/reports/stock-card", "/api/reports/inventory-value", "/api/reports/consignment"}}, {"reports.group", "v", []string{"/api/group"}}}},
 	{"settings", []Leaf{{"settings.tax", "ve", []string{"/api/fx/tax-rates"}}, {"settings.currency", "vcea", []string{"/api/fx"}}, {"settings.numbering", "ve", []string{"/api/settings/numbering", "/api/settings/journal-prefix"}}, {"settings.billing", "ve", []string{"/api/billing"}}, {"settings.api", "vcdea", []string{"/api/settings/api-keys", "/api/settings/webhooks", "/api/settings/webhook-deliveries"}}, {"settings.inventory", "ve", []string{"/api/inventory/settings"}}}},
 }
 
@@ -164,6 +164,9 @@ func grant(modules []string, actions ...string) (out []Perm) {
 // RoleKeys urut dari paling berhak. Kunci peran dipakai UI untuk terjemahan (role.<key>).
 var RoleKeys = []string{"owner", "admin", "accountant", "staff", "viewer"}
 
+// masterLeaves: data master di bawah modul company yang juga dikelola admin dan akuntan.
+var masterLeaves = []string{"company.items", "company.warehouses"}
+
 var business = []string{"coa", "journal", "banking", "sales", "purchase", "reports", "settings"}
 
 // Defaults: izin awal tiap peran (dapat diubah per perusahaan kecuali owner).
@@ -185,9 +188,9 @@ func defaults(key string) []Perm {
 	case "owner":
 		return grant(Modules, Actions...)
 	case "admin":
-		return slices.DeleteFunc(grant(Modules, Actions...), func(p Perm) bool { return p.Module == "company" && p.Action == "delete" })
+		return append(slices.DeleteFunc(grant(Modules, Actions...), func(p Perm) bool { return p.Module == "company" && p.Action == "delete" }), grant(masterLeaves, "delete")...)
 	case "accountant":
-		return slices.Concat(grant(business, Actions...), grant([]string{"company", "audit"}, "view"))
+		return slices.Concat(grant(business, Actions...), grant([]string{"company", "audit"}, "view"), grant(masterLeaves, "create", "edit", "delete"))
 	case "staff":
 		return slices.Concat(grant([]string{"banking", "sales", "purchase"}, "view", "create", "edit"),
 			grant([]string{"company", "coa", "journal", "reports"}, "view"))

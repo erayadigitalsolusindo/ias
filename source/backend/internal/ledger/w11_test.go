@@ -14,6 +14,7 @@ import (
 	"siak/internal/company"
 	"siak/internal/config"
 	"siak/internal/db"
+	"siak/internal/rbac"
 )
 
 // Master barang/jasa, profil pajak (NITKU, gerbang tax_enabled), aturan pajak, penomoran, lewat role aplikasi (RLS).
@@ -116,6 +117,25 @@ func TestW11MasterTaxNumbering(t *testing.T) {
 	_, err = svc.SaveItem(ctx, viewer, nil, ItemInput{Code: "V", Name: "V", Kind: "goods"})
 	is(err, company.ErrForbidden, "viewer writes item")
 	is(svc.SaveTaxProfile(ctx, viewer, TaxProfileInput{}), company.ErrForbidden, "viewer writes tax profile")
+	// submenu barang cukup untuk barang, tidak untuk gudang; izin pengaturan lain tidak membuka barang
+	onlyPerm := func(module string) {
+		must(db.WithCompany(ctx, pool, a.Company, func(tx pgx.Tx) error {
+			if _, err := tx.Exec(ctx, `DELETE FROM role_permissions p USING roles r WHERE r.id = p.role_id AND r.key = 'viewer'`); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `INSERT INTO role_permissions (role_id, company_id, module, action) SELECT id, $1, $2, 'create' FROM roles WHERE key = 'viewer'`, a.Company, module)
+			return err
+		}))
+	}
+	itemsCtx, whCtx := rbac.WithPath(ctx, "/api/items"), rbac.WithPath(ctx, "/api/warehouses")
+	onlyPerm("company.items")
+	_, err = svc.SaveItem(itemsCtx, viewer, nil, ItemInput{Code: "V", Name: "V", Kind: "goods"})
+	must(err)
+	_, err = svc.SaveWarehouse(whCtx, viewer, nil, WarehouseInput{Code: "V", Name: "V"})
+	is(err, company.ErrForbidden, "izin barang membuka gudang")
+	onlyPerm("settings.currency")
+	_, err = svc.SaveItem(itemsCtx, viewer, nil, ItemInput{Code: "V2", Name: "V2", Kind: "goods"})
+	is(err, company.ErrForbidden, "izin mata uang membuka barang")
 
 	// --- pajak: perusahaan tanpa NPWP ditolak; dengan NPWP, NITKU harus 22 digit berawalan NPWP
 	p, err := svc.TaxProfile(ctx, b)

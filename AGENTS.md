@@ -8,7 +8,9 @@
 | `workspace/prd/PRD-SIAK-Accounting.md` | PRD induk (§5 model, §6 auth, §8 NFR) |
 | `workspace/prd/PRD-SIAK-Pajak.md` | Pajak (mulai R2) |
 | `workspace/prd/ROADMAP-SIAK.md` | Jadwal + centang; perbarui di akhir sesi |
+| `docs/DEVELOPER.md` | Panduan lengkap developer: arsitektur, aturan, modul, database, API, resep menambah fitur |
 | `docs/DEV-ENV.md` | Menjalankan dev, port, test |
+| `docs/PERALIHAN-LOGIN-HR.md` | Mengalihkan login ke Eraya HR (`SSO_PROVIDER=hr`) dan membatalkannya |
 | `workspace/prd/PROMPT-SESI-W19.md` | Prompt W19 (multi-mata uang + kurs) — **selesai**; lihat *Keputusan W19* di ROADMAP |
 | `workspace/prd/PROMPT-SESI-W21.md` | Prompt W21–22 (faktur pajak keluaran) — **selesai**; lihat *Keputusan W21–22* di ROADMAP |
 | `docs/AKUN-DEV.md` | Kredensial dev + langkah menjalankan (git-ignored) |
@@ -16,7 +18,7 @@
 ## Keputusan terkunci
 - Stack: Go (chi, pgx/v5, goose, slog) · PostgreSQL 16 + **RLS per `company_id`** · Redis · SvelteKit SPA (adapter-static) + TanStack Query + Tailwind v4 + bits-ui + zod · UI acuan Dreams Core · i18n id (sumber)/en.
 - Model: Akun ─ Keanggotaan ─ Organisasi (langganan) ─ Perusahaan (satu set buku). NPWP opsional. Mata uang fungsional selalu IDR.
-- Login dua jalur: Eraya SSO (OIDC + PKCE S256; identitas `(issuer, sub)`) dan akun SIAK sendiri (email+password, MFA TOTP); ditautkan lewat email terverifikasi.
+- Login dua jalur: Eraya SSO (OIDC + PKCE S256; identitas `(issuer, sub)`) dan akun SIAK sendiri (email+password, MFA TOTP); ditautkan lewat email terverifikasi, satu `sub` per issuer per akun (`auth.ResolveSSO`). Server SSO mengatur anggota dan logout lewat scope kunci API `members:write` (`company/api_members.go`, lihat DEVELOPER §8 dan API publik). `SSO_PROVIDER=hr`: sandi akun tertaut dihapus dan diatur di Eraya HR, kecuali pemilik perusahaan dan pengelola platform; jalur baru yang mengisi sandi atau melepas tautan wajib memeriksa `hrManaged` (`auth/hr_password.go`).
 
 ## Konvensi
 - `company_id` & user dari token di server, bukan body. Akses data tenant hanya lewat `db.WithCompany`.

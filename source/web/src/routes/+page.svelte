@@ -35,8 +35,8 @@
 	const trendQ = createQuery(() => ({ queryKey: ['home-trend', co.active, today], queryFn: () => Promise.all(months.map((x) => api<Income>(`/api/reports/income?from=${x.from}&to=${x.to}`))), enabled: on('reports') }));
 	const bsQ = createQuery(() => ({ queryKey: ['home-bs', co.active, today], queryFn: () => api<Bs>(`/api/reports/balance-sheet?as_of=${today}`), enabled: on('reports') }));
 	const flowQ = createQuery(() => ({ queryKey: ['home-flow', co.active, today], queryFn: () => api<Flow>(`/api/reports/cash-flow?from=${today.slice(0, 7)}-01&to=${today}`), enabled: on('reports') }));
-	const arQ = createQuery(() => ({ queryKey: ['home-ar', co.active, today], queryFn: () => api<Aging>(`/api/reports/receivables-aging?as_of=${today}`), enabled: on('sales') && on('reports') }));
-	const apQ = createQuery(() => ({ queryKey: ['home-ap', co.active, today], queryFn: () => api<Aging>(`/api/reports/payables-aging?as_of=${today}`), enabled: on('purchase') && on('reports') }));
+	const arQ = createQuery(() => ({ queryKey: ['home-ar', co.active, today], queryFn: () => api<Aging>(`/api/reports/receivables-aging?as_of=${today}`), enabled: on('sales') && on('reports.subledger') }));
+	const apQ = createQuery(() => ({ queryKey: ['home-ap', co.active, today], queryFn: () => api<Aging>(`/api/reports/payables-aging?as_of=${today}`), enabled: on('purchase') && on('reports.subledger') }));
 	const jrQ = createQuery(() => ({ queryKey: ['home-journals', co.active], queryFn: () => api<{ journals: Jr[] }>('/api/journals?limit=6'), enabled: on('journal') }));
 
 	const c = (s?: string) => toCents(s ?? '0');
@@ -121,10 +121,10 @@
 			</a>
 			<a href="/reports/income" class="rounded-xl border bg-white p-4 hover:bg-slate-50"><p class="text-sm text-slate-500">{t('dash.revenueMonth')}</p><p class="mt-1 text-xl font-semibold tabular-nums">{cur ? money(cur.rev) : '—'}</p><p class="mt-1 text-xs text-slate-400">{t('dash.expenseMonth')}: {cur ? money(cur.exp) : '—'}</p></a>
 		{/if}
-		{#if can('sales') && can('reports')}
+		{#if can('sales') && can('reports.subledger')}
 			<a href="/reports/receivables" class="rounded-xl border bg-white p-4 hover:bg-slate-50"><p class="text-sm text-slate-500">{t('dash.receivable')}</p><p class="mt-1 text-xl font-semibold tabular-nums">{money(c(arQ.data?.totals.total))}</p><p class="mt-1 text-xs text-rose-600">{t('dash.b4')}: {money(c(arQ.data?.totals.over90))}</p></a>
 		{/if}
-		{#if can('purchase') && can('reports')}
+		{#if can('purchase') && can('reports.subledger')}
 			<a href="/reports/payables" class="rounded-xl border bg-white p-4 hover:bg-slate-50"><p class="text-sm text-slate-500">{t('dash.payable')}</p><p class="mt-1 text-xl font-semibold tabular-nums">{money(c(apQ.data?.totals.total))}</p><p class="mt-1 text-xs text-rose-600">{t('dash.b4')}: {money(c(apQ.data?.totals.over90))}</p></a>
 		{/if}
 	</div>
@@ -207,7 +207,7 @@
 			</section>
 		</div>
 
-		{#if can('sales') || can('purchase')}
+		{#if can('reports.subledger') && (can('sales') || can('purchase'))}
 			<div class="grid gap-4 lg:grid-cols-2">
 				{#if can('sales')}<section class="rounded-xl border bg-white p-4"><h2 class="mb-3 font-semibold">{t('dash.arAging')}</h2>{@render stack(arB)}</section>{/if}
 				{#if can('purchase')}<section class="rounded-xl border bg-white p-4"><h2 class="mb-3 font-semibold">{t('dash.apAging')}</h2>{@render stack(apB)}</section>{/if}

@@ -1171,12 +1171,7 @@
    "responses": [
     {
      "status": 200,
-     "fields": [
-      {
-       "name": "eraya",
-       "type": "boolean"
-      }
-     ]
+     "type": "{ssoConfig}"
     }
    ]
   },
@@ -1248,6 +1243,10 @@
     {
      "status": 400,
      "code": "invalid_input"
+    },
+    {
+     "status": 400,
+     "code": "invalid_token"
     },
     {
      "status": 401,
@@ -4754,7 +4753,7 @@
    "path": "/api/item-categories",
    "auth": "bearer",
    "perms": [
-    "settings:create"
+    "company.items:create"
    ],
    "fields": [
     {
@@ -4801,7 +4800,7 @@
    "path": "/api/item-categories/{id}",
    "auth": "bearer",
    "perms": [
-    "settings:edit"
+    "company.items:edit"
    ],
    "fields": [
     {
@@ -4848,7 +4847,7 @@
    "path": "/api/item-categories/{id}",
    "auth": "bearer",
    "perms": [
-    "settings:delete"
+    "company.items:delete"
    ],
    "responses": [
     {
@@ -4954,7 +4953,7 @@
    "path": "/api/items",
    "auth": "bearer",
    "perms": [
-    "settings:create"
+    "company.items:create"
    ],
    "body": "{ItemInput}",
    "responses": [
@@ -5004,7 +5003,7 @@
    "path": "/api/items/{id}",
    "auth": "bearer",
    "perms": [
-    "settings:edit"
+    "company.items:edit"
    ],
    "body": "{ItemInput}",
    "responses": [
@@ -5054,7 +5053,7 @@
    "path": "/api/items/{id}",
    "auth": "bearer",
    "perms": [
-    "settings:delete"
+    "company.items:delete"
    ],
    "responses": [
     {
@@ -5130,7 +5129,7 @@
    "path": "/api/items/{id}/bom",
    "auth": "bearer",
    "perms": [
-    "settings:edit"
+    "company.items:edit"
    ],
    "fields": [
     {
@@ -5167,7 +5166,7 @@
    "path": "/api/items/{id}/units",
    "auth": "bearer",
    "perms": [
-    "settings:edit"
+    "company.items:edit"
    ],
    "fields": [
     {
@@ -10359,7 +10358,7 @@
    "path": "/api/reports/payables-aging",
    "auth": "bearer",
    "perms": [
-    "reports:view"
+    "reports.subledger:view"
    ],
    "query": [
     {
@@ -10397,7 +10396,7 @@
    "path": "/api/reports/payables-card",
    "auth": "bearer",
    "perms": [
-    "reports:view"
+    "reports.subledger:view"
    ],
    "query": [
     {
@@ -10489,7 +10488,7 @@
    "path": "/api/reports/receivables-aging",
    "auth": "bearer",
    "perms": [
-    "reports:view"
+    "reports.subledger:view"
    ],
    "query": [
     {
@@ -10527,7 +10526,7 @@
    "path": "/api/reports/receivables-card",
    "auth": "bearer",
    "perms": [
-    "reports:view"
+    "reports.subledger:view"
    ],
    "query": [
     {
@@ -15609,7 +15608,7 @@
    "path": "/api/units",
    "auth": "bearer",
    "perms": [
-    "settings:create"
+    "company.items:create"
    ],
    "body": "{UnitInput}",
    "responses": [
@@ -15651,7 +15650,7 @@
    "path": "/api/units/{id}",
    "auth": "bearer",
    "perms": [
-    "settings:edit"
+    "company.items:edit"
    ],
    "body": "{UnitInput}",
    "responses": [
@@ -15693,7 +15692,7 @@
    "path": "/api/units/{id}",
    "auth": "bearer",
    "perms": [
-    "settings:delete"
+    "company.items:delete"
    ],
    "responses": [
     {
@@ -16317,6 +16316,110 @@
    ]
   },
   {
+   "method": "PUT",
+   "path": "/api/v1/members/{sub}",
+   "auth": "key",
+   "scope": "members:write",
+   "body": "{APIMemberInput}",
+   "responses": [
+    {
+     "status": 200,
+     "type": "{APIMember}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 403,
+     "code": "owner_protected"
+    },
+    {
+     "status": 409,
+     "code": "account_disabled"
+    },
+    {
+     "status": 409,
+     "code": "identity_taken"
+    },
+    {
+     "status": 409,
+     "code": "issuer_mismatch"
+    },
+    {
+     "status": 422,
+     "code": "PLAN_EXPIRED"
+    },
+    {
+     "status": 422,
+     "code": "PLAN_LIMIT"
+    },
+    {
+     "status": 422,
+     "code": "role_not_found"
+    }
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/members/{sub}",
+   "auth": "key",
+   "scope": "members:write",
+   "query": [
+    {
+     "name": "issuer",
+     "type": "string"
+    }
+   ],
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "owner_protected"
+    },
+    {
+     "status": 409,
+     "code": "issuer_mismatch"
+    }
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/members/{sub}/logout",
+   "auth": "key",
+   "scope": "members:write",
+   "body": "{APILogoutInput}",
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 409,
+     "code": "issuer_mismatch"
+    }
+   ]
+  },
+  {
    "method": "GET",
    "path": "/api/v1/partners",
    "auth": "key",
@@ -16928,6 +17031,24 @@
   },
   {
    "method": "GET",
+   "path": "/api/v1/roles",
+   "auth": "key",
+   "scope": "members:write",
+   "responses": [
+    {
+     "status": 200,
+     "type": "{APIRole}[]"
+    }
+   ],
+   "errors": [
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    }
+   ]
+  },
+  {
+   "method": "GET",
    "path": "/api/warehouses",
    "auth": "bearer",
    "perms": [
@@ -16964,7 +17085,7 @@
    "path": "/api/warehouses",
    "auth": "bearer",
    "perms": [
-    "settings:create"
+    "company.warehouses:create"
    ],
    "body": "{WarehouseInput}",
    "responses": [
@@ -17006,7 +17127,7 @@
    "path": "/api/warehouses/{id}",
    "auth": "bearer",
    "perms": [
-    "settings:edit"
+    "company.warehouses:edit"
    ],
    "body": "{WarehouseInput}",
    "responses": [
@@ -17048,7 +17169,7 @@
    "path": "/api/warehouses/{id}",
    "auth": "bearer",
    "perms": [
-    "settings:delete"
+    "company.warehouses:delete"
    ],
    "responses": [
     {
@@ -17111,8 +17232,16 @@
      "code": "invalid_input"
     },
     {
+     "status": 400,
+     "code": "invalid_token"
+    },
+    {
      "status": 403,
      "code": "email_not_verified"
+    },
+    {
+     "status": 409,
+     "code": "account_disabled"
     },
     {
      "status": 409,
@@ -17328,6 +17457,50 @@
     "type": "{A1Month}[]"
    }
   ],
+  "APILogoutInput": [
+   {
+    "name": "issuer",
+    "type": "string"
+   },
+   {
+    "name": "sid",
+    "type": "string"
+   }
+  ],
+  "APIMember": [
+   {
+    "name": "sub",
+    "type": "string"
+   },
+   {
+    "name": "role",
+    "type": "string"
+   }
+  ],
+  "APIMemberInput": [
+   {
+    "name": "issuer",
+    "type": "string"
+   },
+   {
+    "name": "email",
+    "type": "string"
+   },
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "role",
+    "type": "string"
+   }
+  ],
+  "APIRole": [
+   {
+    "name": "key",
+    "type": "string"
+   }
+  ],
   "AccessInput": [
    {
     "name": "email",
@@ -17397,6 +17570,12 @@
    {
     "name": "mfa_enabled",
     "type": "boolean"
+   },
+   {
+    "name": "hr_managed",
+    "type": "boolean",
+    "opt": true,
+    "note": "sandi diatur di Eraya HR"
    },
    {
     "name": "has_pin",
@@ -25702,6 +25881,18 @@
    {
     "name": "fx_diff",
     "type": "string"
+   }
+  ],
+  "ssoConfig": [
+   {
+    "name": "eraya",
+    "type": "boolean"
+   },
+   {
+    "name": "provider",
+    "type": "string",
+    "opt": true,
+    "note": "\"hr\" = server SSO-nya Eraya HR"
    }
   ]
  }

@@ -3,23 +3,21 @@
 	import { page } from '$app/state';
 	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
-	import { auth, errKey, loadMe } from '#lib/auth.svelte.ts';
+	import { auth, errKey, loadMe, loadSso, ssoShown, ssoText } from '#lib/auth.svelte.ts';
 	import { ask, notify } from '#lib/alerts.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
 	import { setViewCurrency, view, viewCodes } from '#lib/viewCurrency.svelte.ts';
-	import { brand } from '#lib/brand.svelte.ts';
 	import Avatar from '#lib/Avatar.svelte';
 	import AvatarCrop from '#lib/AvatarCrop.svelte';
 
-	let eraya = $state(false), error = $state(''), info = $state(''), pw = $state(''), askPw = $state(false);
+	let error = $state(''), info = $state(''), pw = $state(''), askPw = $state(false);
 	let name = $state(''), editing = $state(false), busy = $state(false);
 	let picker = $state<HTMLInputElement>(), crop = $state<AvatarCrop>();
 	onMount(async () => {
 		const q = page.url.searchParams;
 		if (q.get('linked')) info = 'prof.linkedOk';
 		if (q.get('error')) error = `err.${q.get('error')}`;
-		eraya = !brand.hide_sso && (await api<{ eraya: boolean }>('/api/auth/config')).eraya;
-		await loadMe();
+		await Promise.all([loadSso(), loadMe()]);
 	});
 	async function run(fn: () => Promise<void>) {
 		error = info = '';
@@ -72,12 +70,13 @@
 	}
 
 	const a = $derived(auth.account);
+	const eraya = $derived(ssoShown());
 	const since = $derived(a ? new Intl.DateTimeFormat(i18n.locale, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(a.created_at)) : '');
 	const checks = $derived(a ? [
 		{ ok: !!a.avatar, text: t('prof.check.photo') },
-		{ ok: a.has_password, text: t('prof.check.password') },
-		...(a.has_password ? [{ ok: a.mfa_enabled, text: t('prof.check.mfa') }] : []),
-		...(eraya || a.eraya_linked ? [{ ok: a.eraya_linked, text: t('prof.check.eraya') }] : [])
+		...(a.hr_managed ? [] : [{ ok: a.has_password, text: t('prof.check.password') }]),
+		...(a.has_password && !a.hr_managed ? [{ ok: a.mfa_enabled, text: t('prof.check.mfa') }] : []),
+		...(eraya || a.eraya_linked ? [{ ok: a.eraya_linked, text: ssoText('prof.check.eraya') }] : [])
 	] : []);
 	const done = $derived(checks.filter((c) => c.ok).length);
 	const btn = 'rounded border px-3 py-2 text-sm hover:bg-slate-100 disabled:opacity-50';
@@ -94,8 +93,8 @@
 
 <div class="mx-auto max-w-5xl space-y-4 p-8">
 	<h1 class="text-2xl font-semibold">{t('prof.title')}</h1>
-	{#if error}<p class="text-sm text-red-600" role="alert">{te(error)}</p>{/if}
-	{#if info}<p class="text-sm text-green-700" role="status">{te(info)}</p>{/if}
+	{#if error}<p class="text-sm text-red-600" role="alert">{ssoText(error)}</p>{/if}
+	{#if info}<p class="text-sm text-green-700" role="status">{ssoText(info)}</p>{/if}
 
 	{#if a}
 		<div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -146,15 +145,17 @@
 					<h2>{t('prof.methods')}</h2>
 					<div class="divide-y divide-slate-100">
 						{#if eraya || a.eraya_linked}<div class="space-y-3 py-3">
-							{@render method('log-in', t('prof.eraya'), t('prof.erayaHint'), a.eraya_linked, t(a.eraya_linked ? 'prof.linked' : 'prof.notlinked'))}
-							{#if a.eraya_linked}
-								<button class={btn} disabled={busy || !a.has_password} onclick={unlink}><i class="icon-unlink mr-1.5"></i>{t('prof.unlink')}</button>
+							{@render method('log-in', ssoText('prof.eraya'), ssoText('prof.erayaHint'), a.eraya_linked, t(a.eraya_linked ? 'prof.linked' : 'prof.notlinked'))}
+							{#if a.hr_managed}
+								<p class="text-xs text-slate-500">{t('err.managed_by_hr')}</p>
+							{:else if a.eraya_linked}
+								<button class={btn} disabled={busy || !a.has_password} onclick={unlink}><i class="icon-unlink mr-1.5"></i>{ssoText('prof.unlink')}</button>
 								{#if !a.has_password}<p class="text-xs text-slate-500">{t('prof.setpw')}</p>{/if}
 							{:else if eraya}
-								<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700" onclick={link}><i class="icon-link mr-1.5"></i>{t('prof.link')}</button>
+								<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700" onclick={link}><i class="icon-link mr-1.5"></i>{ssoText('prof.link')}</button>
 							{/if}
 						</div>{/if}
-						<div class="space-y-3 py-3">
+						{#if !a.hr_managed}<div class="space-y-3 py-3">
 							{@render method('key-round', t('prof.password'), t('prof.passwordHint'), a.has_password, t(a.has_password ? 'prof.linked' : 'prof.notlinked'))}
 							{#if a.has_password}
 								{#if askPw}
@@ -167,9 +168,9 @@
 									<button class={btn} onclick={() => (askPw = true)}><i class="icon-unlink mr-1.5"></i>{t('prof.removepw')}</button>
 								{/if}
 							{/if}
-						</div>
+						</div>{/if}
 						<div class="space-y-3 pt-3">
-							{@render method('shield-check', t('sec.mfa'), a.has_password ? t('prof.mfaHint') : t('sec.mfa.sso'), a.mfa_enabled, t(a.mfa_enabled ? 'sec.mfa.on' : 'sec.mfa.off'))}
+							{@render method('shield-check', t('sec.mfa'), a.has_password ? t('prof.mfaHint') : ssoText('sec.mfa.sso'), a.mfa_enabled, t(a.mfa_enabled ? 'sec.mfa.on' : 'sec.mfa.off'))}
 							<a href="/account/security" class="inline-flex items-center rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700"><i class="icon-shield-check mr-1.5"></i>{t('prof.security')}</a>
 						</div>
 					</div>

@@ -10,7 +10,7 @@ import (
 	"siak/internal/auth"
 )
 
-// Konversi satuan dan BOM sederhana per barang (FR-IN-01, FR-IN-07). Tulis = izin settings.
+// Konversi satuan dan BOM sederhana per barang (FR-IN-01, FR-IN-07). Tulis = izin company.items.
 
 type ItemUnit struct {
 	UnitID uuid.UUID `json:"unit_id"`
@@ -33,7 +33,7 @@ func (s *Service) SetItemUnits(ctx context.Context, cl auth.Claims, item uuid.UU
 		}
 		seen[u.UnitID] = true
 	}
-	return s.co.Do(ctx, cl, "settings", "edit", func(tx pgx.Tx) error {
+	return s.co.Do(ctx, cl, "company", "edit", func(tx pgx.Tx) error {
 		var base *uuid.UUID
 		if err := tx.QueryRow(ctx, `SELECT unit_id FROM items WHERE id=$1 AND kind='goods'`, item).Scan(&base); err != nil {
 			return ErrNotFound
@@ -83,7 +83,7 @@ func (s *Service) SetBOM(ctx context.Context, cl auth.Claims, parent uuid.UUID, 
 		}
 		seen[l.ComponentID] = true
 	}
-	return s.co.Do(ctx, cl, "settings", "edit", func(tx pgx.Tx) error {
+	return s.co.Do(ctx, cl, "company", "edit", func(tx pgx.Tx) error {
 		var ok bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM items WHERE id=$1 AND track_stock AND tracking='none')`, parent).Scan(&ok); err != nil {
 			return err

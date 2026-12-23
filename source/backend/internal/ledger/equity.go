@@ -252,5 +252,5 @@ func (s *Service) EquityLedger(ctx context.Context, cl auth.Claims, asOf string)
 
 // DeleteShareholder hanya untuk pemegang saham tanpa transaksi (FK equity_entries); selain itu nonaktifkan.
 func (s *Service) DeleteShareholder(ctx context.Context, cl auth.Claims, id uuid.UUID) error {
-	return s.remove(ctx, cl, id, "shareholder", `DELETE FROM shareholders WHERE id=$1`)
+	return s.remove(ctx, cl, id, "settings", "shareholder", `DELETE FROM shareholders WHERE id=$1`)
 }

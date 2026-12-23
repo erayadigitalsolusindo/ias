@@ -166,6 +166,10 @@ export const GUIDE: { title: Text; body: Text }[] = [
 export const DESC: Record<string, Text> = {
 	// ---- API publik ----
 	'GET /api/v1/company': ['Perusahaan pemilik kunci API ini. Satu kunci hanya berlaku untuk satu perusahaan; pakai untuk memastikan jurnal masuk ke buku yang benar.', 'The company this API key belongs to. One key works for one company only; use it to confirm journals go to the right books.'],
+	'GET /api/v1/roles': ['Peran yang bisa diberikan lewat API ini. Pemilik (owner) tidak tercantum.', 'Roles that can be granted through this API. Owner is not listed.'],
+	'PUT /api/v1/members/{sub}': ['Memberi akses ke perusahaan pemilik kunci atau mengubah peran, untuk server SSO instalasi ini. Akun dicari lewat sub, lalu email; bila belum ada, dibuat. Aman diulang. Pemanggil wajib memastikan email itu sudah terverifikasi di server SSO. Peran pemilik tidak bisa diberikan atau diubah, dan email yang akunnya sudah tertaut ke sub lain ditolak (identity_taken). Batas pengguna paket hanya berlaku untuk anggota baru.', 'Grants access to the key’s company or changes the role; meant for this installation’s SSO server. The account is found by sub, then by email, and created if missing. Safe to repeat. The caller must make sure the email is verified at the SSO server. The owner role cannot be granted or changed, and an email whose account is already linked to another sub is refused (identity_taken). The plan’s user limit applies to new members only.'],
+	'DELETE /api/v1/members/{sub}': ['Mencabut akses dari perusahaan pemilik kunci dan mengakhiri sesi SSO akun itu. Satu-satunya hapus lewat kunci API selain jurnal draf: akun, data, dan perusahaan lain tidak berubah. Bukan anggota = 204. Pemilik tidak bisa dicabut.', 'Removes access to the key’s company and ends the account’s SSO sessions. The only delete an API key can do besides draft journals: the account, its data and other companies are untouched. Not a member = 204. Owners cannot be removed.'],
+	'POST /api/v1/members/{sub}/logout': ['Mengakhiri sesi SSO akun: satu sesi bila sid diisi, semuanya bila kosong. Berlaku di permintaan berikutnya. Sesi sandi lokal tidak disentuh. Akun yang tidak terkait dengan perusahaan pemilik kunci tidak berubah (tetap 204).', 'Ends the account’s SSO sessions: one session when sid is set, all when empty. Takes effect on the next request. Local password sessions are untouched. Accounts unrelated to the key’s company are left alone (still 204).'],
 	'GET /api/v1/accounts': ['Daftar seluruh akun perusahaan. Pakai code akun ini saat mengirim jurnal, dan id-nya untuk cash_account_id.', 'Lists the whole chart of accounts. Use the account code when sending journals, and its id for cash_account_id.'],
 	'GET /api/v1/items': ['Daftar barang dan jasa beserta harga, satuan, dan setelan stoknya.', 'Lists goods and services with prices, unit and stock settings.'],
 	'GET /api/v1/partners': ['Daftar pelanggan dan pemasok. Memfilter kind=supplier memerlukan scope purchase:read juga.', 'Lists customers and suppliers. Filtering with kind=supplier also needs the purchase:read scope.'],
@@ -190,14 +194,14 @@ export const DESC: Record<string, Text> = {
 	'GET /api/v1/reports/cash-flow': ['Laporan arus kas pada rentang tanggal: operasi, investasi, pendanaan.', 'Cash flow statement for a date range: operating, investing, financing.'],
 
 	// ---- Masuk & sesi ----
-	'GET /api/auth/config': ['Memberi tahu apakah masuk lewat Eraya SSO tersedia di server ini.', 'Tells whether Eraya SSO sign-in is available on this server.'],
+	'GET /api/auth/config': ['Memberi tahu apakah masuk lewat Eraya SSO tersedia di server ini. provider = "hr" bila server SSO-nya Eraya HR.', 'Tells whether Eraya SSO sign-in is available on this server. provider = "hr" when the SSO server is Eraya HR.'],
 	'POST /api/auth/register': ['Mendaftarkan akun dan mengirim email verifikasi. Email yang sudah terdaftar tetap dijawab 202 agar keberadaan akun tidak bocor. Maks 10 kali per jam per IP.', 'Registers an account and sends a verification email. An existing email also gets 202 so accounts cannot be enumerated. At most 10 per hour per IP.'],
 	'POST /api/auth/verify-email': ['Memverifikasi email dengan token sekali pakai dari tautan email.', 'Verifies the email with the single-use token from the emailed link.'],
 	'POST /api/auth/login': ['Masuk dengan email dan kata sandi. Bila akun memakai MFA dan code kosong, jawabannya {"mfa_required":true}; ulangi dengan code. Cookie sesi siak_rt ikut dipasang. Maks 10 percobaan per 15 menit.', 'Signs in with email and password. If the account uses MFA and code is empty, the reply is {"mfa_required":true}; repeat with code. Also sets the siak_rt session cookie. At most 10 attempts per 15 minutes.'],
 	'POST /api/auth/refresh': ['Menukar cookie siak_rt dengan access_token baru; cookie ikut diganti. Tanpa badan permintaan.', 'Exchanges the siak_rt cookie for a new access_token; the cookie is rotated too. No request body.'],
 	'POST /api/auth/logout': ['Mengakhiri sesi dan menghapus cookie. Bila sesi berasal dari Eraya SSO, jawabannya berisi redirect: URL keluar SSO yang perlu dibuka.', 'Ends the session and clears the cookie. If the session came from Eraya SSO, the reply holds redirect: the SSO logout URL to open.'],
 	'POST /api/auth/forgot-password': ['Mengirim tautan atur ulang kata sandi. Selalu 202, terdaftar atau tidak. Maks 5 kali per jam.', 'Sends a password reset link. Always 202, registered or not. At most 5 per hour.'],
-	'POST /api/auth/reset-password': ['Mengganti kata sandi dengan token dari email.', 'Sets a new password with the emailed token.'],
+	'POST /api/auth/reset-password': ['Mengganti kata sandi dengan token dari email. Akun yang diatur Eraya HR ditolak: managed_by_hr.', 'Sets a new password with the emailed token. Accounts managed by Eraya HR are refused: managed_by_hr.'],
 	'GET /auth/eraya/start': ['Memulai masuk lewat Eraya SSO; buka di peramban, bukan lewat fetch. Hanya ada bila SSO dikonfigurasi.', 'Starts Eraya SSO sign-in; open it in the browser, not with fetch. Exists only when SSO is configured.'],
 	'GET /auth/eraya/callback': ['Alamat balik dari Eraya SSO. Dipanggil oleh SSO, bukan oleh aplikasi Anda.', 'Return address of Eraya SSO. Called by the SSO, not by your application.'],
 	'POST /api/session/company': ['Mengganti perusahaan aktif. Pakai access_token yang dikembalikan untuk permintaan berikutnya.', 'Switches the active company. Use the returned access_token for later requests.'],
@@ -209,10 +213,10 @@ export const DESC: Record<string, Text> = {
 	'PUT /api/me/avatar': ['Menyimpan foto profil. Hanya JPEG persegi, sisi paling besar 512 piksel dan ukuran paling besar 200 KB.', 'Stores the profile photo. Square JPEG only, at most 512 pixels per side and 200 KB.'],
 	'DELETE /api/me/avatar': ['Menghapus foto profil.', 'Removes the profile photo.'],
 	'GET /api/me/permissions': ['Peran dan izin akun di perusahaan aktif: peta modul ke daftar aksi.', 'Role and permissions in the active company: a map of module to actions.'],
-	'POST /api/me/password': ['Mengganti kata sandi akun.', 'Changes the account password.'],
+	'POST /api/me/password': ['Mengganti kata sandi akun. Akun yang diatur Eraya HR ditolak: managed_by_hr.', 'Changes the account password. Accounts managed by Eraya HR are refused: managed_by_hr.'],
 	'DELETE /api/me/password': ['Melepas login kata sandi beserta MFA-nya. Ditolak bila belum ada Eraya SSO tertaut. Kata sandi dikirim di badan JSON.', 'Removes password login and its MFA. Refused while no Eraya SSO is linked. The password goes in the JSON body.'],
 	'POST /api/me/eraya/link': ['Memberi URL untuk menautkan Eraya SSO ke akun ini; buka URL itu di peramban. Tanpa badan permintaan.', 'Returns the URL that links Eraya SSO to this account; open it in the browser. No request body.'],
-	'DELETE /api/me/eraya': ['Melepas tautan Eraya SSO. Ditolak bila itu satu-satunya cara masuk.', 'Unlinks Eraya SSO. Refused if it is the only way to sign in.'],
+	'DELETE /api/me/eraya': ['Melepas tautan Eraya SSO. Ditolak bila itu satu-satunya cara masuk, atau bila akun diatur Eraya HR (managed_by_hr).', 'Unlinks Eraya SSO. Refused if it is the only way to sign in, or if the account is managed by Eraya HR (managed_by_hr).'],
 	'POST /api/me/mfa/setup': ['Membuat rahasia TOTP baru (belum aktif). Tampilkan otpauth_url sebagai kode QR. Tanpa badan permintaan.', 'Creates a new TOTP secret (not active yet). Show otpauth_url as a QR code. No request body.'],
 	'POST /api/me/mfa/enable': ['Mengaktifkan MFA dengan kode dari aplikasi autentikator. Mengembalikan 8 kode pemulihan yang hanya tampil sekali.', 'Enables MFA with a code from the authenticator app. Returns 8 recovery codes shown only once.'],
 	'POST /api/me/mfa/disable': ['Mematikan MFA; kata sandi dan kode keduanya wajib.', 'Disables MFA; both the password and a code are required.'],
@@ -607,6 +611,7 @@ export const AUTH_ERRORS: Record<string, { status: number; code: string; text: T
 
 // Arti parameter path.
 export const PATH_PARAMS: Record<string, Text> = {
+	sub: ['Id akun di server SSO (klaim sub id_token).', 'Account id at the SSO server (the id_token’s sub claim).'],
 	id: ['Id data (UUID) dari endpoint daftar.', 'Record id (UUID) from the list endpoint.'],
 	year: ['Tahun buku, mis. 2026.', 'Fiscal year, e.g. 2026.'],
 	period: ['Masa, mis. 2026-01.', 'Period, e.g. 2026-01.'],
@@ -620,6 +625,9 @@ export const PATH_PARAMS: Record<string, Text> = {
 
 // Arti isian. Dicari berurutan: "METODE /path#nama", "Tipe.nama", lalu "nama".
 export const FIELDS: Record<string, Text> = {
+	issuer: ['Alamat server SSO; harus sama persis dengan SSO_ISSUER instalasi ini, selain itu issuer_mismatch.', 'SSO server address; must equal this installation’s SSO_ISSUER exactly, otherwise issuer_mismatch.'],
+	'APIMemberInput.role': ['Kunci peran dari GET /api/v1/roles.', 'Role key from GET /api/v1/roles.'],
+	'APILogoutInput.sid': ['Klaim sid id_token. Terisi = sesi server SSO itu sudah berakhir: hanya sesi tersebut yang diakhiri dan sid itu tidak bisa dipakai masuk lagi. Kosong = semua sesi SSO.', 'The id_token’s sid claim. Set = that SSO server session is over: only it is ended and the sid can no longer sign in. Empty = every SSO session.'],
 	'GET /api/v1/partners#kind': ['customer atau supplier; kosong = keduanya.', 'customer or supplier; empty = both.'],
 	'GET /api/partners#kind': ['customer atau supplier; kosong = keduanya.', 'customer or supplier; empty = both.'],
 	'GET /api/v1/invoices#kind': ['invoice atau credit_note; kosong = keduanya.', 'invoice or credit_note; empty = both.'],
@@ -828,7 +836,7 @@ export const FIELDS: Record<string, Text> = {
 	'ReportConfig.classes': ['Kelas akun yang disertakan; kosong = semua.', 'Account classes to include; empty = all.'],
 	'ReportConfig.columns': ['Kolom yang ditampilkan: debit, credit, net; kosong = semua.', 'Columns to show: debit, credit, net; empty = all.'],
 	'BudgetRowIn.months': ['Tepat 12 angka, Januari sampai Desember.', 'Exactly 12 figures, January to December.'],
-	'KeyInput.scopes': ['journal:write, journal:read, master:read, sales:read, sales:write, purchase:read, banking:read, reports:read.', 'journal:write, journal:read, master:read, sales:read, sales:write, purchase:read, banking:read, reports:read.'],
+	'KeyInput.scopes': ['journal:write, journal:read, master:read, sales:read, sales:write, purchase:read, banking:read, reports:read, members:write.', 'journal:write, journal:read, master:read, sales:read, sales:write, purchase:read, banking:read, reports:read, members:write.'],
 	'KeyInput.allowed_ips': ['IP atau CIDR yang diizinkan, maks 20; kosong = semua.', 'Allowed IPs or CIDRs, at most 20; empty = any.'],
 	'KeyInput.rate_per_min': ['Batas permintaan per menit, 1–6000; 0 = 120.', 'Requests per minute, 1–6000; 0 = 120.'],
 	'EndpointInput.events': [`Peristiwa yang dilanggani: ${EVENT_KEYS}.`, `Events to subscribe to: ${EVENT_KEYS}.`],

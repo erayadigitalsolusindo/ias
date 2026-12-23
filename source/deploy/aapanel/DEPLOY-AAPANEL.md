@@ -64,6 +64,10 @@ sudo nano /www/wwwroot/ias/api/.env     # isi WEB_BASE_URL, SMTP_ADDR, MAIL_FROM
 - **Simpan `SECRET_KEY` di password manager**; jangan diganti setelah live (rahasia TOTP jadi tak terbaca).
 - `sudo grep -c GANTI /www/wwwroot/ias/api/.env` harus `0`.
 - `WEB_BASE_URL` harus persis `https://ias.erayadigital.co.id` (tanpa slash akhir); `SSO_REDIRECT_URI` = host yang sama + `/auth/eraya/callback`.
+- **Di balik Cloudflare** (awan oranye): isi `TRUSTED_PROXIES` dengan rentang IP Cloudflare, lalu restart API. Tanpa ini API mengira IP Cloudflare sebagai IP pengguna: daftar IP pada kunci API menolak pengguna yang sah, dan pembatas laju dipakai bersama. Tanpa Cloudflare, biarkan kosong.
+  ```bash
+  { curl -fsS https://www.cloudflare.com/ips-v4; echo; curl -fsS https://www.cloudflare.com/ips-v6; } | grep . | paste -sd,
+  ```
 
 ## 4. Alat build di server (sekali, terisolasi)
 `go.mod` mewajibkan **Go ≥ 1.27.4**. Go ke `/usr/local/go`, Node ke `/opt/node26`, Bun ke `~/.bun` — Node/PHP sistem untuk situs lain **tidak diganti**.
@@ -156,7 +160,7 @@ Satu instalasi = satu merek, jadi tiap klien whitelabel memakai server (atau fol
 1. DNS klien: `A keuangan.klien.co.id → IP server`. Buat situsnya seperti langkah 7 dengan domain itu.
 2. `api/.env`: `WEB_BASE_URL=https://keuangan.klien.co.id` (dipakai tautan di email), `MAIL_FROM="Klien Finance <noreply@klien.co.id>"`, `SMTP_ADDR` (port 587), `SMTP_USER`, `SMTP_PASSWORD`. Lalu `sudo systemctl restart siak-api`.
 3. Minta klien memasang catatan SPF dan DKIM dari penyedia emailnya; tanpa itu email mudah masuk spam.
-4. Login Eraya dimatikan dengan mengosongkan `SSO_ISSUER`. Bila tetap dipakai, `SSO_REDIRECT_URI` harus memakai domain baru dan didaftarkan di SSO. Menu Whitelabel hanya menyembunyikan tombolnya.
+4. Login Eraya dimatikan dengan mengosongkan `SSO_ISSUER`. Bila tetap dipakai, `SSO_REDIRECT_URI` harus memakai domain baru dan didaftarkan di SSO. Menu Whitelabel hanya menyembunyikan tombolnya. Login lewat Eraya HR (`SSO_PROVIDER=hr`): lihat `docs/PERALIHAN-LOGIN-HR.md`.
 5. Masuk sebagai operator → Pengaturan → Whitelabel: isi merek. Uji dengan Lupa Kata Sandi: periksa nama pengirim dan tautannya.
 6. Aplikasi desktop bermerek klien: lihat `docs/TAURI.md`.
 
