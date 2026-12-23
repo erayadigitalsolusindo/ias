@@ -279,6 +279,7 @@ export const id = {
 	'wl.hint': 'Berlaku untuk seluruh instalasi ini: halaman login dan aplikasi semua perusahaan. Isian yang kosong memakai tampilan bawaan.',
 	'wl.identity': 'Identitas',
 	'wl.name': 'Nama aplikasi',
+	'wl.nameHint': 'Boleh kosong: halaman login dan bilah atas hanya menampilkan logo. Email, aplikasi autentikator, dan judul tab tanpa jendela terbuka tetap memakai nama bawaan.',
 	'wl.logo': 'Logo',
 	'wl.logoHint': 'Tampil di halaman login dan bilah atas. PNG atau SVG berlatar transparan paling bagus; ukuran disesuaikan otomatis.',
 	'wl.favicon': 'Favicon',

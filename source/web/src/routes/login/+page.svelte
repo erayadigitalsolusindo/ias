@@ -73,7 +73,7 @@
 		<div class="blob -right-20 -top-20 size-72 bg-primary-400/15" aria-hidden="true"></div>
 		<div class="blob -bottom-24 -left-24 size-80 bg-primary-400/20" style="animation-delay:-7s" aria-hidden="true"></div>
 		<div class="rise relative w-full max-w-[400px]">
-			<h1 class="text-center text-[26px] font-bold text-slate-900">{brand.name || t('login.heading')}</h1>
+			<h1 class={brand.name ? 'text-center text-[26px] font-bold text-slate-900' : 'sr-only'}>{brand.name || t('login.heading')}</h1>
 			<img src={brand.logo || '/logo.webp'} alt={appName()} class="logo mx-auto {brand.logo ? 'my-4 h-24 w-64 object-contain' : '-mb-1 w-44 lg:-mb-2 lg:-mt-1 lg:w-64'}" />
 			<p class="text-center text-sm text-slate-500">{t('login.lead')}</p>
 

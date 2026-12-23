@@ -280,6 +280,7 @@ export const en: Record<keyof typeof id, string> = {
 	'wl.hint': 'Applies to this whole installation: the login page and the app for every company. Empty fields use the default look.',
 	'wl.identity': 'Identity',
 	'wl.name': 'App name',
+	'wl.nameHint': 'Can be left empty: the login page and top bar then show only the logo. Emails, authenticator apps and the tab title with no window open still use the default name.',
 	'wl.logo': 'Logo',
 	'wl.logoHint': 'Shown on the login page and the top bar. A PNG or SVG with a transparent background works best; it is resized automatically.',
 	'wl.favicon': 'Favicon',

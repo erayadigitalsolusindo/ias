@@ -280,6 +280,7 @@ export const zh: Record<keyof typeof id, string> = {
 	'wl.hint': '适用于整个安装环境，包括登录页和所有公司的界面。留空的项目使用默认外观。',
 	'wl.identity': '品牌信息',
 	'wl.name': '应用名称',
+	'wl.nameHint': '可以留空，此时登录页和顶部栏只显示徽标。邮件、身份验证器应用以及未打开窗口时的标签页标题仍使用默认名称。',
 	'wl.logo': '徽标',
 	'wl.logoHint': '显示在登录页和顶部栏。建议使用透明背景的 PNG 或 SVG，尺寸会自动调整。',
 	'wl.favicon': '网站图标',

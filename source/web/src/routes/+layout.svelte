@@ -243,7 +243,7 @@
 	const covered = $derived(!!locked && !!auth.account && !isPublic);
 	const title = $derived.by(() => {
 		const w = shell ? wins.find((x) => x.id === activeId && !x.min) : undefined;
-		return w ? `${t(w.label)} · ${appName()}` : appName();
+		return [w && t(w.label), brand.name].filter(Boolean).join(' · ') || appName(); // judul tab tidak boleh kosong: peramban menampilkan URL
 	});
 	// Masuk lewat SSO kembali tanpa aksi pengguna, jadi peramban menolak layar penuh otomatis: tawarkan sekali per sesi.
 	$effect(() => {
@@ -377,7 +377,7 @@
 		{:else if shell}
 			<div class="flex h-screen flex-col bg-primary-50" inert={covered}>
 				<header class="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-white px-4 py-1.5">
-					<a href="/" class="flex shrink-0 items-center gap-2"><img src={brand.logo || '/logo.webp'} alt="" class="logo h-10 w-auto max-w-40 object-contain" />{#if brand.name}<span class="max-w-60 truncate text-[17px] font-bold text-primary-900">{brand.name}</span>{:else}<span class="inline-block leading-tight"><span class="sr-only">Intelligent</span><span class="flex justify-between text-[17px] font-bold leading-none text-primary-900" aria-hidden="true">{#each [...'INTELLIGENT'] as c}<span>{c}</span>{/each}</span><span class="mt-0.5 block whitespace-nowrap text-[10px] font-medium uppercase tracking-wider text-slate-500">Accounting System</span></span>{/if}</a>
+					<a href="/" class="flex shrink-0 items-center gap-2"><img src={brand.logo || '/logo.webp'} alt={brand.name ? '' : appName()} class="logo h-10 w-auto max-w-40 object-contain" />{#if brand.name}<span class="max-w-60 truncate text-[17px] font-bold text-primary-900">{brand.name}</span>{/if}</a>
 					<div class="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1 pl-2 pr-1.5">
 						<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-800 text-base text-white"><i class="icon-building-2"></i></span>
 						<select class="h-8 w-48 max-w-full truncate border border-slate-200 pl-2 text-sm font-semibold text-slate-800" aria-label={t('win.company')} value={co.active} onchange={change}>

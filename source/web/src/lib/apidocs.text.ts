@@ -875,7 +875,7 @@ export const FIELDS: Record<string, Text> = {
 	active: ['true = aktif.', 'true = active.'],
 	created_at: ['Waktu dibuat.', 'Creation time.'],
 	avatar: ['Foto profil JPEG dalam base64; null bila belum ada.', 'Profile photo as base64 JPEG; null when not set.'],
-	'Brand.name': ['Nama aplikasi; kosong = nama bawaan.', 'App name; empty = default name.'],
+	'Brand.name': ['Nama aplikasi; kosong = hanya logo yang tampil (email dan MFA memakai nama bawaan).', 'App name; empty = only the logo is shown (emails and MFA use the default name).'],
 	'BrandInput.name': ['Nama aplikasi, maks 40 karakter; kosong = nama bawaan.', 'App name, at most 40 characters; empty = default name.'],
 	color: ['Warna utama (#rrggbb); kosong = warna bawaan.', 'Main color (#rrggbb); empty = default color.'],
 	headline: ['Judul di halaman login, maks 100 karakter.', 'Login page headline, at most 100 characters.'],

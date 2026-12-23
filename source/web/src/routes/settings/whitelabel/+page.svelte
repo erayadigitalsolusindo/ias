@@ -44,7 +44,7 @@
 				<div class="space-y-4">
 					<section class="space-y-5 rounded border bg-white p-4">
 						<h2>{t('wl.identity')}</h2>
-						<label class="block text-sm">{t('wl.name')}<input bind:value={f.name} maxlength="40" class="h-10 w-full border px-3" /></label>
+						<label class="block text-sm">{t('wl.name')}<input bind:value={f.name} maxlength="40" class="h-10 w-full border px-3" /><span class="mt-1 block text-xs font-normal normal-case text-slate-500">{t('wl.nameHint')}</span></label>
 						<ImageField label={t('wl.logo')} hint={t('wl.logoHint')} outline src={preview('logo')} onpick={(x) => pick('logo', toImage(x, 600, 240))} onremove={() => (images.logo = '')} />
 						<ImageField label={t('wl.favicon')} hint={t('wl.faviconHint')} src={preview('favicon')} onpick={(x) => pick('favicon', toImage(x, 128, 128, 'png', true))} onremove={() => (images.favicon = '')} />
 					</section>
