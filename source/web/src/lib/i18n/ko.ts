@@ -206,7 +206,6 @@ export const ko: Record<keyof typeof id, string> = {
 	'login.user': '이메일 / 사용자 이름',
 	'lock.title': '화면이 잠겼습니다',
 	'lock.hint': 'PIN을 입력해 잠금을 해제하세요',
-	'lock.unlock': '잠금 해제',
 	'lock.now': '화면 잠금',
 	'lock.shortcut': 'Ctrl+Alt+L',
 	'lock.noPin': '화면을 잠그기 전에 프로필에서 PIN을 만드세요.',

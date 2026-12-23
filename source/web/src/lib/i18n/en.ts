@@ -206,7 +206,6 @@ export const en: Record<keyof typeof id, string> = {
 	'login.user': 'Email / Username',
 	'lock.title': 'Screen locked',
 	'lock.hint': 'Enter your PIN to unlock',
-	'lock.unlock': 'Unlock',
 	'lock.now': 'Lock screen',
 	'lock.shortcut': 'Ctrl+Alt+L',
 	'lock.noPin': 'Create a PIN in your Profile before locking the screen.',

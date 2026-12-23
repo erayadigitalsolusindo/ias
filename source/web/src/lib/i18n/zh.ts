@@ -206,7 +206,6 @@ export const zh: Record<keyof typeof id, string> = {
 	'login.user': '电子邮箱 / 用户名',
 	'lock.title': '屏幕已锁定',
 	'lock.hint': '输入 PIN 解锁',
-	'lock.unlock': '解锁',
 	'lock.now': '锁定屏幕',
 	'lock.shortcut': 'Ctrl+Alt+L',
 	'lock.noPin': '锁定屏幕前，请先在个人资料中创建 PIN。',

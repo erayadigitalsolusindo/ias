@@ -206,7 +206,6 @@ export const ja: Record<keyof typeof id, string> = {
 	'login.user': 'メールアドレス / ユーザー名',
 	'lock.title': '画面がロックされています',
 	'lock.hint': 'PINを入力してロックを解除',
-	'lock.unlock': 'ロック解除',
 	'lock.now': '画面をロック',
 	'lock.shortcut': 'Ctrl+Alt+L',
 	'lock.noPin': '画面をロックする前に、プロフィールでPINを作成してください。',

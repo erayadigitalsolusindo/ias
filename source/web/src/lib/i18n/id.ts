@@ -205,7 +205,6 @@ export const id = {
 	'login.user': 'E-Mail / Nama Pengguna',
 	'lock.title': 'Layar terkunci',
 	'lock.hint': 'Masukkan PIN untuk membuka kunci',
-	'lock.unlock': 'Buka kunci',
 	'lock.now': 'Kunci layar',
 	'lock.shortcut': 'Ctrl+Alt+L',
 	'lock.noPin': 'Buat PIN dulu di Profil sebelum mengunci layar.',
