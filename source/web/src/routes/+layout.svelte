@@ -7,7 +7,7 @@
 	import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 	import { i18n, locales, localeNames, setLocale, t, te } from '#lib/i18n/index.svelte.ts';
 	import type { Key } from '#lib/i18n/index.svelte.ts';
-	import { auth, errKey, initAuth, loadMe, loadSso, logout, portalUrl } from '#lib/auth.svelte.ts';
+	import { auth, errKey, initAuth, loadMe, loadSso, logout, hrCompanies, portalUrl } from '#lib/auth.svelte.ts';
 	import { co, leaveSupport, loadCompanies, resetCompanies, switchCompany, type SupportNotice } from '#lib/company.svelte.ts';
 	import { appName, applyCachedBrand, brand, loadBrand } from '#lib/brand.svelte.ts';
 	import { applyViewCurrency, loadViewRate, view, viewActive, viewFailed, viewNote } from '#lib/viewCurrency.svelte.ts';
@@ -86,6 +86,7 @@
 	function focusWin(w: Win) { w.min = false; activeId = w.id; if (w.z !== top) w.z = ++top; }
 	const focusFront = () => { const w = wins.filter((x) => !x.min).sort((a, b) => b.z - a.z)[0]; if (w) focusWin(w); else activeId = -1; };
 	function openWin(href: string, label: Key, icon: string) {
+		if (href === '/company/new' && hrCompanies()) { location.href = hrCompanies(true); return; } // perusahaan ditambah di HR
 		menuOpen = false;
 		const w = wins.find((x) => x.href === href);
 		if (w) return focusWin(w);

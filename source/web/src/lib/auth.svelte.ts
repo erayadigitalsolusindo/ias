@@ -51,6 +51,10 @@ export const loadSso = () => api<{ eraya: boolean; provider?: string; portal_url
 export const isHr = () => sso.hr;
 /** Halaman pilih aplikasi di Eraya HR; kosong = instalasi ini tidak memakai HR. */
 export const portalUrl = () => sso.portal;
+/** Halaman perusahaan di Eraya HR: perusahaan ditambah dan diubah di sana. Kosong = instalasi ini tidak memakai HR. */
+export const hrCompanies = (add = false) => sso.portal && sso.portal.replace(/\/portal$/, `/companies${add ? '?new=1' : ''}`);
+/** Halaman whitelabel di Eraya HR; kosong = instalasi ini tidak memakai HR. */
+export const hrBrand = () => sso.portal && sso.portal.replace(/\/portal$/, '/settings/whitelabel');
 /** Meneruskan halaman login ke Eraya HR; true = halaman sedang ditinggalkan. */
 export function goHr(q: Pick<URLSearchParams, 'has'>) {
 	if (!sso.on || !sso.hr || !autoHr(q, { loggedOut, framed: window.parent !== window, invited: !!sessionStorage.getItem('pendingInvite') })) return false;

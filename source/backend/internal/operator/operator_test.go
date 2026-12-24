@@ -138,6 +138,10 @@ func TestOperatorFlow(t *testing.T) {
 	if n := brand.Name(ctx, pool); n != brand.DefaultName {
 		t.Fatalf("default name %q", n)
 	}
+	h.EnableHR() // merek diatur di Eraya HR
+	if rec := call(opTok, "PUT", "/api/operator/brand", full); rec.Code != 409 {
+		t.Fatalf("brand managed by HR %d", rec.Code)
+	}
 	// verifikasi aturan pajak: hanya operator; tercatat di audit; dikembalikan ke needs_review sesudahnya
 	_, codes, err := svc.TaxRows(ctx)
 	must(err)

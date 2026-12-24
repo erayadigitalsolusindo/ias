@@ -28,6 +28,18 @@ func (s *Service) portalURL() string {
 	return ""
 }
 
+// openHRCompany memindahkan sesi yang baru dibuka ke perusahaan yang tertaut dengan perusahaan aktif di Eraya HR.
+// Belum tertaut atau bukan anggota = tetap di perusahaan bawaan.
+func (s *Service) openHRCompany(ctx context.Context, refresh, hrCompany string) error {
+	id, err := uuid.Parse(hrCompany)
+	if err != nil || s.hrIssuer() == "" {
+		return nil
+	}
+	_, err = s.pool.Exec(ctx, `UPDATE auth_sessions s SET company_id = c.id FROM companies c JOIN company_members m ON m.company_id = c.id
+		WHERE s.refresh_hash = $1 AND c.hr_company_id = $2 AND m.account_id = s.account_id`, sha256Hex(refresh), id)
+	return err
+}
+
 // hrManaged: akun ini tidak boleh punya jalan masuk lokal. Peran dibaca saat itu juga, jadi pemilik yang diturunkan langsung
 // kehilangan login sandi, dan anggota yang menjadi pemilik langsung boleh membuatnya. pending ikut dihitung bila withPending.
 func (s *Service) hrManaged(ctx context.Context, q interface {

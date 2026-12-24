@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { t, te } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
-	import { errKey, isHr, loadSso } from '#lib/auth.svelte.ts';
+	import { errKey, hrBrand, loadSso } from '#lib/auth.svelte.ts';
 	import { notify } from '#lib/alerts.svelte.ts';
 	import { brand, loadBrand, setBrand, toImage, type Brand } from '#lib/brand.svelte.ts';
 	import { perms } from '#lib/permissions.svelte.ts';
@@ -38,6 +38,7 @@
 		<p class="mt-1 text-sm text-slate-500">{t('wl.hint')}</p>
 	</div>
 	{#if !perms.operator}<p class="text-sm text-red-600" role="alert">{te('err.forbidden')}</p>
+	{:else if ready && hrBrand()}<p class="rounded border bg-white p-4 text-sm">{t('err.BRAND_MANAGED_BY_HR')} <a href={hrBrand()} target="_top" class="font-semibold text-primary-900 underline">{t('company.hrEdit')}</a></p>
 	{:else if ready}
 		<form class="space-y-4" onsubmit={save}>
 			<div class="grid items-start gap-4 lg:grid-cols-2">
@@ -73,7 +74,7 @@
 						<label class="block text-sm">{t('wl.headline')}<input bind:value={f.headline} maxlength="100" class="h-10 w-full border px-3" /></label>
 						<label class="block text-sm">{t('wl.tagline')}<textarea bind:value={f.tagline} maxlength="300" rows="3" class="w-full border px-3 py-2"></textarea></label>
 						<ImageField label={t('wl.loginBg')} hint={t('wl.loginBgHint')} src={preview('login_bg')} onpick={(x) => pick('login_bg', toImage(x, 1600, 1600, 'jpeg'))} onremove={() => (images.login_bg = '')} />
-						{#if !isHr()}<label class="flex items-start gap-2 text-sm"><input type="checkbox" bind:checked={f.hide_sso} class="mt-0.5" /><span>{t('wl.hideSso')}<span class="block text-xs font-normal normal-case text-slate-500">{t('wl.hideSsoHint')}</span></span></label>{/if}
+						<label class="flex items-start gap-2 text-sm"><input type="checkbox" bind:checked={f.hide_sso} class="mt-0.5" /><span>{t('wl.hideSso')}<span class="block text-xs font-normal normal-case text-slate-500">{t('wl.hideSsoHint')}</span></span></label>
 						<label class="flex items-start gap-2 text-sm"><input type="checkbox" bind:checked={f.hide_docs} class="mt-0.5" /><span>{t('wl.hideDocs')}</span></label>
 					</section>
 				</div>

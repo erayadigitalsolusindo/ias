@@ -2112,6 +2112,10 @@
     },
     {
      "status": 409,
+     "code": "BRAND_MANAGED_BY_HR"
+    },
+    {
+     "status": 409,
      "code": "conflict"
     },
     {
@@ -2145,6 +2149,10 @@
     {
      "status": 404,
      "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "BRAND_MANAGED_BY_HR"
     },
     {
      "status": 409,
@@ -2184,6 +2192,10 @@
     },
     {
      "status": 409,
+     "code": "BRAND_MANAGED_BY_HR"
+    },
+    {
+     "status": 409,
      "code": "conflict"
     },
     {
@@ -2217,6 +2229,10 @@
     {
      "status": 404,
      "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "BRAND_MANAGED_BY_HR"
     },
     {
      "status": 409,
@@ -2505,6 +2521,10 @@
     {
      "status": 409,
      "code": "no_company"
+    },
+    {
+     "status": 422,
+     "code": "MANAGED_BY_HR"
     }
    ]
   },
@@ -6271,6 +6291,10 @@
     },
     {
      "status": 409,
+     "code": "BRAND_MANAGED_BY_HR"
+    },
+    {
+     "status": 409,
      "code": "conflict"
     },
     {
@@ -6312,6 +6336,10 @@
     },
     {
      "status": 409,
+     "code": "BRAND_MANAGED_BY_HR"
+    },
+    {
+     "status": 409,
      "code": "conflict"
     },
     {
@@ -6349,6 +6377,10 @@
     {
      "status": 404,
      "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "BRAND_MANAGED_BY_HR"
     },
     {
      "status": 409,
@@ -6413,6 +6445,10 @@
     {
      "status": 404,
      "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "BRAND_MANAGED_BY_HR"
     },
     {
      "status": 409,
@@ -6721,6 +6757,10 @@
     },
     {
      "status": 409,
+     "code": "BRAND_MANAGED_BY_HR"
+    },
+    {
+     "status": 409,
      "code": "conflict"
     },
     {
@@ -6765,6 +6805,10 @@
     {
      "status": 404,
      "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "BRAND_MANAGED_BY_HR"
     },
     {
      "status": 409,
@@ -6818,6 +6862,10 @@
     },
     {
      "status": 409,
+     "code": "BRAND_MANAGED_BY_HR"
+    },
+    {
+     "status": 409,
      "code": "conflict"
     },
     {
@@ -6861,6 +6909,10 @@
     {
      "status": 404,
      "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "BRAND_MANAGED_BY_HR"
     },
     {
      "status": 409,
@@ -15807,6 +15859,69 @@
    ]
   },
   {
+   "method": "PUT",
+   "path": "/api/v1/hr/brand",
+   "auth": "key",
+   "body": "{BrandInput}",
+   "responses": [
+    {
+     "status": 204
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    }
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/hr/companies/{id}",
+   "auth": "key",
+   "body": "{APICompanyInput}",
+   "responses": [
+    {
+     "status": 200,
+     "type": "{APICompany}"
+    }
+   ],
+   "errors": [
+    {
+     "status": 400,
+     "code": "invalid_input"
+    },
+    {
+     "status": 403,
+     "code": "COMPANY_SUSPENDED"
+    },
+    {
+     "status": 404,
+     "code": "not_found"
+    },
+    {
+     "status": 409,
+     "code": "account_disabled"
+    },
+    {
+     "status": 409,
+     "code": "identity_taken"
+    },
+    {
+     "status": 409,
+     "code": "issuer_mismatch"
+    },
+    {
+     "status": 422,
+     "code": "PLAN_EXPIRED"
+    },
+    {
+     "status": 422,
+     "code": "PLAN_LIMIT"
+    }
+   ]
+  },
+  {
    "method": "GET",
    "path": "/api/v1/invoices",
    "auth": "key",
@@ -17505,6 +17620,61 @@
     "type": "{A1Month}[]"
    }
   ],
+  "APICompany": [
+   {
+    "name": "id",
+    "type": "uuid"
+   },
+   {
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "name": "code",
+    "type": "string"
+   },
+   {
+    "name": "npwp",
+    "type": "string",
+    "opt": true
+   },
+   {
+    "name": "key_id",
+    "type": "string",
+    "opt": true,
+    "note": "hanya bila HR belum memegang kunci API perusahaan ini"
+   },
+   {
+    "name": "secret",
+    "type": "string",
+    "opt": true
+   }
+  ],
+  "APICompanyInput": [
+   {
+    "name": "issuer",
+    "type": "string"
+   },
+   {
+    "name": "company_id",
+    "type": "uuid",
+    "opt": true
+   },
+   {
+    "name": "siblings",
+    "type": "uuid[]",
+    "note": "perusahaan HR lain di organisasi yang sama: menentukan organisasi IAS"
+   },
+   {
+    "name": "owner",
+    "type": "{APIOwner}",
+    "note": "pemilik bila perusahaan dibuat baru"
+   },
+   {
+    "name": "company",
+    "type": "{CompanyInput}"
+   }
+  ],
   "APILogoutInput": [
    {
     "name": "issuer",
@@ -17540,6 +17710,20 @@
    },
    {
     "name": "role",
+    "type": "string"
+   }
+  ],
+  "APIOwner": [
+   {
+    "name": "sub",
+    "type": "string"
+   },
+   {
+    "name": "email",
+    "type": "string"
+   },
+   {
+    "name": "name",
     "type": "string"
    }
   ],
@@ -19036,6 +19220,11 @@
     "name": "group_company_name",
     "type": "string",
     "opt": true
+   },
+   {
+    "name": "hr_managed",
+    "type": "boolean",
+    "note": "nama, kode, dan NPWP diubah di Eraya HR"
    },
    {
     "name": "created_at",

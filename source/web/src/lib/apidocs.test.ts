@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { ENDPOINTS, OPTIONAL_QUERY, REQUIRED, TYPES, bodyFields, bodyOwner, bodySample, fieldText, isRequired, keyOf, responseSample, typeName, uriSample } from './apidocs.ts';
+import { ENDPOINTS, endpointsFor, withoutHr, OPTIONAL_QUERY, REQUIRED, TYPES, bodyFields, bodyOwner, bodySample, fieldText, isRequired, keyOf, responseSample, typeName, uriSample } from './apidocs.ts';
 import { DESC, EVENT_GROUPS, FIELDS, GROUPS, PATH_PARAMS } from './apidocs.text.ts';
 
 const keys = ENDPOINTS.map(keyOf);
@@ -55,4 +55,10 @@ test('contoh permintaan memuat semua isian wajib', () => {
 		expect(uriSample(e)).not.toContain('{');
 	}
 	expect(JSON.parse(bodySample(byKey('POST /api/v1/invoices')))).toEqual({ customer_id: '<uuid>', date: '2026-01-31', lines: [{ description: 'Jasa konsultasi', qty: 1, price: '1500000.00' }] });
+});
+
+test('tanpa Eraya HR: endpoint dan kalimat khusus HR hilang, penjelasan lain tetap ada', () => {
+	const left = endpointsFor(false);
+	expect(left.length).toBeLessThan(ENDPOINTS.length);
+	for (const e of left) for (const s of DESC[keyOf(e)]) expect([keyOf(e), withoutHr(s) !== '', withoutHr(s).includes('by_hr')]).toEqual([keyOf(e), true, false]);
 });

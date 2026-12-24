@@ -1,14 +1,16 @@
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { t, te, i18n } from '#lib/i18n/index.svelte.ts';
 	import { api, setToken } from '#lib/api.ts';
-	import { errKey } from '#lib/auth.svelte.ts';
+	import { errKey, hrCompanies, loadSso } from '#lib/auth.svelte.ts';
 	import { co, loadCompanies } from '#lib/company.svelte.ts';
 	import { fiscalYear, initials, npwpOk } from '#lib/companyForm.ts';
 
 	const qc = useQueryClient();
+	// Alamat langsung atau akun tanpa perusahaan: perusahaan ditambah di Eraya HR bila instalasi ini memakainya.
+	onMount(async () => { await loadSso(); if (hrCompanies()) window.top!.location.href = hrCompanies(true); });
 	let name = $state(''), code = $state(''), isGroup = $state(false), groupName = $state(''), npwp = $state(''), pkp = $state(false), month = $state(1), error = $state(''), busy = $state(false), tried = $state(false);
 	const months = $derived(Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(i18n.locale, { month: 'long' }).format(new Date(2000, i, 1))));
 

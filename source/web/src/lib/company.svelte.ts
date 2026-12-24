@@ -1,6 +1,6 @@
 import { api, refreshToken, setToken } from '#lib/api.ts';
 
-export type Company = { id: string; name: string; code?: string; npwp: string | null; is_pkp: boolean; fiscal_year_start_month: number; tax_enabled?: boolean; role?: string; organization_id?: string; company_type?: 'single' | 'group'; group_company_name?: string | null };
+export type Company = { id: string; name: string; code?: string; npwp: string | null; is_pkp: boolean; fiscal_year_start_month: number; tax_enabled?: boolean; role?: string; organization_id?: string; company_type?: 'single' | 'group'; group_company_name?: string | null; hr_managed?: boolean };
 
 export const co = $state<{ list: Company[]; active: string; ready: boolean }>({ list: [], active: '', ready: false });
 

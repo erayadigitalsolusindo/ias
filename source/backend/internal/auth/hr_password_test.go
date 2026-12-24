@@ -222,7 +222,7 @@ func TestHRManagedPassword(t *testing.T) {
 	})
 
 	t.Run("HTTP", func(t *testing.T) {
-		for s, want := range map[*auth.Service]string{plain: `{"eraya":false}`, hr: `{"eraya":false,"provider":"hr"}`} {
+		for s, want := range map[*auth.Service]string{plain: `{"eraya":false}`, hr: `{"eraya":false,"provider":"hr","portal_url":"https://hr.test/portal"}`} {
 			r := chi.NewRouter()
 			auth.NewHandler(s, nil, nil).Routes(r)
 			w := httptest.NewRecorder()

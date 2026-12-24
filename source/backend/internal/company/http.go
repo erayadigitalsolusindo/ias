@@ -77,6 +77,8 @@ func fail(w http.ResponseWriter, err error) {
 		code, msg = http.StatusConflict, "conflict"
 	case errors.Is(err, ErrWebhookPending):
 		code, msg = http.StatusConflict, "WEBHOOK_UNDELIVERED"
+	case errors.Is(err, ErrHRManaged):
+		code, msg = http.StatusConflict, err.Error()
 	case errors.Is(err, ErrNoCompany):
 		code, msg = http.StatusConflict, "no_company"
 	case errors.Is(err, ErrPlanLimit), errors.Is(err, ErrPlanExpired):

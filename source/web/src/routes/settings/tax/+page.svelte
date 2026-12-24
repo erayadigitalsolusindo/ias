@@ -55,7 +55,7 @@
 	{#if prof.isError}<p class="mt-3 text-sm text-red-600">{te(errKey(prof.error))}</p>{/if}
 	{#if prof.data}
 		<form class="mt-4 flex flex-wrap items-end gap-3 rounded border bg-white p-4" onsubmit={saveNpwp}>
-			<label class="text-sm">{t('tax.npwp')}<input bind:value={npwp} inputmode="numeric" maxlength="30" class="mt-1 block w-56 rounded border px-2 py-1 font-mono" /></label>
+			<label class="text-sm">{t('tax.npwp')}<input bind:value={npwp} disabled={me?.hr_managed} title={me?.hr_managed ? t('err.MANAGED_BY_HR') : undefined} inputmode="numeric" maxlength="30" class="mt-1 block w-56 rounded border px-2 py-1 font-mono" /></label>
 			<label class="flex items-center gap-1 text-sm"><input type="checkbox" bind:checked={pkp} />{t('tax.pkp')}</label>
 			{#if can('company', 'edit')}<button class="rounded bg-orange-600 px-3 py-2 text-sm text-white hover:bg-orange-700">{t('common.save')}</button>{/if}
 		</form>

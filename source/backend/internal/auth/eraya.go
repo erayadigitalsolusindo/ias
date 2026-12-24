@@ -139,6 +139,7 @@ func (e *Eraya) callback(w http.ResponseWriter, r *http.Request, h *Handler) {
 		EmailVerified bool   `json:"email_verified"`
 		Name          string `json:"name"`
 		SID           string `json:"sid"`
+		HRCompany     string `json:"hr_company"` // perusahaan yang sedang aktif di Eraya HR
 	}
 	if err := idt.Claims(&cl); err != nil {
 		bad("sso_failed")
@@ -170,6 +171,9 @@ func (e *Eraya) callback(w http.ResponseWriter, r *http.Request, h *Handler) {
 			bad("sso_failed")
 		}
 		return
+	}
+	if err := h.svc.openHRCompany(r.Context(), t.Refresh, cl.HRCompany); err != nil {
+		slog.Error("sso company", "err", err) // tetap masuk, di perusahaan bawaan
 	}
 	h.setSession(w, t)
 	http.Redirect(w, r, e.cfg.WebBaseURL+"/", http.StatusFound)

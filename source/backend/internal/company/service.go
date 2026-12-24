@@ -64,6 +64,7 @@ type Company struct {
 	OrganizationID       uuid.UUID `json:"organization_id"`
 	CompanyType          string    `json:"company_type"` // single | group
 	GroupCompanyName     *string   `json:"group_company_name"`
+	HRManaged            bool      `json:"hr_managed"` // nama, kode, dan NPWP diubah di Eraya HR
 	// Hanya diisi Get (halaman profil).
 	CreatedAt  *time.Time `json:"created_at,omitempty"`
 	BooksStart *string    `json:"books_start,omitempty"` // awal periode akuntansi pertama
@@ -158,56 +159,11 @@ func (s *Service) Create(ctx context.Context, cl auth.Claims, in CompanyInput) (
 	}
 	id := uuid.New() // dibuat di muka agar RLS (app.company_id) berlaku untuk tabel bertenant di transaksi yang sama
 	err := db.WithCompany(ctx, s.pool, id, func(tx pgx.Tx) error {
-		var orgID uuid.UUID
-		err := tx.QueryRow(ctx, `SELECT organization_id FROM memberships WHERE account_id = $1 AND role = 'owner' ORDER BY organization_id LIMIT 1`, cl.Account).Scan(&orgID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			if err = tx.QueryRow(ctx, `INSERT INTO organizations (name) VALUES ($1) RETURNING id`, in.Name).Scan(&orgID); err == nil {
-				_, err = tx.Exec(ctx, `INSERT INTO memberships (organization_id, account_id, role) VALUES ($1,$2,'owner')`, orgID, cl.Account)
-			}
-		}
+		orgID, err := ownOrg(ctx, tx, cl.Account, in.Name)
 		if err != nil {
 			return err
 		}
-		if err = s.checkPlanLimit(ctx, tx, orgID, "companies"); err != nil {
-			return err
-		}
-		if _, err = tx.Exec(ctx, `INSERT INTO companies (id, organization_id, name, npwp, is_pkp, fiscal_year_start_month, company_type, group_company_name, code)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,NULLIF($8,''),$9)`,
-			id, orgID, in.Name, in.NPWP, in.IsPKP, in.FiscalYearStartMonth, in.CompanyType, in.GroupCompanyName, in.Code); err != nil {
-			return err
-		}
-		// Organisasi baru langsung mendapat uji coba 30 hari (W9); organisasi yang sudah punya langganan tidak berubah.
-		if _, err = tx.Exec(ctx, `INSERT INTO subscriptions (organization_id, plan_id, status, trial_ends_at)
-			SELECT $1, id, 'trial', now() + interval '30 days' FROM plans WHERE key = 'trial'
-			ON CONFLICT (organization_id) DO NOTHING`, orgID); err != nil {
-			return err
-		}
-		var ownerRole uuid.UUID
-		for _, key := range rbac.RoleKeys {
-			var rid uuid.UUID
-			if err = tx.QueryRow(ctx, `INSERT INTO roles (company_id, key, system) VALUES ($1,$2,$3) RETURNING id`, id, key, key == "owner").Scan(&rid); err != nil {
-				return err
-			}
-			if key == "owner" {
-				ownerRole = rid
-			}
-			for _, p := range rbac.Defaults(key) {
-				if _, err = tx.Exec(ctx, `INSERT INTO role_permissions (role_id, company_id, module, action) VALUES ($1,$2,$3,$4)`, rid, id, p.Module, p.Action); err != nil {
-					return err
-				}
-			}
-		}
-		if _, err = tx.Exec(ctx, `INSERT INTO company_members (company_id, account_id, role_id) VALUES ($1,$2,$3)`, id, cl.Account, ownerRole); err != nil {
-			return err
-		}
-		if _, err = tx.Exec(ctx, `INSERT INTO company_onboarding (company_id, step, done_at) VALUES
-			($1,'business',now()), ($1,'coa',NULL), ($1,'bank',NULL), ($1,'period',NULL)`, id); err != nil {
-			return err
-		}
-		if err = period.Generate(ctx, tx, id, in.FiscalYearStartMonth, period.FiscalYearOf(time.Now(), in.FiscalYearStartMonth)); err != nil {
-			return err
-		}
-		return activity.Log(ctx, tx, id, cl.Account, "company.create", "company", id.String(), map[string]any{"name": in.Name})
+		return s.insert(ctx, tx, id, orgID, cl.Account, in)
 	})
 	if err != nil {
 		return Company{}, "", err
@@ -221,6 +177,61 @@ func (s *Service) Create(ctx context.Context, cl auth.Claims, in CompanyInput) (
 	return co, access, err
 }
 
+// ownOrg: organisasi milik akun; dibuat bila belum punya.
+func ownOrg(ctx context.Context, tx pgx.Tx, acct uuid.UUID, name string) (orgID uuid.UUID, err error) {
+	err = tx.QueryRow(ctx, `SELECT organization_id FROM memberships WHERE account_id = $1 AND role = 'owner' ORDER BY organization_id LIMIT 1`, acct).Scan(&orgID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if err = tx.QueryRow(ctx, `INSERT INTO organizations (name) VALUES ($1) RETURNING id`, name).Scan(&orgID); err == nil {
+			_, err = tx.Exec(ctx, `INSERT INTO memberships (organization_id, account_id, role) VALUES ($1,$2,'owner')`, orgID, acct)
+		}
+	}
+	return
+}
+
+// insert menulis perusahaan baru beserta langganan uji coba, peran, pemilik, onboarding, dan periode pertamanya.
+func (s *Service) insert(ctx context.Context, tx pgx.Tx, id, orgID, acct uuid.UUID, in CompanyInput) (err error) {
+	if err = s.checkPlanLimit(ctx, tx, orgID, "companies"); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO companies (id, organization_id, name, npwp, is_pkp, fiscal_year_start_month, company_type, group_company_name, code)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,NULLIF($8,''),$9)`,
+		id, orgID, in.Name, in.NPWP, in.IsPKP, in.FiscalYearStartMonth, in.CompanyType, in.GroupCompanyName, in.Code); err != nil {
+		return err
+	}
+	// Organisasi baru langsung mendapat uji coba 30 hari (W9); organisasi yang sudah punya langganan tidak berubah.
+	if _, err = tx.Exec(ctx, `INSERT INTO subscriptions (organization_id, plan_id, status, trial_ends_at)
+		SELECT $1, id, 'trial', now() + interval '30 days' FROM plans WHERE key = 'trial'
+		ON CONFLICT (organization_id) DO NOTHING`, orgID); err != nil {
+		return err
+	}
+	var ownerRole uuid.UUID
+	for _, key := range rbac.RoleKeys {
+		var rid uuid.UUID
+		if err = tx.QueryRow(ctx, `INSERT INTO roles (company_id, key, system) VALUES ($1,$2,$3) RETURNING id`, id, key, key == "owner").Scan(&rid); err != nil {
+			return err
+		}
+		if key == "owner" {
+			ownerRole = rid
+		}
+		for _, p := range rbac.Defaults(key) {
+			if _, err = tx.Exec(ctx, `INSERT INTO role_permissions (role_id, company_id, module, action) VALUES ($1,$2,$3,$4)`, rid, id, p.Module, p.Action); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO company_members (company_id, account_id, role_id) VALUES ($1,$2,$3)`, id, acct, ownerRole); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, `INSERT INTO company_onboarding (company_id, step, done_at) VALUES
+		($1,'business',now()), ($1,'coa',NULL), ($1,'bank',NULL), ($1,'period',NULL)`, id); err != nil {
+		return err
+	}
+	if err = period.Generate(ctx, tx, id, in.FiscalYearStartMonth, period.FiscalYearOf(time.Now(), in.FiscalYearStartMonth)); err != nil {
+		return err
+	}
+	return activity.Log(ctx, tx, id, acct, "company.create", "company", id.String(), map[string]any{"name": in.Name})
+}
+
 // List returns the companies the account belongs to, with the account's role key in each.
 func (s *Service) List(ctx context.Context, account uuid.UUID) ([]Company, error) {
 	return s.listWithRoles(ctx, account)
@@ -228,8 +239,8 @@ func (s *Service) List(ctx context.Context, account uuid.UUID) ([]Company, error
 
 // roles are tenant rows (RLS), so each role key is read inside its own company transaction.
 func (s *Service) listWithRoles(ctx context.Context, account uuid.UUID) ([]Company, error) {
-	rows, err := s.pool.Query(ctx, `SELECT c.id, c.name, c.code, c.npwp, c.is_pkp, c.fiscal_year_start_month, m.role_id, c.organization_id, c.company_type, c.group_company_name
-		FROM company_members m JOIN companies c ON c.id = m.company_id WHERE m.account_id = $1 ORDER BY m.created_at`, account)
+	rows, err := s.pool.Query(ctx, `SELECT c.id, c.name, c.code, c.npwp, c.is_pkp, c.fiscal_year_start_month, m.role_id, c.organization_id, c.company_type, c.group_company_name, c.hr_company_id IS NOT NULL AND $2
+		FROM company_members m JOIN companies c ON c.id = m.company_id WHERE m.account_id = $1 ORDER BY m.created_at`, account, s.cfg.SSOProvider == "hr")
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +250,7 @@ func (s *Service) listWithRoles(ctx context.Context, account uuid.UUID) ([]Compa
 	}
 	list, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
 		var x row
-		err := r.Scan(&x.c.ID, &x.c.Name, &x.c.Code, &x.c.NPWP, &x.c.IsPKP, &x.c.FiscalYearStartMonth, &x.role, &x.c.OrganizationID, &x.c.CompanyType, &x.c.GroupCompanyName)
+		err := r.Scan(&x.c.ID, &x.c.Name, &x.c.Code, &x.c.NPWP, &x.c.IsPKP, &x.c.FiscalYearStartMonth, &x.role, &x.c.OrganizationID, &x.c.CompanyType, &x.c.GroupCompanyName, &x.c.HRManaged)
 		return x, err
 	})
 	if err != nil {
@@ -363,6 +374,16 @@ func (s *Service) Update(ctx context.Context, cl auth.Claims, in CompanyInput) (
 		return Company{}, err
 	}
 	err := s.Do(ctx, cl, "company", "edit", func(tx pgx.Tx) error {
+		if s.cfg.SSOProvider == "hr" {
+			var changed bool
+			if err := tx.QueryRow(ctx, `SELECT hr_company_id IS NOT NULL AND (name <> $2 OR npwp IS DISTINCT FROM $3 OR $4 NOT IN ('', code)) FROM companies WHERE id = $1 FOR UPDATE`,
+				cl.Company, in.Name, in.NPWP, in.Code).Scan(&changed); err != nil {
+				return err
+			}
+			if changed {
+				return ErrHRManaged
+			}
+		}
 		if err := tx.QueryRow(ctx, `UPDATE companies SET name=$2, npwp=$3, is_pkp=$4, fiscal_year_start_month=$5, code=COALESCE(NULLIF($6,''), code) WHERE id=$1 RETURNING code`,
 			cl.Company, in.Name, in.NPWP, in.IsPKP, in.FiscalYearStartMonth, in.Code).Scan(&in.Code); err != nil {
 			return err

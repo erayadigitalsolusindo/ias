@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "api", "runtimeExecutable": "go", "runtimeArgs": ["-C", "source/backend", "run", "./cmd/api"], "port": 8083 },
+    { "name": "web", "runtimeExecutable": "bun", "runtimeArgs": ["run", "--cwd", "source/web", "dev"], "port": 5203 }
+  ]
+}

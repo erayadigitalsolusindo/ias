@@ -3,12 +3,12 @@
 	import { i18n, t, te } from '#lib/i18n/index.svelte.ts';
 	import type { Key as I18nKey } from '#lib/i18n/index.svelte.ts';
 	import { api } from '#lib/api.ts';
-	import { errKey } from '#lib/auth.svelte.ts';
+	import { errKey, isHr } from '#lib/auth.svelte.ts';
 	import { co } from '#lib/company.svelte.ts';
 	import { can } from '#lib/permissions.svelte.ts';
 	import ApiReference from './ApiReference.svelte';
 	import WebhookDocs from './WebhookDocs.svelte';
-	import { ENDPOINTS } from '#lib/apidocs.ts';
+	import { endpointsFor } from '#lib/apidocs.ts';
 	import { EVENT_GROUPS, type Text } from '#lib/apidocs.text.ts';
 	import { LANGS, requestSample, type Lang } from '#lib/devdocs.ts';
 
@@ -98,7 +98,7 @@
 		<h1 class="mt-3 text-2xl font-semibold">{t('api.title')}</h1>
 		<p class="mt-1 max-w-3xl text-sm text-slate-300">{t('api.hint')}</p>
 		<div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-			{#each [[activeKeys.length, 'api.statKeys'], [activeHooks.length, 'api.statHooks'], [ENDPOINTS.length, 'api.statEndpoints'], [failed, 'api.statFailed']] as [n, l]}
+			{#each [[activeKeys.length, 'api.statKeys'], [activeHooks.length, 'api.statHooks'], [endpointsFor(isHr()).length, 'api.statEndpoints'], [failed, 'api.statFailed']] as [n, l]}
 				<div class="rounded-xl border border-white/10 bg-white/5 px-3 py-2"><div class="text-xl font-semibold {l === 'api.statFailed' && failed ? 'text-rose-300' : ''}">{n}</div><div class="text-xs text-slate-300">{te(l as string)}</div></div>
 			{/each}
 		</div>

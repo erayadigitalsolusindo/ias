@@ -11,6 +11,10 @@ export type Endpoint = {
 	responses: Response[]; errors?: { status: number; code: string }[];
 };
 export const ENDPOINTS = gen.endpoints as Endpoint[];
+/** Yang tampil di halaman: endpoint khusus server Eraya HR hanya bila instalasi ini memakai HR. */
+export const endpointsFor = (hr: boolean) => (hr ? ENDPOINTS : ENDPOINTS.filter((e) => !e.path.startsWith('/api/v1/hr/')));
+/** Penjelasan tanpa kalimat yang menyebut Eraya HR, untuk IAS yang dipakai sendiri. */
+export const withoutHr = (s: string) => s.split(/(?<=\.) /).filter((x) => !x.includes('Eraya HR')).join(' ');
 export const TYPES = gen.types as Record<string, Field[]>;
 export const keyOf = (e: { method: string; path: string }) => `${e.method} ${e.path}`;
 
@@ -19,7 +23,7 @@ export const typeName = (t: string) => /\{([^}]+)\}/.exec(t)?.[1];
 
 // Isian badan yang wajib. Kunci = nama tipe, atau "METODE /path" untuk badan tanpa tipe bernama.
 export const REQUIRED: Record<string, string> = {
-	APIMemberInput: 'issuer email role', APILogoutInput: 'issuer', APIPermissionsInput: 'permissions',
+	APICompanyInput: 'issuer owner company', APIOwner: 'sub email', APIMemberInput: 'issuer email role', APILogoutInput: 'issuer', APIPermissionsInput: 'permissions',
 	JournalInput: 'date lines', Line: 'account_id', ExtJournalInput: 'source ref date lines', ExtJournalUpdate: 'date lines', ExtLine: 'account_code', TemplateInput: 'name lines', TplLine: 'account_id side',
 	InvoiceInput: 'customer_id date lines', SalesLineIn: 'description qty price', ReceiptInput: 'kind date cash_account_id amount', AllocInput: 'invoice_id amount', QuoteInput: 'customer_id date lines',
 	OrderInput: 'supplier_id date lines', BillInput: 'supplier_id date lines', PaymentInput: 'kind date cash_account_id amount', ExpenseInput: 'date expense_account_id cash_account_id amount',

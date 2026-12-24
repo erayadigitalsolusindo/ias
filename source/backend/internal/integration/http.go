@@ -12,6 +12,7 @@ import (
 	"siak/internal/auth"
 	"siak/internal/company"
 	"siak/internal/ledger"
+	"siak/internal/operator"
 )
 
 // pathParam mengembalikan parameter path yang sudah di-decode (mis. ref berisi "/").
@@ -46,11 +47,13 @@ func fail(w http.ResponseWriter, err error) {
 		code, msg = http.StatusNotFound, "not_found"
 	case errors.Is(err, ErrLimit):
 		code, msg = http.StatusConflict, "limit_reached"
-	case errors.Is(err, company.ErrInvalid):
+	case errors.Is(err, company.ErrInvalid), errors.Is(err, operator.ErrInvalid):
 		code, msg = http.StatusBadRequest, "invalid_input"
 	case errors.Is(err, company.ErrOwnerProtected):
 		code, msg = http.StatusForbidden, err.Error()
-	case errors.Is(err, company.ErrIssuerMismatch), errors.Is(err, auth.ErrIdentityTaken), errors.Is(err, auth.ErrAccountDisabled):
+	case errors.Is(err, company.ErrNotFound):
+		code, msg = http.StatusNotFound, "not_found"
+	case errors.Is(err, company.ErrIssuerMismatch), errors.Is(err, company.ErrHRLinked), errors.Is(err, auth.ErrIdentityTaken), errors.Is(err, auth.ErrAccountDisabled):
 		code, msg = http.StatusConflict, err.Error()
 	case errors.Is(err, company.ErrRoleNotFound), errors.Is(err, company.ErrPlanLimit), errors.Is(err, company.ErrPlanExpired):
 		code, msg = http.StatusUnprocessableEntity, err.Error()
@@ -187,6 +190,23 @@ func (h *Handler) public(r chi.Router) {
 	r.With(h.svc.RequireKey("journal:write")).Delete("/api/v1/journals/{source}/{ref}", func(w http.ResponseWriter, r *http.Request) {
 		k := fromCtx(r.Context())
 		done(w, h.svc.led.DeleteExternalJournal(r.Context(), k.Company, k.Key, pathParam(r, "source"), pathParam(r, "ref")))
+	})
+	// Bukan kunci API perusahaan: ditandatangani HR dengan SSO_CLIENT_SECRET, karena perusahaannya bisa belum ada.
+	r.With(h.svc.requireHR).Put("/api/v1/hr/companies/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var in company.APICompanyInput
+		if hrID, ok := id(w, r); ok && body(w, r, &in) {
+			v, err := h.svc.PutHRCompany(r.Context(), hrID, in)
+			reply(w, 200, v, err)
+		}
+	})
+	// Whitelabel satu instalasi, disimpan di HR lalu dikirim ke sini. Badannya bisa lebih dari 1 MB (gambar), jadi tidak lewat body().
+	r.With(h.svc.requireHR).Put("/api/v1/hr/brand", func(w http.ResponseWriter, r *http.Request) {
+		var in operator.BrandInput
+		if json.NewDecoder(r.Body).Decode(&in) != nil {
+			fail(w, ErrInvalid)
+			return
+		}
+		done(w, operator.New(h.svc.pool).SaveBrand(r.Context(), uuid.Nil, in))
 	})
 	r.With(h.svc.RequireKey("members:write")).Get("/api/v1/roles", func(w http.ResponseWriter, r *http.Request) {
 		v, err := h.svc.co.APIRoles(r.Context(), fromCtx(r.Context()).Company)

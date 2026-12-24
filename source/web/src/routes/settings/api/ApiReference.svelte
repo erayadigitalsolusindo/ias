@@ -1,7 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { i18n, t, te } from '#lib/i18n/index.svelte.ts';
-	import { ENDPOINTS, TYPES, bodyFields, bodyOwner, bodySample, fieldText, isRequired, keyOf, queryRequired, responseSample, typeName, uriSample, type Auth, type Endpoint, type Field } from '#lib/apidocs.ts';
+	import { TYPES, endpointsFor, withoutHr, bodyFields, bodyOwner, bodySample, fieldText, isRequired, keyOf, queryRequired, responseSample, typeName, uriSample, type Auth, type Endpoint, type Field } from '#lib/apidocs.ts';
+	import { isHr, loadSso } from '#lib/auth.svelte.ts';
 	import { AUTH_ERRORS, DESC, GROUPS, GUIDE, PATH_PARAMS, type Text } from '#lib/apidocs.text.ts';
 	import { plainSample, requestSample, type Lang } from '#lib/devdocs.ts';
 
@@ -14,11 +15,12 @@
 	let find = $state(''), auth = $state<Auth | ''>(''), open = $state(''), groups = $state<Record<string, boolean>>({ v1: true });
 
 	const li = $derived<0 | 1>(i18n.locale === 'id' ? 0 : 1);
-	const tx = (x: Text) => x[li];
+	loadSso();
+	const tx = (x: Text) => (isHr() ? x[li] : withoutHr(x[li])); // IAS juga dijual tanpa HR
 	// Semua kata harus cocok, di urutan mana pun: "post faktur" menemukan POST /api/v1/invoices.
 	const shown = $derived.by(() => {
 		const words = find.toLowerCase().split(/\s+/).filter(Boolean);
-		return ENDPOINTS.filter((e) => {
+		return endpointsFor(isHr()).filter((e) => {
 			const hay = `${keyOf(e)} ${e.scope ?? ''} ${(e.perms ?? []).join(' ')} ${DESC[keyOf(e)]?.join(' ') ?? ''}`.toLowerCase();
 			return (!auth || e.auth === auth) && words.every((w) => hay.includes(w));
 		});
@@ -31,7 +33,7 @@
 	const sampleOf = (e: Endpoint) => (e.auth === 'key' ? requestSample(lang, base, sampleKey, e.method, uriSample(e), bodySample(e)) : plainSample(lang, base, e.auth !== 'public', e.method, uriSample(e), bodySample(e)));
 	const errorsOf = (e: Endpoint) => {
 		const own = AUTH_ERRORS[e.auth].map((x) => ({ status: x.status, code: x.code, text: tx(x.text) }));
-		const rest = (e.errors ?? []).filter((x) => !(e.auth === 'key' && x.code === 'no_company') && !own.some((o) => o.status === x.status && o.code === x.code)).map((x) => ({ ...x, text: te(`err.${x.code}`) }));
+		const rest = (e.errors ?? []).filter((x) => (isHr() || !/managed_by_hr$/i.test(x.code)) && !(e.auth === 'key' && x.code === 'no_company') && !own.some((o) => o.status === x.status && o.code === x.code)).map((x) => ({ ...x, text: te(`err.${x.code}`) }));
 		return [...own, ...rest].sort((a, b) => a.status - b.status);
 	};
 </script>
@@ -103,7 +105,7 @@
 	<div class="relative"><i class="icon-search absolute left-3 top-3 text-slate-400"></i><input type="search" bind:value={find} placeholder={t('api.refSearch')} aria-label={t('api.refSearch')} class="w-full rounded-xl border bg-white py-2.5 pl-9 pr-3 text-sm" data-nofl /></div>
 	<div class="flex flex-wrap gap-1">
 		{#each ['', ...AUTHS] as (Auth | '')[] as a}
-			<button data-noicon style="text-transform:none" aria-pressed={auth === a} class="rounded-full border px-3 py-1 text-xs {auth === a ? 'border-primary-600 bg-primary-600 text-white' : 'bg-white hover:bg-slate-100'}" onclick={() => (auth = a)}>{te(`api.ref.${a || 'all'}`)} ({a ? ENDPOINTS.filter((e) => e.auth === a).length : ENDPOINTS.length})</button>
+			<button data-noicon style="text-transform:none" aria-pressed={auth === a} class="rounded-full border px-3 py-1 text-xs {auth === a ? 'border-primary-600 bg-primary-600 text-white' : 'bg-white hover:bg-slate-100'}" onclick={() => (auth = a)}>{te(`api.ref.${a || 'all'}`)} ({a ? endpointsFor(isHr()).filter((e) => e.auth === a).length : endpointsFor(isHr()).length})</button>
 		{/each}
 	</div>
 	<!-- text-transform inline: app.css mengapitalkan semua tombol dan mengalahkan kelas normal-case. -->

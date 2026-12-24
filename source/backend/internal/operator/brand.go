@@ -125,6 +125,7 @@ func (s *Service) Brand(ctx context.Context) (b Brand, err error) {
 }
 
 // SaveBrand stores the branding; the audit row is written in the same transaction.
+// op uuid.Nil = dikirim Eraya HR, bukan akun IAS.
 func (s *Service) SaveBrand(ctx context.Context, op uuid.UUID, in BrandInput) error {
 	if err := in.normalize(); err != nil {
 		return err
@@ -148,7 +149,7 @@ func (s *Service) SaveBrand(ctx context.Context, op uuid.UUID, in BrandInput) er
 		return err
 	}
 	if _, err = tx.Exec(ctx, `INSERT INTO operator_audit (account_id, action, target, detail) VALUES ($1,'brand.update',$2,$3)`,
-		op, in.Name, mustJSON(map[string]any{"color": in.Color, "headline": in.Headline, "tagline": in.Tagline, "logo_changed": in.Logo != nil, "favicon_changed": in.Favicon != nil, "login_bg_changed": in.LoginBG != nil, "extra": in.BrandExtra})); err != nil {
+		uuid.NullUUID{UUID: op, Valid: op != uuid.Nil}, in.Name, mustJSON(map[string]any{"hr": op == uuid.Nil, "color": in.Color, "headline": in.Headline, "tagline": in.Tagline, "logo_changed": in.Logo != nil, "favicon_changed": in.Favicon != nil, "login_bg_changed": in.LoginBG != nil, "extra": in.BrandExtra})); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -181,6 +182,10 @@ func (h *Handler) brandImage(w http.ResponseWriter, r *http.Request, kind string
 }
 
 func (h *Handler) saveBrand(w http.ResponseWriter, r *http.Request) {
+	if h.hr {
+		h.planErr(w, ErrHRManaged)
+		return
+	}
 	var in BrandInput
 	if json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&in) != nil {
 		h.planErr(w, ErrInvalid)

@@ -74,11 +74,17 @@ func run() error {
 	led := ledger.New(cs).WithMail(mailer)
 	lh := ledger.NewHandler(led, ah)
 	isvc := integration.New(pool, cs, led, cfg.SecretKey, rdb)
+	if cfg.SSOProvider == "hr" && len(cfg.SSOClientSecret) >= 32 {
+		isvc.EnableHR(cfg.SSOClientSecret)
+	}
 	ih := integration.NewHandler(isvc, ah)
 	isvc.StartWorker(ctx, nil)
 	gh := group.NewHandler(group.New(pool), ah)
 	osvc := operator.New(pool)
 	oh := operator.NewHandler(osvc, ah)
+	if isvc.HREnabled() {
+		oh.EnableHR()
+	}
 	fxsvc := fx.New(pool, cs, fx.NewProvider(cfg.FXProvider, cfg.FXBaseURL, cfg.FXAPIKey, nil))
 	fh := fx.NewHandler(fxsvc, ah, osvc)
 	fxsvc.StartScheduler(ctx)

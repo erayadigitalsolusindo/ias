@@ -41,12 +41,51 @@ type Service struct {
 	co     *company.Service
 	led    *ledger.Service
 	secret []byte
+	hr     string // SSO_CLIENT_SECRET bila SSO_PROVIDER=hr; kosong = perusahaan tidak bisa dibuat dari HR
 	rdb    *redis.Client // nil = batas laju di memori (uji/dev satu instance)
 	lim    limiter
 }
 
 func New(pool *pgxpool.Pool, co *company.Service, led *ledger.Service, secret []byte, rdb *redis.Client) *Service {
 	return &Service{pool: pool, co: co, led: led, secret: secret, rdb: rdb}
+}
+
+// EnableHR membuka pembuatan dan penautan perusahaan dari Eraya HR.
+func (s *Service) EnableHR(clientSecret string) { s.hr = clientSecret }
+
+func (s *Service) HREnabled() bool { return s.hr != "" }
+
+const hrKeyName = "Eraya HR (otomatis)"
+
+// PutHRCompany: lihat company.PutHRCompany. Bila HR belum memegang kunci API perusahaan ini, diterbitkan satu; kunci otomatis
+// sebelumnya dicabut, karena permintaan ulang berarti jawaban yang lama tidak sampai.
+func (s *Service) PutHRCompany(ctx context.Context, hrID uuid.UUID, in company.APICompanyInput) (company.APICompany, error) {
+	co, err := s.co.PutHRCompany(ctx, hrID, in)
+	if err != nil || in.CompanyID != nil {
+		return co, err
+	}
+	keyID, secret := randStr("sk_", 12), randStr("ss_", 32)
+	sealed, err := auth.Seal(s.secret, []byte(secret))
+	if err != nil {
+		return co, err
+	}
+	scopes := []string{"journal:write", "journal:read", "master:read", "members:write", "roles:write"}
+	err = s.co.System(ctx, co.ID, func(tx pgx.Tx) error {
+		owner, err := s.co.HROwner(ctx, tx, co.ID)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, `UPDATE api_keys SET revoked_at = now() WHERE company_id = $1 AND name = $2 AND revoked_at IS NULL`, co.ID, hrKeyName); err != nil {
+			return err
+		}
+		if _, err = tx.Exec(ctx, `INSERT INTO api_keys (id, company_id, name, key_id, secret_sealed, scopes, allowed_ips, rate_per_min, created_by) VALUES ($1,$2,$3,$4,$5,$6,'{}',120,$7)`,
+			uuid.New(), co.ID, hrKeyName, keyID, sealed, scopes, owner); err != nil {
+			return err
+		}
+		return activity.Log(ctx, tx, co.ID, uuid.Nil, "api_key.create", "api_key", keyID, map[string]any{"name": hrKeyName, "scopes": scopes, "ips": 0})
+	})
+	co.KeyID, co.Secret = keyID, secret
+	return co, err
 }
 
 type KeyInput struct {

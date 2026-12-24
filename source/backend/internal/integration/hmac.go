@@ -142,4 +142,31 @@ func (s *Service) RequireKey(scope string) func(http.Handler) http.Handler {
 	}
 }
 
+// requireHR memverifikasi permintaan server Eraya HR: tanda tangan sama dengan kunci API, X-Siak-Key = "hr", rahasianya SSO_CLIENT_SECRET.
+func (s *Service) requireHR(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if s.hr == "" {
+			apiErr(w, http.StatusNotFound, "not_found")
+			return
+		}
+		ts := r.Header.Get("X-Siak-Timestamp")
+		sec, err := strconv.ParseInt(ts, 10, 64)
+		if r.Header.Get("X-Siak-Key") != "hr" || err != nil || time.Since(time.Unix(sec, 0)).Abs() > skew {
+			apiErr(w, http.StatusUnauthorized, "invalid_credentials")
+			return
+		}
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20)) // whitelabel memuat gambar
+		if err != nil {
+			apiErr(w, http.StatusRequestEntityTooLarge, "invalid_input")
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		if !hmac.Equal([]byte(sign(s.hr, ts, r.Method, r.URL.RequestURI(), body)), []byte(r.Header.Get("X-Siak-Signature"))) {
+			apiErr(w, http.StatusUnauthorized, "invalid_credentials")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 var errBlockedIP = errors.New("blocked address")

@@ -37,6 +37,7 @@ var (
 	ErrNotFound  = errors.New("not_found")
 	ErrInvalid   = errors.New("invalid_input")
 	ErrConflict  = errors.New("conflict")
+	ErrHRManaged = errors.New("managed_by_hr") // whitelabel diubah di Eraya HR
 )
 
 // Money = sen (int64), sama dengan ledger.Money: harga paket memakai bentuk JSON desimal yang sama.
@@ -319,9 +320,13 @@ func (s *Service) Audit(ctx context.Context, org *uuid.UUID, limit int) (out []A
 type Handler struct {
 	svc  *Service
 	auth *auth.Handler
+	hr   bool // whitelabel diatur di Eraya HR
 }
 
 func NewHandler(svc *Service, a *auth.Handler) *Handler { return &Handler{svc: svc, auth: a} }
+
+// EnableHR: whitelabel hanya diubah lewat Eraya HR (PUT /api/v1/hr/brand di paket integration).
+func (h *Handler) EnableHR() { h.hr = true }
 
 func (h *Handler) Routes(r chi.Router) {
 	r.Get("/api/brand", h.brand)
@@ -449,6 +454,8 @@ func (h *Handler) planErr(w http.ResponseWriter, err error) {
 		write(w, 422, map[string]string{"error": "NOT_IN_ORGANIZATION"})
 	case errors.Is(err, ErrConflict):
 		write(w, 409, map[string]string{"error": "conflict"})
+	case errors.Is(err, ErrHRManaged):
+		write(w, 409, map[string]string{"error": "BRAND_MANAGED_BY_HR"})
 	default:
 		slog.Error("operator", "err", err)
 		write(w, 500, map[string]string{"error": "server_error"})
