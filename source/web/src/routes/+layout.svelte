@@ -61,6 +61,7 @@
 	let mode = $state<Mode>(saved?.mode ?? 'free');
 	let layoutOpen = $state(false);
 	let menuOpen = $state(false);
+	let meOpen = $state(false); // panel akun di header
 	let q = $state('');
 	let searchEl = $state<HTMLInputElement>();
 	$effect(() => { if (menuOpen) searchEl?.focus(); else q = ''; });
@@ -87,7 +88,7 @@
 	const focusFront = () => { const w = wins.filter((x) => !x.min).sort((a, b) => b.z - a.z)[0]; if (w) focusWin(w); else activeId = -1; };
 	function openWin(href: string, label: Key, icon: string) {
 		if (href === '/company/new' && hrCompanies()) { location.href = hrCompanies(true); return; } // perusahaan ditambah di HR
-		menuOpen = false;
+		menuOpen = meOpen = false;
 		const w = wins.find((x) => x.href === href);
 		if (w) return focusWin(w);
 		const n = wins.length % 4; // bertingkat, supaya jendela di belakangnya tetap kelihatan
@@ -162,6 +163,7 @@
 		if (embedded) (window.parent as any).__siakEsc?.();
 		else if (tabMenu) tabMenu = null;
 		else if (layoutOpen) layoutOpen = false;
+		else if (meOpen) meOpen = false;
 		else if (menuOpen) menuOpen = false;
 		else if (document.fullscreenElement) exitFull();
 	}
@@ -177,7 +179,7 @@
 		lock('1');
 	}
 	function lock(why: '1' | 'idle') {
-		menuOpen = layoutOpen = false; tabMenu = null;
+		menuOpen = layoutOpen = meOpen = false; tabMenu = null;
 		document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach((d) => d.close()); // dialog modal akan menutupi dan mematikan isian PIN
 		locked = why; localStorage.setItem('locked', why);
 	}
@@ -379,34 +381,43 @@
 			<main>{#if auth.ready && (isPublic || (auth.account && co.ready)) && perms.ready}{@render viewBar()}{@render children()}{:else}<p class="p-8">{t('common.loading')}</p>{/if}</main>
 		{:else if shell}
 			<div class="flex h-screen flex-col bg-primary-50" inert={covered}>
-				<header class="relative z-30 flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-slate-200 bg-white px-4 py-1.5">
-					<a href="/" class="flex shrink-0 items-center gap-2"><img src={brand.logo || '/logo.webp'} alt={brand.name ? '' : appName()} class="logo h-10 w-auto max-w-40 object-contain" />{#if brand.name}<span class="max-w-60 truncate text-[17px] font-bold text-primary-900">{brand.name}</span>{/if}</a>
-					<div class="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 py-1 pl-2 pr-1.5">
-						<span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-800 text-base text-white"><i class="icon-building-2"></i></span>
-						<select class="h-8 w-48 max-w-full truncate border border-slate-200 pl-2 text-sm font-semibold text-slate-800" aria-label={t('win.company')} value={co.active} onchange={change}>
+				<header class="relative z-30 flex items-center gap-2 border-b border-slate-200 bg-white px-3 py-1.5 lg:gap-4 lg:px-4">
+					<a href="/" aria-label={appName()} class="flex shrink-0 items-center gap-2"><img src={brand.logo || '/logo.webp'} alt={brand.name ? '' : appName()} class="logo h-10 w-auto max-w-20 object-contain lg:max-w-40" />{#if brand.name}<span class="hidden max-w-36 truncate text-[17px] font-bold text-primary-900 lg:inline xl:max-w-60">{brand.name}</span>{/if}</a>
+					<div class="flex min-w-0 max-w-sm flex-1 items-center gap-2 lg:max-w-none lg:flex-initial lg:rounded-xl lg:border lg:border-slate-200 lg:bg-slate-50 lg:py-1 lg:pl-2 lg:pr-1.5">
+						<span class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-800 text-base text-white lg:flex"><i class="icon-building-2"></i></span>
+						<select class="h-10 w-full min-w-0 truncate lg:h-8 lg:w-48 border border-slate-200 pl-2 text-sm font-semibold text-slate-800" aria-label={t('win.company')} value={co.active} onchange={change}>
 							{#each co.list as c}<option class="bg-white" value={c.id}>{c.code ? `[${c.code}] ` : ''}{c.name}</option>{/each}
 						</select>
-						<button type="button" onclick={() => openWin('/company/new', 'win.addCompany', 'circle-plus')} class="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-medium text-primary-900 hover:bg-primary-50"><i class="icon-plus"></i><span class="hidden lg:inline">{t('win.addCompany')}</span></button>
+						<button type="button" onclick={() => openWin('/company/new', 'win.addCompany', 'circle-plus')} class="hidden h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-medium text-primary-900 hover:bg-primary-50 lg:flex"><i class="icon-plus"></i><span class="hidden xl:inline">{t('win.addCompany')}</span></button>
 					</div>
-					<div class="flex-1"></div>
-					<div class="flex items-center gap-2 text-sm">
-						{@render themeBtn()}
-						<div class="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 p-1 shadow-sm">
+					<div class="ml-auto flex shrink-0 items-center gap-2 text-sm">
+						<div class="hidden lg:block">{@render themeBtn()}</div>
+						<div class="flex items-center gap-2 lg:gap-1 lg:rounded-full lg:border lg:border-slate-200 lg:bg-slate-50 lg:p-1 lg:shadow-sm">
 							<button class="flex h-10 w-10 items-center justify-center rounded-full text-lg {menuOpen ? 'bg-primary-800 text-white' : 'bg-primary-100 text-primary-900'} hover:opacity-80" title={t('win.menu')} onclick={() => (menuOpen = !menuOpen)}><i class="icon-{menuOpen ? 'x' : 'layout-grid'}"></i></button>
-							{#if portalUrl()}<a href={portalUrl()} class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 text-lg text-primary-900 hover:opacity-80" title={t('nav.portal')} aria-label={t('nav.portal')}><i class="icon-app-window"></i></a>{/if}
-							{@render langSwitch()}
-							<button class="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-lg text-slate-600 hover:opacity-80" title={t('fs.enter')} onclick={toggleFull}><i class="{full ? 'icon-minimize' : 'icon-maximize'}"></i></button>
+							{#if portalUrl()}<a href={portalUrl()} class="hidden h-10 w-10 items-center justify-center rounded-full bg-primary-100 text-lg text-primary-900 hover:opacity-80 lg:flex" title={t('nav.portal')} aria-label={t('nav.portal')}><i class="icon-app-window"></i></a>{/if}
+							<div class="hidden lg:block">{@render langSwitch()}</div>
+							<button class="hidden h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-lg text-slate-600 hover:opacity-80 lg:flex" title={t('fs.enter')} onclick={toggleFull}><i class="{full ? 'icon-minimize' : 'icon-maximize'}"></i></button>
 						</div>
-						<details class="relative">
-							<summary class="flex cursor-pointer list-none items-center gap-2 rounded-full bg-slate-100 py-1 pl-1 pr-3 hover:opacity-90">
+						{#if meOpen}<div class="fixed inset-0" aria-hidden="true" onpointerdown={() => (meOpen = false)}></div>{/if}
+						<details class="relative" bind:open={meOpen}>
+							<summary aria-label={auth.account?.name} class="flex cursor-pointer list-none items-center gap-2 rounded-full hover:opacity-90 lg:bg-slate-100 lg:py-1 lg:pl-1 lg:pr-3">
 								<Avatar class="h-10 w-10 text-sm" />
-								<span class="hidden max-w-48 text-left leading-tight sm:block"><span class="block truncate text-sm font-semibold">{auth.account?.name}</span><span class="block truncate text-xs capitalize text-slate-500">{te(`role.${perms.role}`)}</span></span>
-								<i class="icon-chevron-down text-slate-500"></i>
+								<span class="hidden max-w-48 text-left leading-tight lg:block"><span class="block truncate text-sm font-semibold">{auth.account?.name}</span><span class="block truncate text-xs capitalize text-slate-500">{te(`role.${perms.role}`)}</span></span>
+								<i class="icon-chevron-down hidden text-slate-500 lg:inline"></i>
 							</summary>
-							<div class="absolute right-0 z-50 mt-2 w-52 rounded-xl border border-slate-200 bg-white p-1 shadow-xl">
+							<div class="absolute right-0 z-50 mt-2 max-h-[calc(100dvh-5rem)] w-60 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl lg:w-52">
+								<!-- Layar sempit: header satu baris, tombol yang jarang dipakai pindah ke sini. -->
+								<div class="mb-1 border-b border-slate-200 pb-1 lg:hidden">
+									<div class="px-3 py-2 leading-tight"><span class="block truncate text-sm font-semibold">{auth.account?.name}</span><span class="block truncate text-xs capitalize text-slate-500">{te(`role.${perms.role}`)}</span></div>
+									<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => openWin('/company/new', 'win.addCompany', 'circle-plus')}><i class="icon-plus text-base text-primary-900"></i>{t('win.addCompany')}</button>
+									{#if portalUrl()}<a href={portalUrl()} class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50"><i class="icon-app-window text-base text-primary-900"></i>{t('nav.portal')}</a>{/if}
+									<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => { meOpen = false; langEl?.showModal(); }}><i class="icon-languages text-base text-primary-900"></i>{t('lang.title')}</button>
+									<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => { meOpen = false; toggleTheme(); }}><i class="{theme.dark ? 'icon-sun' : 'icon-moon'} text-base text-primary-900"></i>{t(theme.dark ? 'ui.light' : 'ui.dark')}</button>
+									<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => { meOpen = false; toggleFull(); }}><i class="{full ? 'icon-minimize' : 'icon-maximize'} text-base text-primary-900"></i>{t('fs.enter')}</button>
+								</div>
 								<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => openWin('/account/profile', 'nav.profile', 'circle-user')}><i class="icon-circle-user text-base text-primary-900"></i>{t('nav.profile')}</button>
 								<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => openWin('/account/security', 'nav.security', 'shield-check')}><i class="icon-shield-check text-base text-primary-900"></i>{t('nav.security')}</button>
-								<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={(e) => { e.currentTarget.closest('details')?.removeAttribute('open'); lockScreen(); }}><i class="icon-lock text-base text-primary-900"></i><span class="flex-1">{t('lock.now')}</span><kbd class="text-[10px] text-slate-400">{t('lock.shortcut')}</kbd></button>
+								<button class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left hover:bg-primary-50" onclick={() => { meOpen = false; lockScreen(); }}><i class="icon-lock text-base text-primary-900"></i><span class="flex-1">{t('lock.now')}</span><kbd class="text-[10px] text-slate-400">{t('lock.shortcut')}</kbd></button>
 								{#if brand.whatsapp}<a href="https://wa.me/{brand.whatsapp}" target="_blank" rel="noopener" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-primary-50"><i class="icon-message-circle text-base text-primary-900"></i>{t('sup.whatsapp')}</a>{/if}
 								{#if brand.email}<a href="mailto:{brand.email}" class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 hover:bg-primary-50"><i class="icon-mail text-base text-primary-900"></i>{t('sup.email')}</a>{/if}
 								<button class="mt-1 flex w-full items-center gap-2.5 border-t border-slate-200 px-3 pb-1.5 pt-2.5 text-left text-red-600 hover:opacity-80" onclick={out}><i class="icon-log-out text-base"></i>{t('nav.logout')}</button>
