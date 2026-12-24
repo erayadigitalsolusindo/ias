@@ -1,7 +1,7 @@
 import { api, clearToken, getToken, refreshToken, setToken } from '#lib/api.ts';
 import { brand } from '#lib/brand.svelte.ts';
 import { te } from '#lib/i18n/index.svelte.ts';
-import { clearIdle, setIdleMinutes } from '#lib/idle.ts';
+import { clearIdle, setIdleMinutes, startSession } from '#lib/idle.ts';
 import { autoHr } from '#lib/hrLogin.ts';
 
 export type Account = { id: string; email: string; name: string; has_password: boolean; eraya_linked: boolean; mfa_enabled: boolean; hr_managed?: boolean; has_pin: boolean; idle_action: 'lock' | 'logout'; idle_minutes: number; created_at: string; avatar: string | null };
@@ -9,8 +9,12 @@ export type Account = { id: string; email: string; name: string; has_password: b
 export const auth = $state<{ account: Account | null; ready: boolean }>({ account: null, ready: false });
 
 export async function loadMe() {
-	auth.account = await api<Account>('/api/me/').catch(() => null);
-	if (auth.account) setIdleMinutes(auth.account.idle_minutes);
+	const me = await api<Account>('/api/me/').catch(() => null);
+	if (me) {
+		setIdleMinutes(me.idle_minutes);
+		startSession(me, getToken()); // sebelum auth.account terisi: hitungan sesi lama jangan sempat mengeluarkan akun ini
+	}
+	auth.account = me;
 }
 
 export async function initAuth() {

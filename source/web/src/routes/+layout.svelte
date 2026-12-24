@@ -236,7 +236,7 @@
 		document.documentElement.lang = i18n.locale;
 		const fresh = embedded ? undefined : loadBrand();
 		if (!embedded) loadSso(); // alamat Portal di bilah atas
-		(branded ? initAuth() : Promise.resolve(fresh).then(initAuth)); // kunjungan pertama: tunggu merek dulu supaya logo bawaan tidak sempat terlihat
+		(branded ? initAuth() : Promise.resolve(fresh).then(initAuth)).then(() => { if (!embedded) locked = localStorage.getItem('locked') ?? ''; }); // kunci milik akun lain sudah dibuang; kunjungan pertama: tunggu merek dulu supaya logo bawaan tidak sempat terlihat
 		return startEnhance();
 	});
 

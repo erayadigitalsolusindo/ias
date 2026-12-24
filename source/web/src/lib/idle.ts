@@ -9,6 +9,24 @@ export const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0'
 export const setIdleMinutes = (m: number) => localStorage.setItem(LIMIT, String(m));
 export const resetIdle = () => localStorage.setItem(KEY, String(Date.now()));
 export const clearIdle = () => localStorage.removeItem(KEY);
+
+type Who = { id: string; has_pin: boolean; idle_action: 'lock' | 'logout' };
+/**
+ * Catatan sesi sebelumnya di peramban ini (last = "akun sesi") yang harus dibuang saat sesi baru dimuat. Login SSO kembali lewat muat ulang,
+ * jadi dikenali dari id sesi. Akun yang sama dengan PIN tetap terkunci supaya kunci layar tidak bisa dilewati dengan masuk ulang lewat SSO.
+ */
+export function staleMarks(last: string, who: Who, session: string) {
+	const [account, prev] = last.split(' ');
+	const other = !!account && account !== who.id;
+	return { idle: other || (prev !== session && !(who.has_pin && who.idle_action === 'lock')), locked: other || !who.has_pin };
+}
+export function startSession(who: Who, token: string) {
+	const session: string = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).jti;
+	const stale = staleMarks(localStorage.getItem('idleSession') ?? '', who, session);
+	if (stale.idle) clearIdle();
+	if (stale.locked) localStorage.removeItem('locked');
+	localStorage.setItem('idleSession', `${who.id} ${session}`);
+}
 export function idleLeft() {
 	const last = Number(localStorage.getItem(KEY));
 	if (!last) resetIdle();
